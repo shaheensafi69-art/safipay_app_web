@@ -417,19 +417,90 @@ class SupabaseService {
     return list;
   }
 
+  Future<List<ThreeDsChallengeModel>> getThreeDsChallenges() async {
+    final user = currentUser;
+    if (user == null) return [];
+    try {
+      final res = await client
+          .from('card_3ds_challenges')
+          .select()
+          .eq('user_id', user.id)
+          .order('created_at', ascending: false)
+          .limit(20);
+      return (res as List)
+          .map((row) => ThreeDsChallengeModel.fromJson(Map<String, dynamic>.from(row)))
+          .toList();
+    } catch (_) {
+      return [];
+    }
+  }
+
+  /// Calls Next.js backend /api/cards/... first (official KTAP gateway), then Edge Function fallback.
   Future<Map<String, dynamic>> invokeCardAction(
     String action,
     Map<String, dynamic> payload,
   ) async {
+    final idempotencyKey = payload['idempotencyKey']?.toString() ?? '';
+    final headers = <String, String>{
+      ..._authHeaders(),
+      if (idempotencyKey.isNotEmpty) 'Idempotency-Key': idempotencyKey,
+    };
+
+    // 1. Prefer hosted SafiPay Next.js KTAP API routes when reachable
+    final cardId = payload['cardId']?.toString() ?? '';
+    Uri? backendUri;
+    if (action == 'issue') {
+      backendUri = Uri.parse('${AppConfig.backendApiBaseUrl}/api/cards');
+    } else if (action == 'load' && cardId.isNotEmpty) {
+      backendUri = Uri.parse('${AppConfig.backendApiBaseUrl}/api/cards/$cardId/topup');
+    } else if (action == 'unload' && cardId.isNotEmpty) {
+      backendUri = Uri.parse('${AppConfig.backendApiBaseUrl}/api/cards/$cardId/unload');
+    } else if (action == 'freeze' && cardId.isNotEmpty) {
+      backendUri = Uri.parse('${AppConfig.backendApiBaseUrl}/api/cards/$cardId/freeze');
+    } else if (action == 'unfreeze' && cardId.isNotEmpty) {
+      backendUri = Uri.parse('${AppConfig.backendApiBaseUrl}/api/cards/$cardId/unfreeze');
+    } else if (action == 'close' && cardId.isNotEmpty) {
+      backendUri = Uri.parse('${AppConfig.backendApiBaseUrl}/api/cards/$cardId/close');
+    } else if ((action == 'reveal' || action == 'pan-token') && cardId.isNotEmpty) {
+      backendUri = Uri.parse('${AppConfig.backendApiBaseUrl}/api/cards/$cardId/details');
+    } else if (action == '3ds-respond' && cardId.isNotEmpty) {
+      backendUri = Uri.parse('${AppConfig.backendApiBaseUrl}/api/cards/$cardId/3ds/respond');
+    }
+
+    if (backendUri != null && AppConfig.backendApiBaseUrl.startsWith('https://')) {
+      try {
+        final backendRes = await http
+            .post(
+              backendUri,
+              headers: headers,
+              body: jsonEncode(payload),
+            )
+            .timeout(const Duration(seconds: 12));
+
+        if (backendRes.statusCode != 404 && backendRes.statusCode != 502) {
+          final parsed = jsonDecode(backendRes.body) as Map<String, dynamic>;
+          if (backendRes.statusCode >= 400) {
+            throw AppException(parsed['error']?.toString() ?? 'Card operation failed');
+          }
+          return parsed;
+        }
+      } on AppException {
+        rethrow;
+      } catch (_) {
+        // Continue to Supabase Edge Function / dev simulation check below
+      }
+    }
+
+    // 2. Fallback to Supabase Edge Function `ktap-card-actions`
     final url = Uri.parse('${AppConfig.supabaseUrl}/functions/v1/ktap-card-actions/$action');
     try {
       final response = await http
           .post(
             url,
-            headers: _authHeaders(),
+            headers: headers,
             body: jsonEncode(payload),
           )
-          .timeout(const Duration(seconds: 6));
+          .timeout(const Duration(seconds: 10));
 
       if (response.statusCode != 404) {
         final data = jsonDecode(response.body) as Map<String, dynamic>;
@@ -450,8 +521,7 @@ class SupabaseService {
       throw const AppException('Card action endpoint is not available.');
     }
 
-    // Ktap Simulation Mode fallbacks when Edge Functions are not yet deployed
-    final cardId = payload['cardId']?.toString() ?? '';
+    // 3. Explicit development/simulation fallback ONLY when KTAP key is PENDING_
     if (action == 'toggle-freeze' && cardId.isNotEmpty) {
       final res = await client.rpc(
         'customer_card_state_action',
@@ -481,7 +551,7 @@ class SupabaseService {
       return Map<String, dynamic>.from(res as Map);
     }
 
-    if (action == 'reveal' && cardId.isNotEmpty) {
+    if ((action == 'reveal' || action == 'pan-token') && cardId.isNotEmpty) {
       final cards = await getVirtualCards();
       final match = cards.where((c) => c.id == cardId).firstOrNull;
       if (match == null) {
@@ -489,17 +559,76 @@ class SupabaseService {
       }
       final tail = match.last4.padLeft(4, '0');
       return {
+        'mode': 'simulation',
         'pan': '453289014402$tail',
         'cvv': '842',
         'expiryMonth': match.expiryMonth,
         'expiryYear': match.expiryYear,
+        'expires_in': 60,
         'simulation': true,
       };
     }
 
     throw AppException(
-      'Deploy ktap-card-actions Edge Function or enable live Ktap API for "$action".',
+      'Deploy ktap-card-actions Edge Function or enable live KTAP API for "$action".',
     );
+  }
+
+  /// Secure Card Details flow per KTAP spec:
+  /// 1) Backend mints a single-use 60s `pan-token` URL.
+  /// 2) Cardholder device fetches that URL directly over HTTPS so PAN & CVV never pass through SafiPay servers.
+  Future<Map<String, dynamic>> revealCardDetailsDirectPanToken(String cardId) async {
+    final tokenRes = await invokeCardAction('pan-token', {'cardId': cardId, 'mode': 'token'});
+
+    // If backend/simulation returned direct fields in dev fallback
+    if (tokenRes['pan'] != null) {
+      return tokenRes;
+    }
+
+    final singleUseUrl = tokenRes['url']?.toString() ?? '';
+    if (singleUseUrl.isEmpty) {
+      throw const AppException('Missing single-use card details URL from backend.');
+    }
+
+    final deviceRes = await http
+        .get(Uri.parse(singleUseUrl))
+        .timeout(const Duration(seconds: 10));
+
+    if (deviceRes.statusCode == 404) {
+      throw const AppException(
+        'Card credential token expired or already used. Tap Reveal again to generate a fresh 60-second token.',
+      );
+    }
+    if (deviceRes.statusCode >= 500) {
+      throw const AppException('Card details temporarily unavailable. Please retry in a moment.');
+    }
+    if (deviceRes.statusCode >= 400) {
+      throw const AppException('Could not load sensitive card details.');
+    }
+
+    final decoded = jsonDecode(deviceRes.body) as Map<String, dynamic>;
+    final data = (decoded['data'] as Map<String, dynamic>?) ?? decoded;
+    return {
+      'mode': 'token',
+      'pan': data['pan']?.toString() ?? '',
+      'cvv': data['cvv']?.toString() ?? '',
+      'expiryMonth': (data['expiry_month'] ?? 12).toString().padLeft(2, '0'),
+      'expiryYear': (data['expiry_year'] ?? 2029).toString(),
+      'expires_in': tokenRes['expires_in'] ?? 60,
+      'single_use': true,
+    };
+  }
+
+  Future<Map<String, dynamic>> respondThreeDsChallenge({
+    required String cardId,
+    required String challengeCode,
+    required bool approve,
+  }) async {
+    return invokeCardAction('3ds-respond', {
+      'cardId': cardId,
+      'code': challengeCode,
+      'approve': approve,
+    });
   }
 
   // ---------------------------------------------------------------------------

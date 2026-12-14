@@ -17,6 +17,7 @@ import 'package:safipay_app/features/authentication/presentation/register_screen
 import 'package:safipay_app/features/authentication/presentation/verify_email_screen.dart';
 import 'package:safipay_app/features/cards/presentation/card_order_flow_screens.dart';
 import 'package:safipay_app/features/cards/presentation/cards_overview_screen.dart';
+import 'package:safipay_app/features/cards/presentation/three_ds_challenge_screen.dart';
 import 'package:safipay_app/features/contacts/presentation/contacts_screen.dart';
 import 'package:safipay_app/features/funding/presentation/funding_screens.dart';
 import 'package:safipay_app/features/home/presentation/home_screen.dart';
@@ -861,6 +862,7 @@ R2_ACCOUNT_ID=test-account
         key: UniqueKey(),
         overrides: [
           virtualCardsProvider.overrideWith((ref) async => [mockCard]),
+          pendingThreeDsChallengesProvider.overrideWith((ref) async => []),
           walletSummaryProvider.overrideWith(
             (ref) async => const WalletSummary(usdAvailable: 450.0),
           ),
@@ -1158,5 +1160,82 @@ TELEGRAM_ADMIN_CHAT_IDS=5195615040, 123456789
     expect(cardFromPublicTable.expiryYear, '2029');
     expect(cardFromPublicTable.ktapCardId, 'ktap_trial_6007a05c_4829');
     expect(cardFromPublicTable.isActive, isTrue);
+  });
+
+  testWidgets('KTAP Latin validators & ThreeDsChallengeSheet states render cleanly', (tester) async {
+    expect(AppValidators.ktapCardholderName('José García'), isNull);
+    expect(AppValidators.ktapCardholderName('شهین صافی'), isNotNull);
+    expect(AppValidators.ktapCardholderName('Hans Weiß'), isNotNull);
+    expect(AppValidators.ktapCardholderName('A' * 27), isNotNull);
+    expect(AppValidators.ktapSubscriberPhone('5551234567'), isNull);
+    expect(AppValidators.ktapSubscriberPhone('+15551234567'), isNotNull);
+
+    final pendingChallenge = ThreeDsChallengeModel(
+      id: 'ch_1',
+      challengeCode: '481902',
+      eventId: 'ev_3ds_1',
+      cardId: 'c_1',
+      ktapCardId: 'ktap_1',
+      merchant: 'BOOKING.COM',
+      merchantCountry: 'NL',
+      amount: 412.50,
+      currency: 'EUR',
+      autoApproved: false,
+      decision: 'PENDING',
+      occurredAt: DateTime.now().toUtc().toIso8601String(),
+      expiresAt: DateTime.now().toUtc().add(const Duration(minutes: 4)).toIso8601String(),
+    );
+
+    await tester.pumpWidget(
+      ProviderScope(
+        child: MaterialApp(
+          theme: AppTheme.lightTheme(useGoogleFonts: false),
+          home: Scaffold(
+            body: ThreeDsChallengeSheet(
+              challenge: pendingChallenge,
+              cardLast4: '7640',
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    expect(find.text('3-D Secure Purchase Verification'), findsOneWidget);
+    expect(find.text('BOOKING.COM'), findsOneWidget);
+    expect(find.text('412.50 EUR'), findsOneWidget);
+    expect(find.text('Approve'), findsOneWidget);
+    expect(find.text('Decline'), findsOneWidget);
+
+    final expiredChallenge = ThreeDsChallengeModel(
+      id: 'ch_2',
+      challengeCode: '991200',
+      eventId: 'ev_3ds_2',
+      cardId: 'c_1',
+      ktapCardId: 'ktap_1',
+      merchant: 'AMAZON.COM',
+      amount: 50.0,
+      currency: 'USD',
+      autoApproved: false,
+      decision: 'EXPIRED',
+      occurredAt: DateTime.now().toUtc().subtract(const Duration(minutes: 10)).toIso8601String(),
+      expiresAt: DateTime.now().toUtc().subtract(const Duration(minutes: 5)).toIso8601String(),
+    );
+    await tester.pumpWidget(
+      ProviderScope(
+        key: UniqueKey(),
+        child: MaterialApp(
+          theme: AppTheme.lightTheme(useGoogleFonts: false),
+          home: Scaffold(
+            body: ThreeDsChallengeSheet(
+              challenge: expiredChallenge,
+              cardLast4: '7640',
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    expect(find.text('Done'), findsOneWidget);
+    expect(find.text('Approve'), findsNothing);
   });
 }

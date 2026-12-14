@@ -61,10 +61,56 @@ class CardTransactionsScreen extends ConsumerWidget {
             _DetailLine('Merchant / Description', tx.title),
             _DetailLine('Category', tx.category),
             _DetailLine('Date', AppFormatters.shortDate(tx.createdAt)),
-            _DetailLine('Fees', AppFormatters.usd(tx.feeUsd)),
+            _DetailLine(
+              'Fees',
+              tx.status.toUpperCase() == 'DECLINED'
+                  ? '\$0.00'
+                  : AppFormatters.usd(tx.feeUsd),
+            ),
             _DetailLine('Reference ID', tx.referenceId),
-            if (tx.declineReason != null)
-              _DetailLine('Decline Reason', tx.declineReason!),
+            if (tx.status.toUpperCase() == 'PENDING') ...[
+              const SizedBox(height: 12),
+              SafiClayContainer(
+                color: AppColors.warningSoft,
+                radius: 16,
+                padding: const EdgeInsets.all(12),
+                child: const Text(
+                  'Authorization pending settlement. Final settled amount may update once merchant clears.',
+                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+                ),
+              ),
+            ],
+            if (tx.status.toUpperCase() == 'DECLINED') ...[
+              const SizedBox(height: 12),
+              SafiClayContainer(
+                color: AppColors.errorSoft,
+                borderColor: AppColors.error.withValues(alpha: 0.35),
+                radius: 16,
+                padding: const EdgeInsets.all(12),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'Declined Transaction Details',
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.error,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      tx.declineReason ??
+                          'Declined at point of sale (no card fee charged).',
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: AppColors.textPrimary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
             const SizedBox(height: 16),
           ],
         ),
@@ -76,10 +122,14 @@ class CardTransactionsScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final txAsync = ref.watch(transactionsProvider);
     final cardTxs = (txAsync.valueOrNull ?? [])
-        .where((t) =>
-            t.category == 'CARD_PURCHASE' ||
-            t.category == 'VISA_DIRECT' ||
-            t.category == 'REFUND')
+        .where((t) {
+          final cat = t.category.toUpperCase();
+          return cat == 'CARD_PURCHASE' ||
+              cat == 'VISA_DIRECT' ||
+              cat == 'REFUND' ||
+              cat == 'DECLINED' ||
+              cat.startsWith('CARD_');
+        })
         .toList();
 
     return Scaffold(

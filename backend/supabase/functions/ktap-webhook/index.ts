@@ -1,5 +1,5 @@
 // ==============================================================================
-// SAFIPAY EDGE FUNCTION: KTAP WEBHOOK PROCESSOR
+// SAFIPAY EDGE FUNCTION: KTAP WEBHOOK PROCESSOR (RAW HMAC + INBOX + 3DS)
 // File: backend/supabase/functions/ktap-webhook/index.ts
 // ==============================================================================
 
@@ -19,212 +19,220 @@ serve(async (req: Request) => {
     const supabase = createClient(supabaseUrl, supabaseServiceKey);
 
     const rawBody = await req.text();
-    const signature = req.headers.get("X-Ktap-Signature") || "";
+    const timestamp = req.headers.get("X-KTAP-Timestamp");
+    const signature = req.headers.get("X-KTAP-Signature");
+    const deliveryId = req.headers.get("X-KTAP-Delivery");
 
     const ktap = new KtapClient();
-    const isValid = await ktap.verifyHmacSignature(rawBody, signature, webhookSecret);
+    const isValid = await ktap.verifyHmacSignature(
+      rawBody,
+      timestamp,
+      signature,
+      webhookSecret,
+      300
+    );
     if (!isValid) {
-      return new Response(JSON.stringify({ error: "Invalid webhook signature" }), {
+      return new Response(JSON.stringify({ error: "Invalid webhook signature or stale timestamp" }), {
         status: 401,
         headers: { "Content-Type": "application/json" },
       });
     }
 
-    const event = JSON.parse(rawBody);
-    const { event_type, data } = event;
-    const ktapTxId = data.tx_id || data.id;
+    const envelope = JSON.parse(rawBody);
+    const eventId = String(envelope.id || deliveryId || "");
+    const eventType = String(envelope.type || req.headers.get("X-KTAP-Event") || "unknown");
+    const data = envelope.data || {};
 
-    // Idempotency check
-    const { data: existingTx } = await supabase
-      .from("card_transactions")
-      .select("id")
-      .eq("ktap_tx_id", ktapTxId)
-      .maybeSingle();
+    if (!eventId) {
+      return new Response(JSON.stringify({ error: "Missing event id" }), { status: 400 });
+    }
 
-    if (existingTx) {
-      return new Response(JSON.stringify({ status: "already_processed" }), {
+    // Persist verified delivery into durable webhook_events inbox with unique event_id deduplication
+    const { error: inboxErr } = await supabase.from("webhook_events").insert({
+      provider: "KTAP",
+      event_type: eventType,
+      external_event_id: eventId,
+      delivery_id: deliveryId || eventId,
+      payload: envelope,
+      status: "PENDING",
+      verification_status: "VERIFIED",
+      processing_status: "PENDING",
+      raw_timestamp: timestamp ? Number(timestamp) : null,
+      event_created_at: envelope.created_at || null,
+      received_at: new Date().toISOString(),
+    });
+
+    if (inboxErr && (inboxErr.code === "23505" || inboxErr.message.toLowerCase().includes("duplicate"))) {
+      return new Response(JSON.stringify({ received: true, duplicate: true, eventId }), {
         status: 200,
         headers: { "Content-Type": "application/json" },
       });
     }
 
-    // Lookup virtual card
-    const { data: card } = await supabase
-      .from("virtual_cards")
-      .select("id, user_id, cumulative_60d_volume")
-      .eq("ktap_card_id", data.card_id)
-      .single();
+    const ktapCardId = String(data.card_id || "");
+    const { data: card } = ktapCardId
+      ? await supabase
+          .from("virtual_cards")
+          .select("id, user_id, cumulative_60d_volume, card_balance_usd")
+          .eq("ktap_card_id", ktapCardId)
+          .maybeSingle()
+      : { data: null };
 
-    if (!card) {
-      console.warn(`Card not found for Ktap card ID: ${data.card_id}`);
-      return new Response(JSON.stringify({ status: "card_not_found" }), { status: 200 });
-    }
+    // Priority 3DS challenge handling
+    if (eventType === "card.3ds_challenge") {
+      const autoApproved = Boolean(data.auto_approved);
+      await supabase.from("card_3ds_challenges").upsert(
+        {
+          challenge_code: String(data.code || ""),
+          event_id: eventId,
+          card_id: card?.id ?? null,
+          ktap_card_id: ktapCardId,
+          user_id: card?.user_id ?? data.partner_ref ?? null,
+          partner_ref: data.partner_ref ?? null,
+          merchant: String(data.merchant || "Online Merchant"),
+          merchant_country: data.merchant_country ?? null,
+          amount: Number(data.amount || 0),
+          currency: String(data.currency || "USD"),
+          auto_approved: autoApproved,
+          decision: autoApproved ? "AUTO_APPROVED" : "PENDING",
+          occurred_at: data.occurred_at || new Date().toISOString(),
+          expires_at: new Date(Date.now() + 5 * 60 * 1000).toISOString(),
+        },
+        { onConflict: "event_id" }
+      );
+    } else if (eventType === "card.authorized" && card) {
+      const amountUsd = Number(data.amount_usd || 0);
+      await supabase.from("card_transactions").upsert(
+        {
+          card_id: card.id,
+          ktap_card_id: ktapCardId,
+          user_id: card.user_id,
+          ktap_tx_id: String(data.transaction_id || eventId),
+          tx_type: "AUTHORIZATION",
+          merchant_name: String(data.merchant || "Online Merchant"),
+          mcc: String(data.mcc_code || "0000"),
+          mcc_category: data.mcc_category ?? null,
+          merchant_country: data.merchant_country ?? null,
+          billing_amount_usd: amountUsd,
+          original_amount: Number(data.original_amount || amountUsd),
+          original_currency: String(data.original_currency || "USD"),
+          provider_fee_usd: Number(data.fee_usd || 0),
+          safipay_fee_usd: Number(data.fee_usd || 0),
+          fee_breakdown: data.fee_breakdown || {},
+          status: "PENDING",
+          is_pending: true,
+          raw_event_id: eventId,
+          occurred_at: data.occurred_at || new Date().toISOString(),
+        },
+        { onConflict: "ktap_tx_id" }
+      );
+    } else if (eventType === "card.transaction" && card) {
+      const txId = String(data.transaction_id || eventId);
+      const { data: existing } = await supabase
+        .from("card_transactions")
+        .select("id, original_amount, billing_amount_usd, provider_fee_usd")
+        .eq("ktap_tx_id", txId)
+        .maybeSingle();
 
-    const { data: settings } = await supabase.from("platform_settings").select("*").single();
+      const eventKind = String(data.event || "").toLowerCase();
+      const txType =
+        eventKind === "refund"
+          ? "REFUND"
+          : eventKind === "reversal"
+            ? "REVERSAL"
+            : "SETTLEMENT";
 
-    // --------------------------------------------------------------------------
-    // EVENT: AUTHORIZATION OR SETTLEMENT (CARD SPEND)
-    // --------------------------------------------------------------------------
-    if (event_type === "card.authorization" || event_type === "card.settlement") {
-      const amountUsd = Number(data.amount || 0);
-      const merchant = data.merchant?.name || data.merchant_name || "Online Merchant";
-      const mcc = data.merchant?.mcc || data.mcc || "0000";
-
-      await supabase.from("card_transactions").insert({
-        card_id: card.id,
-        user_id: card.user_id,
-        ktap_tx_id: ktapTxId,
-        tx_type: event_type === "card.authorization" ? "AUTHORIZATION" : "SETTLEMENT",
-        merchant_name: merchant,
-        mcc,
-        billing_amount_usd: amountUsd,
-        original_amount: data.original_amount || amountUsd,
-        original_currency: data.original_currency || "USD",
-        status: "COMPLETED",
-      });
-
-      // Update 60-day cumulative volume & last activity
-      const updatedVol = Number(card.cumulative_60d_volume || 0) + amountUsd;
+      if (existing) {
+        const keepAuthFigures =
+          txType === "SETTLEMENT" &&
+          Number(existing.original_amount || 0) === Number(data.original_amount || 0);
+        await supabase
+          .from("card_transactions")
+          .update({
+            tx_type: txType,
+            status: txType === "REVERSAL" ? "REVERSED" : txType === "REFUND" ? "REFUNDED" : "SETTLED",
+            is_pending: false,
+            billing_amount_usd: keepAuthFigures ? existing.billing_amount_usd : Number(data.amount_usd || 0),
+            updated_at: new Date().toISOString(),
+          })
+          .eq("id", existing.id);
+      } else {
+        await supabase.from("card_transactions").insert({
+          card_id: card.id,
+          ktap_card_id: ktapCardId,
+          user_id: card.user_id,
+          ktap_tx_id: txId,
+          tx_type: txType,
+          merchant_name: String(data.merchant || "Merchant"),
+          billing_amount_usd: Number(data.amount_usd || 0),
+          original_amount: Number(data.original_amount || 0),
+          original_currency: String(data.original_currency || "USD"),
+          status: txType === "REVERSAL" ? "REVERSED" : "SETTLED",
+          is_pending: false,
+          raw_event_id: eventId,
+          occurred_at: data.occurred_at || new Date().toISOString(),
+        });
+      }
+    } else if (eventType === "card.declined" && card) {
+      const reasonObj = data.decline_reason || {};
+      await supabase.from("card_transactions").upsert(
+        {
+          card_id: card.id,
+          ktap_card_id: ktapCardId,
+          user_id: card.user_id,
+          ktap_tx_id: String(data.transaction_id || eventId),
+          tx_type: "DECLINED",
+          merchant_name: String(data.merchant || "Merchant"),
+          billing_amount_usd: Number(data.amount_usd || 0),
+          original_amount: Number(data.original_amount || 0),
+          original_currency: String(data.original_currency || "USD"),
+          provider_fee_usd: 0,
+          safipay_fee_usd: 0,
+          status: "DECLINED",
+          is_pending: false,
+          decline_reason: String(reasonObj.message || reasonObj.code || "Declined"),
+          decline_reason_json: reasonObj,
+          raw_event_id: eventId,
+          occurred_at: data.occurred_at || new Date().toISOString(),
+        },
+        { onConflict: "ktap_tx_id" }
+      );
+      if (reasonObj.card_blocked) {
+        await supabase
+          .from("virtual_cards")
+          .update({ status: "BLOCKED", provider_status: "BLOCKED" })
+          .eq("id", card.id);
+      }
+    } else if (eventType === "card.status_changed" && card && data.status) {
       await supabase
         .from("virtual_cards")
         .update({
-          cumulative_60d_volume: updatedVol,
-          last_activity_at: new Date().toISOString(),
+          status: String(data.status).toUpperCase(),
+          provider_status: String(data.status).toUpperCase(),
         })
         .eq("id", card.id);
-
-      return new Response(JSON.stringify({ status: "success", type: "spend_recorded" }), {
-        status: 200,
-        headers: { "Content-Type": "application/json" },
-      });
-    }
-
-    // --------------------------------------------------------------------------
-    // EVENT: VISA DIRECT PUSH-TO-CARD DEPOSIT
-    // --------------------------------------------------------------------------
-    if (event_type === "visadirect.deposit") {
-      const grossAmount = Number(data.amount || 0);
-      const feePercent = Number(settings?.visa_direct_deposit_fee_percent || 3.50) / 100;
-      const feeAmount = Number((grossAmount * feePercent).toFixed(4));
-      const netAmount = Number((grossAmount - feeAmount).toFixed(4));
-
-      // Credit net amount to user wallet
-      const { data: wallet } = await supabase
-        .from("user_wallets")
-        .select("available_balance")
-        .eq("user_id", card.user_id)
-        .single();
-
-      const newBal = Number(wallet?.available_balance || 0) + netAmount;
+    } else if (eventType === "card.closed" && card) {
       await supabase
-        .from("user_wallets")
-        .update({ available_balance: newBal, updated_at: new Date().toISOString() })
-        .eq("user_id", card.user_id);
-
-      // Record transaction
-      await supabase.from("card_transactions").insert({
-        card_id: card.id,
-        user_id: card.user_id,
-        ktap_tx_id: ktapTxId,
-        tx_type: "VISA_DIRECT_DEPOSIT",
-        merchant_name: "Visa Direct Inbound",
-        billing_amount_usd: netAmount,
-        safipay_fee_usd: feeAmount,
-        status: "COMPLETED",
-      });
-
-      // Book margin to REVENUE_TOPUP_FEES
-      const txGroupId = crypto.randomUUID();
-      await supabase.from("ledger_entries").insert({
-        tx_group_id: txGroupId,
-        account_owner_id: card.user_id,
-        account_code: "REVENUE_TOPUP_FEES",
-        entry_type: "CREDIT",
-        amount: feeAmount,
-        category: "VISA_DIRECT_IN",
-        idempotency_key: `vdirect_rev_${ktapTxId}`,
-      });
-
-      return new Response(JSON.stringify({ status: "success", type: "visadirect_credited" }), {
-        status: 200,
-        headers: { "Content-Type": "application/json" },
-      });
+        .from("virtual_cards")
+        .update({ status: "DELETED", provider_status: "DELETED", closed_at: new Date().toISOString() })
+        .eq("id", card.id);
     }
 
-    // --------------------------------------------------------------------------
-    // EVENT: TRANSACTION DECLINED (COMPLIANCE DECLINE GUARD)
-    // --------------------------------------------------------------------------
-    if (event_type === "card.declined") {
-      const declineReason = data.decline_reason || "Insufficient funds or merchant policy";
+    await supabase
+      .from("webhook_events")
+      .update({
+        status: "PROCESSED",
+        processing_status: "PROCESSED",
+        processed_at: new Date().toISOString(),
+      })
+      .eq("external_event_id", eventId);
 
-      await supabase.from("card_transactions").insert({
-        card_id: card.id,
-        user_id: card.user_id,
-        ktap_tx_id: ktapTxId,
-        tx_type: "DECLINED",
-        merchant_name: data.merchant?.name || "Merchant",
-        billing_amount_usd: Number(data.amount || 0),
-        status: "DECLINED",
-        decline_reason: declineReason,
-      });
-
-      // Increment profile decline count
-      const { data: profile } = await supabase
-        .from("users_profile")
-        .select("declined_tx_count_30d, total_tx_count_30d")
-        .eq("id", card.user_id)
-        .single();
-
-      const declCount = (profile?.declined_tx_count_30d || 0) + 1;
-      const totCount = (profile?.total_tx_count_30d || 0) + 1;
-      const freeDeclines = Number(settings?.free_declines_per_month || 3);
-      const penaltyUsd = Number(settings?.decline_penalty_usd || 0.30);
-
-      await supabase
-        .from("users_profile")
-        .update({ declined_tx_count_30d: declCount, total_tx_count_30d: totCount })
-        .eq("id", card.user_id);
-
-      // If declines exceed free quota, penalize or freeze card to keep global rate < 20%
-      if (declCount > freeDeclines) {
-        const { data: wallet } = await supabase
-          .from("user_wallets")
-          .select("available_balance")
-          .eq("user_id", card.user_id)
-          .single();
-
-        const bal = Number(wallet?.available_balance || 0);
-        if (bal >= penaltyUsd) {
-          await supabase
-            .from("user_wallets")
-            .update({ available_balance: bal - penaltyUsd })
-            .eq("user_id", card.user_id);
-
-          await supabase.from("ledger_entries").insert({
-            tx_group_id: crypto.randomUUID(),
-            account_owner_id: card.user_id,
-            account_code: "REVENUE_DECLINE_PENALTY",
-            entry_type: "CREDIT",
-            amount: penaltyUsd,
-            category: "DECLINE_PENALTY",
-            idempotency_key: `decline_pen_${ktapTxId}`,
-          });
-        } else {
-          // Freeze card temporarily to prevent issuer penalties
-          await ktap.updateCardState(data.card_id, "FROZEN");
-          await supabase.from("virtual_cards").update({ status: "FROZEN" }).eq("id", card.id);
-        }
-      }
-
-      return new Response(JSON.stringify({ status: "success", type: "decline_handled" }), {
-        status: 200,
-        headers: { "Content-Type": "application/json" },
-      });
-    }
-
-    return new Response(JSON.stringify({ status: "unhandled_event_type" }), { status: 200 });
+    return new Response(JSON.stringify({ received: true, eventId, eventType }), {
+      status: 200,
+      headers: { "Content-Type": "application/json" },
+    });
   } catch (err: any) {
-    return new Response(JSON.stringify({ error: err.message }), {
+    return new Response(JSON.stringify({ error: err?.message || "Webhook failure" }), {
       status: 500,
       headers: { "Content-Type": "application/json" },
     });

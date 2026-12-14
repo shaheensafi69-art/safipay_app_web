@@ -17,6 +17,7 @@ import '../../../shared/models/models.dart';
 import '../../../shared/services/app_providers.dart';
 import '../../../shared/widgets/safipay_components.dart';
 import '../../../shared/widgets/safipay_illustrations.dart';
+import 'three_ds_challenge_screen.dart';
 
 class CardsOverviewScreen extends ConsumerStatefulWidget {
   const CardsOverviewScreen({super.key});
@@ -221,18 +222,19 @@ class _CardsOverviewScreenState extends ConsumerState<CardsOverviewScreen> {
     setState(() => _busy = true);
     try {
       final data =
-          await SupabaseService().invokeCardAction('reveal', {'cardId': card.id});
+          await SupabaseService().revealCardDetailsDirectPanToken(card.id);
       final rawExpYear = data['expiryYear']?.toString() ?? card.expiryYear;
       final expShort =
           rawExpYear.length >= 2 ? rawExpYear.substring(rawExpYear.length - 2) : rawExpYear;
       final expMonth =
           (data['expiryMonth']?.toString() ?? card.expiryMonth).padLeft(2, '0');
+      final ttl = (data['expires_in'] as num?)?.toInt() ?? 60;
       setState(() {
         _revealed = true;
         _pan = data['pan']?.toString();
         _cvv = data['cvv']?.toString();
         _expiry = '$expMonth/$expShort';
-        _secondsLeft = 30;
+        _secondsLeft = ttl;
       });
       _maskTimer?.cancel();
       _maskTimer = Timer.periodic(const Duration(seconds: 1), (t) {
@@ -314,10 +316,14 @@ class _CardsOverviewScreenState extends ConsumerState<CardsOverviewScreen> {
         initialIsLoad: isLoad,
         walletBalanceUsd: walletUsd,
         cardBalanceUsd: cardUsd,
-        onExecute: (activeIsLoad, amountUsd) async {
+        onExecute: (activeIsLoad, amountUsd, idempotencyKey) async {
           await SupabaseService().invokeCardAction(
             activeIsLoad ? 'load' : 'unload',
-            {'cardId': card.id, 'amountUsd': amountUsd},
+            {
+              'cardId': card.id,
+              'amountUsd': amountUsd,
+              'idempotencyKey': idempotencyKey,
+            },
           );
           refreshAllFinancialData(ref);
           return activeIsLoad
@@ -468,6 +474,10 @@ class _CardsOverviewScreenState extends ConsumerState<CardsOverviewScreen> {
     final cardsAsync = ref.watch(virtualCardsProvider);
     final profile = ref.watch(userProfileProvider).valueOrNull;
     final wallet = ref.watch(walletSummaryProvider).valueOrNull;
+    final pendingChallenges =
+        (ref.watch(pendingThreeDsChallengesProvider).valueOrNull ?? [])
+            .where((c) => c.isPendingAction)
+            .toList();
     final cards = cardsAsync.valueOrNull ?? [];
 
     return Scaffold(
@@ -613,6 +623,107 @@ class _CardsOverviewScreenState extends ConsumerState<CardsOverviewScreen> {
                                   ),
                                 ),
                                 const SizedBox(height: 16),
+                              ],
+
+                              // Priority 3-D Secure Verification Banner
+                              if (pendingChallenges.isNotEmpty) ...[
+                                SafiClayContainer(
+                                  onTap: () => showModalBottomSheet(
+                                    context: context,
+                                    useRootNavigator: true,
+                                    isScrollControlled: true,
+                                    backgroundColor: Colors.transparent,
+                                    builder: (_) => ThreeDsChallengeSheet(
+                                      challenge: pendingChallenges.first,
+                                      cardLast4: card.last4,
+                                    ),
+                                  ),
+                                  color: const Color(0xFFFFF8E8),
+                                  borderColor:
+                                      AppColors.warning.withValues(alpha: 0.45),
+                                  radius: 22,
+                                  padding: const EdgeInsets.all(14),
+                                  child: Row(
+                                    children: [
+                                      Container(
+                                        width: 42,
+                                        height: 42,
+                                        decoration: BoxDecoration(
+                                          color: AppColors.warning
+                                              .withValues(alpha: 0.16),
+                                          borderRadius:
+                                              BorderRadius.circular(14),
+                                        ),
+                                        child: const Icon(
+                                          Icons.shield_rounded,
+                                          color: AppColors.warning,
+                                        ),
+                                      ),
+                                      const SizedBox(width: 12),
+                                      Expanded(
+                                        child: Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            const Text(
+                                              '3-D Secure Approval Needed',
+                                              style: TextStyle(
+                                                fontWeight: FontWeight.w800,
+                                                fontSize: 13.5,
+                                                color: AppColors.textPrimary,
+                                              ),
+                                            ),
+                                            const SizedBox(height: 2),
+                                            Text(
+                                              '${pendingChallenges.first.merchant} • ${pendingChallenges.first.amount.toStringAsFixed(2)} ${pendingChallenges.first.currency}',
+                                              style: const TextStyle(
+                                                fontSize: 12,
+                                                color: AppColors.textSecondary,
+                                                fontWeight: FontWeight.w600,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                      const Icon(
+                                        Icons.chevron_right_rounded,
+                                        color: AppColors.warning,
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                const SizedBox(height: 14),
+                              ],
+
+                              // Blocked / Expired Warning Banner
+                              if (card.isBlocked || card.isExpired) ...[
+                                SafiClayContainer(
+                                  color: AppColors.errorSoft,
+                                  radius: 22,
+                                  padding: const EdgeInsets.all(14),
+                                  child: Row(
+                                    children: [
+                                      const Icon(
+                                        Icons.gpp_maybe_rounded,
+                                        color: AppColors.error,
+                                      ),
+                                      const SizedBox(width: 12),
+                                      Expanded(
+                                        child: Text(
+                                          card.isBlocked
+                                              ? 'This card was blocked by the card processor (velocity or security rule). Contact SafiPay Support to review.'
+                                              : 'This virtual card has expired and can no longer be used for purchases.',
+                                          style: const TextStyle(
+                                            color: AppColors.error,
+                                            fontWeight: FontWeight.w700,
+                                            fontSize: 12,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                const SizedBox(height: 14),
                               ],
 
                               // Frozen Warning Banner (Screen 45)
@@ -1274,7 +1385,11 @@ class _LoadUnloadClaySheet extends StatefulWidget {
   final bool initialIsLoad;
   final double walletBalanceUsd;
   final double cardBalanceUsd;
-  final Future<String> Function(bool isLoad, double amountUsd) onExecute;
+  final Future<String> Function(
+    bool isLoad,
+    double amountUsd,
+    String idempotencyKey,
+  ) onExecute;
 
   const _LoadUnloadClaySheet({
     required this.card,
@@ -1293,6 +1408,9 @@ class _LoadUnloadClaySheetState extends State<_LoadUnloadClaySheet> {
   final TextEditingController _amountCtrl = TextEditingController(text: '25');
   bool _submitting = false;
   String? _sheetError;
+  String? _pendingKey;
+  double? _pendingAmt;
+  bool? _pendingDir;
 
   static const _presets = ['10', '25', '50', '100'];
 
@@ -1314,6 +1432,18 @@ class _LoadUnloadClaySheetState extends State<_LoadUnloadClaySheet> {
       setState(() => _sheetError = 'Enter a valid USD amount greater than \$0.');
       return;
     }
+    if (!RegExp(r'^\d+(\.\d{1,2})?$').hasMatch(_amountCtrl.text.trim())) {
+      setState(() => _sheetError = 'Enter at most 2 decimal places (cents).');
+      return;
+    }
+
+    // Reuse exact same Idempotency-Key when retrying identical failed/timed-out request
+    if (_pendingKey == null || _pendingAmt != amt || _pendingDir != _isLoad) {
+      _pendingKey =
+          '${_isLoad ? "load" : "unload"}_${widget.card.id.replaceAll("-", "").substring(0, widget.card.id.replaceAll("-", "").length.clamp(0, 8))}_${DateTime.now().millisecondsSinceEpoch}';
+      _pendingAmt = amt;
+      _pendingDir = _isLoad;
+    }
 
     setState(() {
       _submitting = true;
@@ -1321,7 +1451,7 @@ class _LoadUnloadClaySheetState extends State<_LoadUnloadClaySheet> {
     });
 
     try {
-      final msg = await widget.onExecute(_isLoad, amt);
+      final msg = await widget.onExecute(_isLoad, amt, _pendingKey!);
       if (mounted) Navigator.pop(context, msg);
     } catch (e) {
       if (mounted) {

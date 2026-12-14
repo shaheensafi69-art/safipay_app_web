@@ -72,4 +72,57 @@ class AppValidators {
     }
     return null;
   }
+
+  /// KTAP Latin cardholder name rule:
+  /// - Max 26 chars after accent normalization (äöüÄÖÜ preserved)
+  /// - Only Latin letters, digits, äöüÄÖÜ, spaces, and / - ^ . ' )
+  /// - Rejects ß, Ø, Æ, (, Arabic/Persian/Cyrillic/non-Latin scripts
+  static String? ktapCardholderName(String? value) {
+    final normalized = normalizeKtapName(value ?? '');
+    if (normalized.isEmpty) {
+      return 'Cardholder name is required in Latin characters';
+    }
+    if (RegExp(r'[ßøØæÆ(]').hasMatch(value ?? '')) {
+      return 'Name contains unsupported characters (ß, Ø, Æ, or left parenthesis)';
+    }
+    if (!RegExp(r"^[A-Za-z0-9äöüÄÖÜ /\-\^.\')]+$").hasMatch(normalized)) {
+      return 'KTAP accepts Latin letters only (Persian/Arabic/non-Latin scripts are rejected)';
+    }
+    if (normalized.length > 26) {
+      return 'Cardholder name must be at most 26 characters (${normalized.length}/26)';
+    }
+    return null;
+  }
+
+  static String normalizeKtapName(String raw) {
+    const foldMap = {
+      'á': 'a', 'à': 'a', 'â': 'a', 'ã': 'a', 'å': 'a',
+      'Á': 'A', 'À': 'A', 'Â': 'A', 'Ã': 'A', 'Å': 'A',
+      'é': 'e', 'è': 'e', 'ê': 'e', 'ë': 'e',
+      'É': 'E', 'È': 'E', 'Ê': 'E', 'Ë': 'E',
+      'í': 'i', 'ì': 'i', 'î': 'i', 'ï': 'i',
+      'Í': 'I', 'Ì': 'I', 'Î': 'I', 'Ï': 'I',
+      'ó': 'o', 'ò': 'o', 'ô': 'o', 'õ': 'o',
+      'Ó': 'O', 'Ò': 'O', 'Ô': 'O', 'Õ': 'O',
+      'ú': 'u', 'ù': 'u', 'û': 'u',
+      'Ú': 'U', 'Ù': 'U', 'Û': 'U',
+      'ñ': 'n', 'Ñ': 'N', 'ç': 'c', 'Ç': 'C',
+    };
+    final trimmed = raw.trim().replaceAll(RegExp(r'\s+'), ' ');
+    final buf = StringBuffer();
+    for (final rune in trimmed.runes) {
+      final ch = String.fromCharCode(rune);
+      buf.write(foldMap[ch] ?? ch);
+    }
+    return buf.toString();
+  }
+
+  /// KTAP subscriber digits rule: 4 to 15 digits, NO +, country code, spaces, or dashes
+  static String? ktapSubscriberPhone(String? value) {
+    final v = (value ?? '').trim();
+    if (!RegExp(r'^\d{4,15}$').hasMatch(v)) {
+      return 'Enter 4–15 subscriber digits only (no + or country code)';
+    }
+    return null;
+  }
 }

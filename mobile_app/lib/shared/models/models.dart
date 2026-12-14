@@ -156,7 +156,9 @@ class VirtualCardModel {
   final String expiryMonth;
   final String expiryYear;
   final String label;
-  final String status; // ACTIVE, FROZEN, CLOSED
+  final String status; // ACTIVE, FROZEN, BLOCKED, EXPIRED, DELETED, CLOSED
+  final String? partnerRef;
+  final String cardHolderName;
   final double cardBalanceUsd;
   final double cumulative60dVolume;
   final String lastActivityAt;
@@ -170,6 +172,8 @@ class VirtualCardModel {
     required this.expiryYear,
     required this.label,
     required this.status,
+    this.partnerRef,
+    this.cardHolderName = 'SAFIPAY MEMBER',
     this.cardBalanceUsd = 0.0,
     required this.cumulative60dVolume,
     required this.lastActivityAt,
@@ -185,8 +189,10 @@ class VirtualCardModel {
     final cleanMonth = rawMonth.padLeft(2, '0');
     final rawYear = json['expiry_year']?.toString() ?? '2029';
     final cleanYear = rawYear.length == 2 ? '20$rawYear' : rawYear;
-    final rawStatus = json['status']?.toString().toUpperCase() ?? 'ACTIVE';
-    final normalizedStatus = rawStatus == 'BLOCKED' ? 'CLOSED' : rawStatus;
+    final rawStatus =
+        (json['provider_status'] ?? json['status'])?.toString().toUpperCase() ?? 'ACTIVE';
+    const known = {'ACTIVE', 'FROZEN', 'BLOCKED', 'EXPIRED', 'DELETED', 'CLOSED'};
+    final normalizedStatus = known.contains(rawStatus) ? rawStatus : 'UNKNOWN';
 
     return VirtualCardModel(
       id: json['id']?.toString() ?? '',
@@ -202,6 +208,10 @@ class VirtualCardModel {
               ? 'SafiPay Platinum ${json['card_brand']}'
               : 'SafiPay Platinum Visa'),
       status: normalizedStatus,
+      partnerRef: json['partner_ref']?.toString(),
+      cardHolderName: json['card_holder_name']?.toString() ??
+          json['cardholder_name']?.toString() ??
+          'SAFIPAY MEMBER',
       cardBalanceUsd: (json['card_balance_usd'] as num?)?.toDouble() ?? 0.0,
       cumulative60dVolume:
           (json['cumulative_60d_volume'] as num?)?.toDouble() ??
@@ -218,8 +228,11 @@ class VirtualCardModel {
   }
 
   bool get isFrozen => status == 'FROZEN';
-  bool get isClosed => status == 'CLOSED';
+  bool get isBlocked => status == 'BLOCKED';
+  bool get isExpired => status == 'EXPIRED';
+  bool get isClosed => status == 'CLOSED' || status == 'DELETED';
   bool get isActive => status == 'ACTIVE';
+  bool get isUnknown => status == 'UNKNOWN';
 
   double get activityProgress => (cumulative60dVolume / 200.0).clamp(0.0, 1.0);
 }
@@ -917,4 +930,62 @@ class CryptoWithdrawalModel {
       createdAt: json['created_at']?.toString() ?? '',
     );
   }
+}
+
+class ThreeDsChallengeModel {
+  final String id;
+  final String challengeCode;
+  final String eventId;
+  final String cardId;
+  final String ktapCardId;
+  final String merchant;
+  final String? merchantCountry;
+  final double amount;
+  final String currency;
+  final bool autoApproved;
+  final String decision; // PENDING, APPROVED, DECLINED, EXPIRED, AUTO_APPROVED
+  final String occurredAt;
+  final String expiresAt;
+
+  const ThreeDsChallengeModel({
+    required this.id,
+    required this.challengeCode,
+    required this.eventId,
+    required this.cardId,
+    required this.ktapCardId,
+    required this.merchant,
+    this.merchantCountry,
+    required this.amount,
+    required this.currency,
+    required this.autoApproved,
+    required this.decision,
+    required this.occurredAt,
+    required this.expiresAt,
+  });
+
+  factory ThreeDsChallengeModel.fromJson(Map<String, dynamic> json) {
+    return ThreeDsChallengeModel(
+      id: json['id']?.toString() ?? '',
+      challengeCode: json['challenge_code']?.toString() ?? '',
+      eventId: json['event_id']?.toString() ?? '',
+      cardId: json['card_id']?.toString() ?? '',
+      ktapCardId: json['ktap_card_id']?.toString() ?? '',
+      merchant: json['merchant']?.toString() ?? 'Online Merchant',
+      merchantCountry: json['merchant_country']?.toString(),
+      amount: (json['amount'] as num?)?.toDouble() ?? 0.0,
+      currency: json['currency']?.toString() ?? 'USD',
+      autoApproved: json['auto_approved'] as bool? ?? false,
+      decision: json['decision']?.toString().toUpperCase() ?? 'PENDING',
+      occurredAt: json['occurred_at']?.toString() ?? json['created_at']?.toString() ?? '',
+      expiresAt: json['expires_at']?.toString() ?? '',
+    );
+  }
+
+  bool get isExpired {
+    final dt = DateTime.tryParse(expiresAt);
+    if (dt == null) return decision == 'EXPIRED';
+    return decision == 'EXPIRED' || DateTime.now().toUtc().isAfter(dt.toUtc());
+  }
+
+  bool get isPendingAction => decision == 'PENDING' && !autoApproved && !isExpired;
 }

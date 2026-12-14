@@ -10,6 +10,7 @@ import '../../../app/theme/app_theme.dart';
 import '../../../core/api/supabase_service.dart';
 import '../../../core/errors/app_exception.dart';
 import '../../../core/utils/formatters.dart';
+import '../../../core/validators/app_validators.dart';
 import '../../../shared/models/models.dart';
 import '../../../shared/services/app_providers.dart';
 import '../../../shared/widgets/safipay_components.dart';
@@ -247,12 +248,61 @@ class CardOrderSummaryScreen extends ConsumerStatefulWidget {
 class _CardOrderSummaryScreenState
     extends ConsumerState<CardOrderSummaryScreen> {
   final _presets = const [10.0, 25.0, 50.0, 100.0];
+  final _formKey = GlobalKey<FormState>();
+  final _nameCtrl = TextEditingController();
+  final _countryCodeCtrl = TextEditingController(text: '1');
+  final _phoneCtrl = TextEditingController();
+  final _emailCtrl = TextEditingController();
+  bool _prefilled = false;
   bool _isProcessing = false;
   VirtualCardModel? _createdCard;
   String? _error;
+  String? _orderIdempotencyKey;
+
+  @override
+  void dispose() {
+    _nameCtrl.dispose();
+    _countryCodeCtrl.dispose();
+    _phoneCtrl.dispose();
+    _emailCtrl.dispose();
+    super.dispose();
+  }
+
+  void _prefillFromProfile(UserProfile? profile) {
+    if (_prefilled || profile == null) return;
+    _prefilled = true;
+    final normalizedName = AppValidators.normalizeKtapName(profile.fullName);
+    if (_nameCtrl.text.isEmpty && normalizedName.isNotEmpty) {
+      _nameCtrl.text = normalizedName.length <= 26
+          ? normalizedName
+          : normalizedName.substring(0, 26).trim();
+    }
+    if (_emailCtrl.text.isEmpty && profile.email.isNotEmpty) {
+      _emailCtrl.text = profile.email;
+    }
+    final profPhone = (profile.phone ?? '').replaceAll(RegExp(r'\D'), '');
+    if (_phoneCtrl.text.isEmpty && profPhone.isNotEmpty) {
+      _phoneCtrl.text = profPhone;
+    }
+  }
 
   Future<void> _submitOrder() async {
+    if (!(_formKey.currentState?.validate() ?? true)) {
+      return;
+    }
+    final ccInt = int.tryParse(_countryCodeCtrl.text.trim());
+    if (ccInt == null || ccInt <= 0) {
+      setState(() => _error = 'Phone country code must be a positive integer.');
+      return;
+    }
+
     final draft = ref.read(cardOrderDraftProvider);
+    // Keep exact same Idempotency-Key across retries of the same card order!
+    _orderIdempotencyKey ??=
+        draft.idempotencyKey.isNotEmpty
+            ? draft.idempotencyKey
+            : 'order_${DateTime.now().millisecondsSinceEpoch}_${_emailCtrl.text.trim().hashCode.abs()}';
+
     setState(() {
       _isProcessing = true;
       _error = null;
@@ -262,26 +312,25 @@ class _CardOrderSummaryScreenState
       final res = await SupabaseService().invokeCardAction('issue', {
         'initialLoadUsd': draft.initialTopUpUsd,
         'accepted60DayPolicy': draft.accepted60DayPolicy,
+        'card_holder_name': AppValidators.normalizeKtapName(_nameCtrl.text),
+        'phone_country_code': ccInt,
+        'phone': _phoneCtrl.text.trim(),
+        'email': _emailCtrl.text.trim(),
+        'idempotencyKey': _orderIdempotencyKey,
       });
 
-      refreshAllFinancialData(ref);
       final cardJson = res['card'] as Map<String, dynamic>?;
+      if (cardJson == null) {
+        throw const AppException(
+          'Card issuance did not return a confirmed provider card record.',
+        );
+      }
+
+      refreshAllFinancialData(ref);
       setState(() {
         _isProcessing = false;
-        _createdCard = cardJson != null
-            ? VirtualCardModel.fromJson(cardJson)
-            : const VirtualCardModel(
-                id: 'new',
-                ktapCardId: 'ktap_new',
-                last4: '2058',
-                expiryMonth: '12',
-                expiryYear: '2029',
-                label: 'SafiPay Platinum Visa',
-                status: 'ACTIVE',
-                cumulative60dVolume: 0,
-                lastActivityAt: '',
-                issuedAt: '',
-              );
+        _orderIdempotencyKey = null;
+        _createdCard = VirtualCardModel.fromJson(cardJson);
       });
     } catch (e) {
       setState(() {
@@ -294,6 +343,8 @@ class _CardOrderSummaryScreenState
   @override
   Widget build(BuildContext context) {
     final draft = ref.watch(cardOrderDraftProvider);
+    final profile = ref.watch(userProfileProvider).valueOrNull;
+    _prefillFromProfile(profile);
     final settings =
         ref.watch(platformSettingsProvider).valueOrNull ?? const PlatformSettingsModel();
     final total = settings.cardIssuanceFeeUsd + draft.initialTopUpUsd;
@@ -431,6 +482,79 @@ class _CardOrderSummaryScreenState
                 }).toList(),
               ),
               const SizedBox(height: 20),
+
+              SafiClayContainer(
+                radius: 24,
+                child: Form(
+                  key: _formKey,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      const Text(
+                        'Cardholder Details (KTAP Latin Standard)',
+                        style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800),
+                      ),
+                      const SizedBox(height: 6),
+                      const Text(
+                        'Printed name must use Latin characters only (max 26 characters). Non-Latin scripts cannot be issued.',
+                        style: TextStyle(fontSize: 11.5, color: AppColors.textSecondary),
+                      ),
+                      const SizedBox(height: 12),
+                      TextFormField(
+                        controller: _nameCtrl,
+                        textCapitalization: TextCapitalization.characters,
+                        decoration: const InputDecoration(
+                          labelText: 'Cardholder Name (Latin)',
+                          hintText: 'E.g. SHAHEEN SAFI',
+                        ),
+                        validator: AppValidators.ktapCardholderName,
+                      ),
+                      const SizedBox(height: 12),
+                      Row(
+                        children: [
+                          SizedBox(
+                            width: 96,
+                            child: TextFormField(
+                              controller: _countryCodeCtrl,
+                              keyboardType: TextInputType.number,
+                              decoration: const InputDecoration(
+                                labelText: 'Code',
+                                hintText: '1',
+                              ),
+                              validator: (v) {
+                                final n = int.tryParse((v ?? '').trim());
+                                return (n == null || n <= 0) ? 'Invalid' : null;
+                              },
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: TextFormField(
+                              controller: _phoneCtrl,
+                              keyboardType: TextInputType.phone,
+                              decoration: const InputDecoration(
+                                labelText: 'Mobile Digits Only',
+                                hintText: '5551234567',
+                              ),
+                              validator: AppValidators.ktapSubscriberPhone,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 12),
+                      TextFormField(
+                        controller: _emailCtrl,
+                        keyboardType: TextInputType.emailAddress,
+                        decoration: const InputDecoration(
+                          labelText: 'Cardholder Email',
+                        ),
+                        validator: AppValidators.email,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 16),
 
               SafiClayContainer(
                 radius: 24,

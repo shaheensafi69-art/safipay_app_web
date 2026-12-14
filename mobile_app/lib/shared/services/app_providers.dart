@@ -26,6 +26,11 @@ final virtualCardsProvider = FutureProvider<List<VirtualCardModel>>((ref) async 
   return ref.read(supabaseServiceProvider).getVirtualCards();
 });
 
+final pendingThreeDsChallengesProvider =
+    FutureProvider<List<ThreeDsChallengeModel>>((ref) async {
+  return ref.read(supabaseServiceProvider).getThreeDsChallenges();
+});
+
 final transactionsProvider = FutureProvider<List<TransactionModel>>((ref) async {
   return ref.read(supabaseServiceProvider).getAllTransactions();
 });
@@ -186,19 +191,39 @@ final kycDraftProvider = StateProvider<KycDraft>((ref) => const KycDraft());
 class CardOrderDraft {
   final double initialTopUpUsd;
   final bool accepted60DayPolicy;
+  final String cardHolderName;
+  final int phoneCountryCode;
+  final String phone;
+  final String email;
+  final String idempotencyKey;
 
   const CardOrderDraft({
     this.initialTopUpUsd = 25.0,
     this.accepted60DayPolicy = false,
+    this.cardHolderName = '',
+    this.phoneCountryCode = 1,
+    this.phone = '',
+    this.email = '',
+    this.idempotencyKey = '',
   });
 
   CardOrderDraft copyWith({
     double? initialTopUpUsd,
     bool? accepted60DayPolicy,
+    String? cardHolderName,
+    int? phoneCountryCode,
+    String? phone,
+    String? email,
+    String? idempotencyKey,
   }) {
     return CardOrderDraft(
       initialTopUpUsd: initialTopUpUsd ?? this.initialTopUpUsd,
       accepted60DayPolicy: accepted60DayPolicy ?? this.accepted60DayPolicy,
+      cardHolderName: cardHolderName ?? this.cardHolderName,
+      phoneCountryCode: phoneCountryCode ?? this.phoneCountryCode,
+      phone: phone ?? this.phone,
+      email: email ?? this.email,
+      idempotencyKey: idempotencyKey ?? this.idempotencyKey,
     );
   }
 }
@@ -249,6 +274,7 @@ void refreshAllFinancialData(WidgetRef ref) {
   ref.invalidate(userProfileProvider);
   ref.invalidate(walletSummaryProvider);
   ref.invalidate(virtualCardsProvider);
+  ref.invalidate(pendingThreeDsChallengesProvider);
   ref.invalidate(transactionsProvider);
   ref.invalidate(depositsProvider);
   ref.invalidate(cryptoWithdrawalsProvider);

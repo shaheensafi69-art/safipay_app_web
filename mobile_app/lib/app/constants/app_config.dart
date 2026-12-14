@@ -30,9 +30,14 @@ class AppConfig {
   static String get r2AccessKeyId => dotenv.env['R2_ACCESS_KEY_ID'] ?? '';
   static String get r2SecretAccessKey => dotenv.env['R2_SECRET_ACCESS_KEY'] ?? '';
 
-  // Ktap B2B Card Issuing
+  // Ktap B2B Card Issuing (All authenticated KTAP calls go through SafiPay backend)
+  static String get backendApiBaseUrl =>
+      dotenv.env['SAFIPAY_API_BASE_URL'] ?? 'https://bustling-pink-squid-88.hostingersite.com';
+
   static String get ktapBaseUrl =>
-      dotenv.env['KTAP_BASE_URL'] ?? 'https://api.ktap.io/v1';
+      dotenv.env['KTAP_API_BASE_URL'] ??
+      dotenv.env['KTAP_BASE_URL'] ??
+      'https://virtual.ktap.io/api/partner/v1';
 
   static String get ktapApiKey =>
       dotenv.env['KTAP_API_KEY'] ?? 'PENDING_KTAP_KEY';
