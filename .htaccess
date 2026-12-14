@@ -19,6 +19,14 @@ RewriteRule \.(md|sql|dart|ts|yaml|yml|lock|sh|env)$ - [F,L,NC]
   Header set X-Frame-Options "SAMEORIGIN"
 </IfModule>
 
+<IfModule mod_headers.c>
+  <FilesMatch "^(index\.html|flutter_bootstrap\.js|flutter_service_worker\.js|flutter\.js|main\.dart\.js|version\.json|manifest\.json|AssetManifest\.bin(\.json)?|FontManifest\.json)$">
+    Header set Cache-Control "no-store, no-cache, must-revalidate, max-age=0"
+    Header set Pragma "no-cache"
+    Header set Expires "0"
+  </FilesMatch>
+</IfModule>
+
 # Route clean SafiPay Universal/App Link paths to index.html
 RewriteCond %{REQUEST_FILENAME} !-f
 RewriteCond %{REQUEST_FILENAME} !-d
