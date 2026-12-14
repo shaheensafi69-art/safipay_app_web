@@ -1721,7 +1721,7 @@ class SupabaseService {
             'Authorization': 'Bearer $token',
             'Accept': 'application/json',
           },
-        ).timeout(const Duration(seconds: 12));
+        ).timeout(const Duration(seconds: 28));
         if (res.statusCode >= 200 && res.statusCode < 300) {
           final parsed = jsonDecode(res.body) as Map<String, dynamic>;
           return StablecoinWalletOverviewModel.fromJson(parsed);
