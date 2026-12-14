@@ -468,6 +468,19 @@ class SupabaseService {
       return Map<String, dynamic>.from(res as Map);
     }
 
+    if ((action == 'load' || action == 'unload') && cardId.isNotEmpty) {
+      final amt = (payload['amountUsd'] as num?)?.toDouble() ?? 0.0;
+      final res = await client.rpc(
+        'customer_card_float_transfer',
+        params: {
+          'p_card_id': cardId,
+          'p_direction': action.toUpperCase(),
+          'p_amount_usd': amt,
+        },
+      );
+      return Map<String, dynamic>.from(res as Map);
+    }
+
     if (action == 'reveal' && cardId.isNotEmpty) {
       final cards = await getVirtualCards();
       final match = cards.where((c) => c.id == cardId).firstOrNull;

@@ -157,6 +157,7 @@ class VirtualCardModel {
   final String expiryYear;
   final String label;
   final String status; // ACTIVE, FROZEN, CLOSED
+  final double cardBalanceUsd;
   final double cumulative60dVolume;
   final String lastActivityAt;
   final String issuedAt;
@@ -169,6 +170,7 @@ class VirtualCardModel {
     required this.expiryYear,
     required this.label,
     required this.status,
+    this.cardBalanceUsd = 0.0,
     required this.cumulative60dVolume,
     required this.lastActivityAt,
     required this.issuedAt,
@@ -200,6 +202,7 @@ class VirtualCardModel {
               ? 'SafiPay Platinum ${json['card_brand']}'
               : 'SafiPay Platinum Visa'),
       status: normalizedStatus,
+      cardBalanceUsd: (json['card_balance_usd'] as num?)?.toDouble() ?? 0.0,
       cumulative60dVolume:
           (json['cumulative_60d_volume'] as num?)?.toDouble() ??
               (json['monthly_spent'] as num?)?.toDouble() ??

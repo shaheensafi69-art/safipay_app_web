@@ -850,6 +850,7 @@ R2_ACCOUNT_ID=test-account
       expiryYear: '2029',
       label: 'SafiPay Platinum Visa',
       status: 'ACTIVE',
+      cardBalanceUsd: 75.0,
       cumulative60dVolume: 120.0,
       lastActivityAt: '2026-12-13T10:00:00Z',
       issuedAt: '2026-12-01T10:00:00Z',
@@ -860,6 +861,9 @@ R2_ACCOUNT_ID=test-account
         key: UniqueKey(),
         overrides: [
           virtualCardsProvider.overrideWith((ref) async => [mockCard]),
+          walletSummaryProvider.overrideWith(
+            (ref) async => const WalletSummary(usdAvailable: 450.0),
+          ),
           userProfileProvider.overrideWith((ref) async => null),
           platformSettingsProvider.overrideWith((ref) async => const PlatformSettingsModel()),
         ],
@@ -875,7 +879,41 @@ R2_ACCOUNT_ID=test-account
     expect(find.byType(SafiVisaCardWidget), findsOneWidget);
     expect(find.text('VIRTUAL PLATINUM'), findsOneWidget);
     expect(find.text('VISA'), findsOneWidget);
+    expect(find.text('CARD FLOAT BALANCE'), findsOneWidget);
+    expect(find.text('\$75.00'), findsOneWidget);
+    expect(find.text('Load'), findsOneWidget);
+    expect(find.text('Unload'), findsOneWidget);
+    expect(find.text('Reveal'), findsOneWidget);
+    expect(find.text('Freeze'), findsOneWidget);
     expect(find.text('60-Day Qualifying Activity'), findsOneWidget);
+
+    await tester.scrollUntilVisible(
+      find.text('Close Card Permanently'),
+      250,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.text('CARD CONTROLS & SECURITY'), findsOneWidget);
+    expect(find.text('Close Card Permanently'), findsOneWidget);
+
+    // Scroll back up and open Claymorphic Load/Unload Sheet
+    await tester.scrollUntilVisible(
+      find.text('Load'),
+      -250,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.ensureVisible(find.text('Load'));
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.tap(find.text('Load'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 450));
+    expect(find.text('Load Card from Wallet'), findsOneWidget);
+    expect(find.text('Ktap Float Fee'), findsOneWidget);
+    expect(find.text('Confirm Card Load (\$25.00)'), findsOneWidget);
+    await tester.tap(find.text('Unload Card'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 450));
+    expect(find.text('Unload Card to Wallet'), findsOneWidget);
+    expect(find.text('Confirm Unload (\$25.00)'), findsOneWidget);
 
     await tester.pumpWidget(
       ProviderScope(

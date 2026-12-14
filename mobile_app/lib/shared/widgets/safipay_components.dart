@@ -57,6 +57,7 @@ class SafiClayContainer extends StatefulWidget {
   final Widget child;
   final EdgeInsetsGeometry padding;
   final Color? color;
+  final Color? borderColor;
   final double radius;
   final VoidCallback? onTap;
 
@@ -65,6 +66,7 @@ class SafiClayContainer extends StatefulWidget {
     required this.child,
     this.padding = const EdgeInsets.all(20),
     this.color,
+    this.borderColor,
     this.radius = 24,
     this.onTap,
   });
@@ -97,7 +99,10 @@ class _SafiClayContainerState extends State<SafiClayContainer> {
             ],
           ),
           borderRadius: BorderRadius.circular(widget.radius),
-          border: Border.all(color: Colors.white.withValues(alpha: 0.92), width: 1.6),
+          border: Border.all(
+            color: widget.borderColor ?? Colors.white.withValues(alpha: 0.92),
+            width: 1.6,
+          ),
           boxShadow: AppShadows.claySurface,
         ),
         child: widget.child,
@@ -124,6 +129,7 @@ class SafiClayButton extends StatefulWidget {
   final VoidCallback? onPressed;
   final bool isLoading;
   final bool isSecondary;
+  final bool isDanger;
 
   const SafiClayButton({
     super.key,
@@ -132,6 +138,7 @@ class SafiClayButton extends StatefulWidget {
     required this.onPressed,
     this.isLoading = false,
     this.isSecondary = false,
+    this.isDanger = false,
   });
 
   @override
@@ -170,11 +177,17 @@ class _SafiClayButtonState extends State<SafiClayButton> {
                         end: Alignment.bottomRight,
                         colors: [Color(0xFFFFFFFF), Color(0xFFEAF3F0)],
                       )
-                    : const LinearGradient(
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                        colors: [Color(0xFF2EA08A), Color(0xFF1F7565)],
-                      )),
+                    : (widget.isDanger
+                        ? const LinearGradient(
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
+                            colors: [Color(0xFFDC5656), Color(0xFFB33939)],
+                          )
+                        : const LinearGradient(
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
+                            colors: [Color(0xFF2EA08A), Color(0xFF1F7565)],
+                          ))),
             color: disabled ? AppColors.border : null,
             borderRadius: BorderRadius.circular(18),
             border: Border.all(
