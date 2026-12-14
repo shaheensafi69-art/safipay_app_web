@@ -1102,5 +1102,23 @@ TELEGRAM_ADMIN_CHAT_IDS=5195615040, 123456789
     expect(evmRes.kind, ScannedQrKind.cryptoAddress);
     expect(evmRes.cryptoNetwork, 'BEP20');
     expect(evmRes.cryptoAddress, '0x71C7656EC7ab88b098defB751B7401B5f6d8976F');
+
+    // Verify VirtualCardModel parses legacy public.cards schema cleanly
+    final cardFromPublicTable = VirtualCardModel.fromJson({
+      'id': 'b2135609-d86d-4bb2-926b-1b08a57554c1',
+      'wallester_card_id': 'ktap_trial_6007a05c_4829',
+      'card_brand': 'VISA',
+      'last_four': '4829',
+      'expiry_month': 12,
+      'expiry_year': 2029,
+      'status': 'ACTIVE',
+      'monthly_spent': 0,
+      'created_at': '2026-12-14T01:51:41Z',
+    });
+    expect(cardFromPublicTable.last4, '4829');
+    expect(cardFromPublicTable.expiryMonth, '12');
+    expect(cardFromPublicTable.expiryYear, '2029');
+    expect(cardFromPublicTable.ktapCardId, 'ktap_trial_6007a05c_4829');
+    expect(cardFromPublicTable.isActive, isTrue);
   });
 }

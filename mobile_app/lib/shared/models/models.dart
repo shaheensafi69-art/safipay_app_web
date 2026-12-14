@@ -175,17 +175,42 @@ class VirtualCardModel {
   });
 
   factory VirtualCardModel.fromJson(Map<String, dynamic> json) {
+    final rawLast4 =
+        json['card_last4']?.toString() ?? json['last_four']?.toString() ?? '0000';
+    final cleanLast4 =
+        rawLast4.length > 4 ? rawLast4.substring(rawLast4.length - 4) : rawLast4;
+    final rawMonth = json['expiry_month']?.toString() ?? '12';
+    final cleanMonth = rawMonth.padLeft(2, '0');
+    final rawYear = json['expiry_year']?.toString() ?? '2029';
+    final cleanYear = rawYear.length == 2 ? '20$rawYear' : rawYear;
+    final rawStatus = json['status']?.toString().toUpperCase() ?? 'ACTIVE';
+    final normalizedStatus = rawStatus == 'BLOCKED' ? 'CLOSED' : rawStatus;
+
     return VirtualCardModel(
       id: json['id']?.toString() ?? '',
-      ktapCardId: json['ktap_card_id']?.toString() ?? '',
-      last4: json['card_last4']?.toString() ?? '0000',
-      expiryMonth: json['expiry_month']?.toString() ?? '12',
-      expiryYear: json['expiry_year']?.toString() ?? '2029',
-      label: json['card_label']?.toString() ?? 'SafiPay Platinum Visa',
-      status: json['status']?.toString() ?? 'ACTIVE',
-      cumulative60dVolume: (json['cumulative_60d_volume'] as num?)?.toDouble() ?? 0.0,
-      lastActivityAt: json['last_activity_at']?.toString() ?? '',
-      issuedAt: json['issued_at']?.toString() ?? '',
+      ktapCardId: json['ktap_card_id']?.toString() ??
+          json['wallester_card_id']?.toString() ??
+          json['id']?.toString() ??
+          '',
+      last4: cleanLast4,
+      expiryMonth: cleanMonth,
+      expiryYear: cleanYear,
+      label: json['card_label']?.toString() ??
+          (json['card_brand'] != null
+              ? 'SafiPay Platinum ${json['card_brand']}'
+              : 'SafiPay Platinum Visa'),
+      status: normalizedStatus,
+      cumulative60dVolume:
+          (json['cumulative_60d_volume'] as num?)?.toDouble() ??
+              (json['monthly_spent'] as num?)?.toDouble() ??
+              0.0,
+      lastActivityAt: json['last_activity_at']?.toString() ??
+          json['updated_at']?.toString() ??
+          json['created_at']?.toString() ??
+          '',
+      issuedAt: json['issued_at']?.toString() ??
+          json['created_at']?.toString() ??
+          '',
     );
   }
 

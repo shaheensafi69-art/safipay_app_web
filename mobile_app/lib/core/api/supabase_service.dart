@@ -380,23 +380,41 @@ class SupabaseService {
   }
 
   // ---------------------------------------------------------------------------
-  // VIRTUAL CARDS (KTAP ENGINE)
+  // VIRTUAL CARDS (KTAP ENGINE + UNIFIED `cards` & `virtual_cards` READ)
   // ---------------------------------------------------------------------------
   Future<List<VirtualCardModel>> getVirtualCards() async {
     final user = currentUser;
     if (user == null) return [];
 
+    final Map<String, VirtualCardModel> byId = {};
+
     try {
-      final res = await client
+      final vcRes = await client
           .from('virtual_cards')
           .select()
           .eq('user_id', user.id)
           .order('issued_at', ascending: false);
+      for (final row in (vcRes as List)) {
+        final card = VirtualCardModel.fromJson(Map<String, dynamic>.from(row));
+        if (card.id.isNotEmpty) byId[card.id] = card;
+      }
+    } catch (_) {}
 
-      return (res as List).map((e) => VirtualCardModel.fromJson(e)).toList();
-    } catch (_) {
-      return [];
-    }
+    try {
+      final cardsRes = await client
+          .from('cards')
+          .select()
+          .eq('user_id', user.id)
+          .order('created_at', ascending: false);
+      for (final row in (cardsRes as List)) {
+        final card = VirtualCardModel.fromJson(Map<String, dynamic>.from(row));
+        if (card.id.isNotEmpty) byId.putIfAbsent(card.id, () => card);
+      }
+    } catch (_) {}
+
+    final list = byId.values.toList()
+      ..sort((a, b) => b.issuedAt.compareTo(a.issuedAt));
+    return list;
   }
 
   Future<Map<String, dynamic>> invokeCardAction(
@@ -404,17 +422,71 @@ class SupabaseService {
     Map<String, dynamic> payload,
   ) async {
     final url = Uri.parse('${AppConfig.supabaseUrl}/functions/v1/ktap-card-actions/$action');
-    final response = await http.post(
-      url,
-      headers: _authHeaders(),
-      body: jsonEncode(payload),
-    );
+    try {
+      final response = await http
+          .post(
+            url,
+            headers: _authHeaders(),
+            body: jsonEncode(payload),
+          )
+          .timeout(const Duration(seconds: 6));
 
-    final data = jsonDecode(response.body) as Map<String, dynamic>;
-    if (response.statusCode >= 400) {
-      throw AppException(data['error']?.toString() ?? 'Card operation failed');
+      if (response.statusCode != 404) {
+        final data = jsonDecode(response.body) as Map<String, dynamic>;
+        if (response.statusCode >= 400) {
+          throw AppException(data['error']?.toString() ?? 'Card operation failed');
+        }
+        return data;
+      }
+    } on AppException {
+      rethrow;
+    } catch (_) {
+      if (!AppConfig.isKtapSimulationMode) {
+        throw const AppException('Card service is temporarily unreachable.');
+      }
     }
-    return data;
+
+    if (!AppConfig.isKtapSimulationMode) {
+      throw const AppException('Card action endpoint is not available.');
+    }
+
+    // Ktap Simulation Mode fallbacks when Edge Functions are not yet deployed
+    final cardId = payload['cardId']?.toString() ?? '';
+    if (action == 'toggle-freeze' && cardId.isNotEmpty) {
+      final res = await client.rpc(
+        'customer_card_state_action',
+        params: {'p_card_id': cardId, 'p_action': 'TOGGLE_FREEZE'},
+      );
+      return Map<String, dynamic>.from(res as Map);
+    }
+
+    if (action == 'close' && cardId.isNotEmpty) {
+      final res = await client.rpc(
+        'customer_card_state_action',
+        params: {'p_card_id': cardId, 'p_action': 'CLOSE'},
+      );
+      return Map<String, dynamic>.from(res as Map);
+    }
+
+    if (action == 'reveal' && cardId.isNotEmpty) {
+      final cards = await getVirtualCards();
+      final match = cards.where((c) => c.id == cardId).firstOrNull;
+      if (match == null) {
+        throw const AppException('Card not found.');
+      }
+      final tail = match.last4.padLeft(4, '0');
+      return {
+        'pan': '453289014402$tail',
+        'cvv': '842',
+        'expiryMonth': match.expiryMonth,
+        'expiryYear': match.expiryYear,
+        'simulation': true,
+      };
+    }
+
+    throw AppException(
+      'Deploy ktap-card-actions Edge Function or enable live Ktap API for "$action".',
+    );
   }
 
   // ---------------------------------------------------------------------------
