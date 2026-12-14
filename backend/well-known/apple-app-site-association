@@ -1,0 +1,27 @@
+{
+  "applinks": {
+    "apps": [],
+    "details": [
+      {
+        "appID": "RKBABK5Y7R.net.safipay.safipayApp",
+        "paths": [
+          "/pay",
+          "/pay/*",
+          "/p/*",
+          "/request",
+          "/request/*",
+          "/receive",
+          "/auth/*",
+          "/login-callback",
+          "/cards",
+          "/cards/*",
+          "/wallet",
+          "/funding",
+          "/activity",
+          "/support",
+          "/support/*"
+        ]
+      }
+    ]
+  }
+}

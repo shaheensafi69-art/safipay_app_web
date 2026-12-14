@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "607010178933",
+    "project_id": "safipay-hesabpay",
+    "storage_bucket": "safipay-hesabpay.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:607010178933:android:694aa478d1bea4d5b4353c",
+        "android_client_info": {
+          "package_name": "com.example.safipay"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCJd99E04It-0PoUwgR-8dT6UXnWK63MH8"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

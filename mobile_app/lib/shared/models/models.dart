@@ -1,0 +1,892 @@
+// ==============================================================================
+// SAFIPAY SHARED DATA MODELS
+// File: lib/shared/models/models.dart
+// ==============================================================================
+
+class UserProfile {
+  final String id;
+  final String safipayTag;
+  final String fullName;
+  final String? firstName;
+  final String? lastName;
+  final String email;
+  final String? phone;
+  final String? dateOfBirth;
+  final String countryCode;
+  final String? nationality;
+  final String? residentialAddress;
+  final Map<String, dynamic>? residentialAddressJson;
+  final Map<String, dynamic>? billingAddressJson;
+  final String? city;
+  final String? postalCode;
+  final String? occupation;
+  final String? incomeRange;
+  final String? idType;
+  final String? passportOrIdNumber;
+  final String? personalNumber;
+  final String? idIssueDate;
+  final String? idExpiryDate;
+  final String? referralCode;
+  final String kycStatus; // NOT_SUBMITTED, UNVERIFIED, PENDING, APPROVED, REJECTED
+  final String? kycRejectionReason;
+  final bool isAccountFrozen;
+  final bool emailVerified;
+  final bool phoneVerified;
+  final bool twoFactorEnabled;
+  final bool bioLoginEnabled;
+  final String? imageUrl;
+
+  const UserProfile({
+    required this.id,
+    required this.safipayTag,
+    required this.fullName,
+    this.firstName,
+    this.lastName,
+    required this.email,
+    this.phone,
+    this.dateOfBirth,
+    this.countryCode = 'AF',
+    this.nationality,
+    this.residentialAddress,
+    this.residentialAddressJson,
+    this.billingAddressJson,
+    this.city,
+    this.postalCode,
+    this.occupation,
+    this.incomeRange,
+    this.idType,
+    this.passportOrIdNumber,
+    this.personalNumber,
+    this.idIssueDate,
+    this.idExpiryDate,
+    this.referralCode,
+    this.kycStatus = 'NOT_SUBMITTED',
+    this.kycRejectionReason,
+    this.isAccountFrozen = false,
+    this.emailVerified = false,
+    this.phoneVerified = false,
+    this.twoFactorEnabled = false,
+    this.bioLoginEnabled = false,
+    this.imageUrl,
+  });
+
+  factory UserProfile.fromJson(Map<String, dynamic> json) {
+    final first = json['first_name']?.toString();
+    final last = json['last_name']?.toString();
+    final composedName = [first, last]
+        .where((e) => e != null && e.isNotEmpty)
+        .join(' ');
+    final resAddrRaw = json['residential_address'];
+    final billAddrRaw = json['billing_address'];
+
+    String? formattedAddress;
+    if (resAddrRaw is Map<String, dynamic>) {
+      formattedAddress = [
+        resAddrRaw['street'],
+        resAddrRaw['city'],
+        resAddrRaw['state'],
+        resAddrRaw['country'],
+      ].where((e) => e != null && e.toString().isNotEmpty).join(', ');
+    } else if (resAddrRaw is String) {
+      formattedAddress = resAddrRaw;
+    }
+
+    final rawTag = (json['safi_tag'] ?? json['safipay_tag'])?.toString() ?? 'safi_user';
+    final normalizedTag = rawTag.startsWith('@') ? rawTag.substring(1) : rawTag;
+
+    return UserProfile(
+      id: json['id']?.toString() ?? '',
+      safipayTag: normalizedTag,
+      fullName: json['full_name']?.toString() ??
+          (composedName.isNotEmpty ? composedName : 'SafiPay Member'),
+      firstName: first,
+      lastName: last,
+      email: json['email']?.toString() ?? '',
+      phone: (json['phone_number'] ?? json['phone'])?.toString(),
+      dateOfBirth: json['date_of_birth']?.toString(),
+      countryCode: (json['country_residence'] ?? json['country_code'])?.toString() ?? 'AF',
+      nationality: json['nationality']?.toString(),
+      residentialAddress: formattedAddress,
+      residentialAddressJson: resAddrRaw is Map<String, dynamic> ? resAddrRaw : null,
+      billingAddressJson: billAddrRaw is Map<String, dynamic> ? billAddrRaw : null,
+      city: (resAddrRaw is Map<String, dynamic> ? resAddrRaw['city'] : json['city'])?.toString(),
+      postalCode: (resAddrRaw is Map<String, dynamic> ? resAddrRaw['postal_code'] : json['postal_code'])?.toString(),
+      occupation: json['occupation']?.toString(),
+      incomeRange: json['income_range']?.toString(),
+      idType: json['id_type']?.toString(),
+      passportOrIdNumber: json['passport_or_id_number']?.toString(),
+      personalNumber: json['personal_number']?.toString(),
+      idIssueDate: json['id_issue_date']?.toString(),
+      idExpiryDate: json['id_expiry_date']?.toString(),
+      referralCode: json['referral_code']?.toString(),
+      kycStatus: json['kyc_status']?.toString() ?? 'NOT_SUBMITTED',
+      kycRejectionReason: json['kyc_rejection_reason']?.toString(),
+      isAccountFrozen: json['is_blacklisted'] == true || json['is_account_frozen'] == true,
+      emailVerified: json['email_verified'] == true,
+      phoneVerified: json['phone_verified'] == true,
+      twoFactorEnabled: json['two_factor_enabled'] == true,
+      bioLoginEnabled: json['bio_login_enabled'] == true,
+      imageUrl: json['image_url']?.toString(),
+    );
+  }
+
+  bool get isKycApproved => kycStatus == 'APPROVED';
+}
+
+class WalletSummary {
+  final double usdAvailable;
+  final double usdtAvailable;
+  final double usdcAvailable;
+  final double pendingBalance;
+
+  const WalletSummary({
+    this.usdAvailable = 0.0,
+    this.usdtAvailable = 0.0,
+    this.usdcAvailable = 0.0,
+    this.pendingBalance = 0.0,
+  });
+
+  double get totalUsdValue => usdAvailable + usdtAvailable + usdcAvailable;
+}
+
+class VirtualCardModel {
+  final String id;
+  final String ktapCardId;
+  final String last4;
+  final String expiryMonth;
+  final String expiryYear;
+  final String label;
+  final String status; // ACTIVE, FROZEN, CLOSED
+  final double cumulative60dVolume;
+  final String lastActivityAt;
+  final String issuedAt;
+
+  const VirtualCardModel({
+    required this.id,
+    required this.ktapCardId,
+    required this.last4,
+    required this.expiryMonth,
+    required this.expiryYear,
+    required this.label,
+    required this.status,
+    required this.cumulative60dVolume,
+    required this.lastActivityAt,
+    required this.issuedAt,
+  });
+
+  factory VirtualCardModel.fromJson(Map<String, dynamic> json) {
+    return VirtualCardModel(
+      id: json['id']?.toString() ?? '',
+      ktapCardId: json['ktap_card_id']?.toString() ?? '',
+      last4: json['card_last4']?.toString() ?? '0000',
+      expiryMonth: json['expiry_month']?.toString() ?? '12',
+      expiryYear: json['expiry_year']?.toString() ?? '2029',
+      label: json['card_label']?.toString() ?? 'SafiPay Platinum Visa',
+      status: json['status']?.toString() ?? 'ACTIVE',
+      cumulative60dVolume: (json['cumulative_60d_volume'] as num?)?.toDouble() ?? 0.0,
+      lastActivityAt: json['last_activity_at']?.toString() ?? '',
+      issuedAt: json['issued_at']?.toString() ?? '',
+    );
+  }
+
+  bool get isFrozen => status == 'FROZEN';
+  bool get isClosed => status == 'CLOSED';
+  bool get isActive => status == 'ACTIVE';
+
+  double get activityProgress => (cumulative60dVolume / 200.0).clamp(0.0, 1.0);
+}
+
+class TransactionModel {
+  final String id;
+  final String referenceId;
+  final String title;
+  final String category; // CARD_PURCHASE, DEPOSIT, TRANSFER, VISA_DIRECT, REFUND, FEE
+  final double amountUsd;
+  final double feeUsd;
+  final bool isCredit;
+  final String status; // COMPLETED, PENDING, DECLINED, REVERSED, FAILED
+  final String? declineReason;
+  final String createdAt;
+  final String? merchantMcc;
+
+  const TransactionModel({
+    required this.id,
+    required this.referenceId,
+    required this.title,
+    required this.category,
+    required this.amountUsd,
+    this.feeUsd = 0.0,
+    required this.isCredit,
+    required this.status,
+    this.declineReason,
+    required this.createdAt,
+    this.merchantMcc,
+  });
+
+  factory TransactionModel.fromPublicTransaction(
+    Map<String, dynamic> json,
+    String currentUserId,
+  ) {
+    final txType = json['transaction_type']?.toString() ?? 'P2P_TRANSFER';
+    final counterpartyId = json['counterparty_user_id']?.toString();
+    final isIncoming =
+        counterpartyId != null && counterpartyId == currentUserId &&
+        json['user_id']?.toString() != currentUserId;
+
+    final isCredit = isIncoming ||
+        txType == 'DEPOSIT' ||
+        txType == 'REMITTANCE_PAYOUT' ||
+        txType == 'REVERSAL';
+
+    final srcAmount = (json['source_amount'] as num?)?.toDouble() ?? 0.0;
+    final dstAmount = (json['destination_amount'] as num?)?.toDouble() ?? srcAmount;
+    final fee = (json['fee_amount'] as num?)?.toDouble() ?? 0.0;
+    final counterpartyTag = json['counterparty_tag']?.toString();
+
+    String normalizedCat;
+    String defaultTitle;
+    switch (txType) {
+      case 'P2P_TRANSFER':
+        normalizedCat = 'TRANSFER';
+        defaultTitle = isIncoming
+            ? 'Received${counterpartyTag != null ? ' from @$counterpartyTag' : ' P2P Transfer'}'
+            : 'Sent${counterpartyTag != null ? ' to @$counterpartyTag' : ' P2P Transfer'}';
+        break;
+      case 'CARD_PURCHASE':
+        normalizedCat = 'CARD_PURCHASE';
+        defaultTitle = 'Virtual Card Purchase';
+        break;
+      case 'CARD_FEE':
+      case 'FEE_CHARGE':
+        normalizedCat = 'FEE';
+        defaultTitle = txType == 'CARD_FEE' ? 'Virtual Card Fee' : 'Platform Fee';
+        break;
+      case 'DEPOSIT':
+      case 'REMITTANCE_PAYOUT':
+        normalizedCat = 'DEPOSIT';
+        defaultTitle = txType == 'DEPOSIT' ? 'Wallet Deposit' : 'Remittance Payout';
+        break;
+      case 'WITHDRAWAL':
+      case 'REMITTANCE_SEND':
+        normalizedCat = 'TRANSFER';
+        defaultTitle = txType == 'REMITTANCE_SEND' ? 'Remittance Transfer' : 'Withdrawal';
+        break;
+      case 'FX_EXCHANGE':
+        normalizedCat = 'EXCHANGE';
+        defaultTitle = 'Currency Conversion';
+        break;
+      case 'REVERSAL':
+        normalizedCat = 'REFUND';
+        defaultTitle = 'Transaction Reversal';
+        break;
+      default:
+        normalizedCat = 'TRANSFER';
+        defaultTitle = txType.replaceAll('_', ' ');
+    }
+
+    final rawTitle = json['title']?.toString().trim();
+    final title = (rawTitle != null && rawTitle.isNotEmpty)
+        ? rawTitle
+        : defaultTitle;
+
+    return TransactionModel(
+      id: json['id']?.toString() ?? '',
+      referenceId: json['idempotency_key']?.toString() ??
+          'TX-${(json['id']?.toString() ?? '').split('-').first.toUpperCase()}',
+      title: title,
+      category: normalizedCat,
+      amountUsd: isCredit ? dstAmount : srcAmount,
+      feeUsd: fee,
+      isCredit: isCredit,
+      status: json['status']?.toString() ?? 'COMPLETED',
+      declineReason: json['description']?.toString(),
+      createdAt: json['created_at']?.toString() ?? '',
+    );
+  }
+
+  factory TransactionModel.fromCardTx(Map<String, dynamic> json) {
+    final txType = json['tx_type']?.toString() ?? 'SETTLEMENT';
+    final isCredit = txType == 'REFUND' || txType == 'VISA_DIRECT_DEPOSIT';
+    return TransactionModel(
+      id: json['id']?.toString() ?? '',
+      referenceId: json['ktap_tx_id']?.toString() ?? 'TX-${json['id']}',
+      title: json['merchant_name']?.toString() ?? 'Card Transaction',
+      category: txType == 'VISA_DIRECT_DEPOSIT'
+          ? 'VISA_DIRECT'
+          : (txType == 'REFUND' ? 'REFUND' : 'CARD_PURCHASE'),
+      amountUsd: (json['billing_amount_usd'] as num?)?.toDouble() ?? 0.0,
+      feeUsd: (json['safipay_fee_usd'] as num?)?.toDouble() ?? 0.0,
+      isCredit: isCredit,
+      status: json['status']?.toString() ?? 'COMPLETED',
+      declineReason: json['decline_reason']?.toString(),
+      createdAt: json['created_at']?.toString() ?? '',
+      merchantMcc: json['mcc']?.toString(),
+    );
+  }
+
+  factory TransactionModel.fromLedgerEntry(Map<String, dynamic> json) {
+    final cat = json['category']?.toString() ?? 'TRANSFER';
+    final entryType = json['entry_type']?.toString() ?? 'DEBIT';
+    final meta = json['metadata'] as Map<String, dynamic>? ?? {};
+
+    String title;
+    String normalizedCat;
+    switch (cat) {
+      case 'CRYPTO_DEPOSIT':
+        title = '${meta['token'] ?? 'USDT'} Deposit (${meta['network'] ?? 'TRC20'})';
+        normalizedCat = 'DEPOSIT';
+        break;
+      case 'P2P_SEND':
+        title = 'Sent to @${meta['recipient_tag'] ?? 'user'}';
+        normalizedCat = 'TRANSFER';
+        break;
+      case 'P2P_RECEIVE':
+        title = 'Received P2P Transfer';
+        normalizedCat = 'TRANSFER';
+        break;
+      case 'CARD_ISSUANCE':
+        title = 'Virtual Visa Card Issuance';
+        normalizedCat = 'FEE';
+        break;
+      case 'CARD_LOAD':
+        title = 'Card Top-Up';
+        normalizedCat = 'CARD_PURCHASE';
+        break;
+      case 'CARD_UNLOAD':
+        title = 'Card Unload to Wallet';
+        normalizedCat = 'DEPOSIT';
+        break;
+      default:
+        title = cat.replaceAll('_', ' ');
+        normalizedCat = 'TRANSFER';
+    }
+
+    return TransactionModel(
+      id: json['id']?.toString() ?? '',
+      referenceId: json['tx_group_id']?.toString() ?? '',
+      title: title,
+      category: normalizedCat,
+      amountUsd: (json['amount'] as num?)?.toDouble() ?? 0.0,
+      isCredit: entryType == 'CREDIT',
+      status: 'COMPLETED',
+      createdAt: json['created_at']?.toString() ?? '',
+    );
+  }
+}
+
+class PlatformSettingsModel {
+  final double cardIssuanceFeeUsd;
+  final double minInitialCardLoadUsd;
+  final double cryptoTopupFeePercent;
+  final double visaDirectFeePercent;
+  final double fxMarkupPercent;
+  final int inactivityMaxDays;
+  final double inactivityMinVolumeUsd;
+  final double cryptoWithdrawalFeePercent;
+  final double cryptoWithdrawalFeeTrc20;
+  final double cryptoWithdrawalFeeBep20;
+  final double cryptoWithdrawalFeeErc20;
+
+  const PlatformSettingsModel({
+    this.cardIssuanceFeeUsd = 8.00,
+    this.minInitialCardLoadUsd = 10.00,
+    this.cryptoTopupFeePercent = 3.25,
+    this.visaDirectFeePercent = 3.50,
+    this.fxMarkupPercent = 0.75,
+    this.inactivityMaxDays = 60,
+    this.inactivityMinVolumeUsd = 200.00,
+    this.cryptoWithdrawalFeePercent = 0.50,
+    this.cryptoWithdrawalFeeTrc20 = 1.00,
+    this.cryptoWithdrawalFeeBep20 = 0.50,
+    this.cryptoWithdrawalFeeErc20 = 5.00,
+  });
+
+  factory PlatformSettingsModel.fromJson(Map<String, dynamic> json) {
+    return PlatformSettingsModel(
+      cardIssuanceFeeUsd: (json['card_issuance_fee_usd'] as num?)?.toDouble() ?? 8.00,
+      minInitialCardLoadUsd: (json['min_initial_card_load_usd'] as num?)?.toDouble() ?? 10.00,
+      cryptoTopupFeePercent: (json['crypto_topup_fee_percent'] as num?)?.toDouble() ?? 3.25,
+      visaDirectFeePercent: (json['visa_direct_deposit_fee_percent'] as num?)?.toDouble() ?? 3.50,
+      fxMarkupPercent: (json['fx_markup_percent'] as num?)?.toDouble() ?? 0.75,
+      inactivityMaxDays: (json['inactivity_max_days'] as num?)?.toInt() ?? 60,
+      inactivityMinVolumeUsd: (json['inactivity_min_volume_usd'] as num?)?.toDouble() ?? 200.00,
+      cryptoWithdrawalFeePercent:
+          (json['crypto_withdrawal_fee_percent'] as num?)?.toDouble() ?? 0.50,
+      cryptoWithdrawalFeeTrc20:
+          (json['crypto_withdrawal_network_fee_trc20'] as num?)?.toDouble() ?? 1.00,
+      cryptoWithdrawalFeeBep20:
+          (json['crypto_withdrawal_network_fee_bep20'] as num?)?.toDouble() ?? 0.50,
+      cryptoWithdrawalFeeErc20:
+          (json['crypto_withdrawal_network_fee_erc20'] as num?)?.toDouble() ?? 5.00,
+    );
+  }
+}
+
+class NotificationItemModel {
+  final String id;
+  final String category;
+  final String title;
+  final String description;
+  final String? route;
+  final bool isRead;
+  final String createdAt;
+
+  const NotificationItemModel({
+    required this.id,
+    required this.category,
+    required this.title,
+    required this.description,
+    this.route,
+    this.isRead = false,
+    required this.createdAt,
+  });
+
+  factory NotificationItemModel.fromJson(Map<String, dynamic> json) {
+    return NotificationItemModel(
+      id: json['id']?.toString() ?? '',
+      category: json['category']?.toString() ?? 'ACCOUNT',
+      title: json['title']?.toString() ?? '',
+      description: json['description']?.toString() ?? '',
+      route: json['route']?.toString(),
+      isRead: json['is_read'] == true,
+      createdAt: json['created_at']?.toString() ?? '',
+    );
+  }
+}
+
+class SupportTicketModel {
+  final String id;
+  final String ticketRef;
+  final String subject;
+  final String category;
+  final String description;
+  final String status;
+  final String createdAt;
+
+  const SupportTicketModel({
+    required this.id,
+    required this.ticketRef,
+    required this.subject,
+    required this.category,
+    required this.description,
+    required this.status,
+    required this.createdAt,
+  });
+
+  factory SupportTicketModel.fromJson(Map<String, dynamic> json) {
+    return SupportTicketModel(
+      id: json['id']?.toString() ?? '',
+      ticketRef: json['ticket_ref']?.toString() ?? '',
+      subject: json['subject']?.toString() ?? '',
+      category: json['category']?.toString() ?? 'GENERAL',
+      description: json['description']?.toString() ?? '',
+      status: json['status']?.toString() ?? 'OPEN',
+      createdAt: json['created_at']?.toString() ?? '',
+    );
+  }
+}
+
+class RecipientModel {
+  final String id;
+  final String name;
+  final String type; // FAMILY, FRIEND, BUSINESS, SAFIPAY
+  final String? safiTag;
+  final String? email;
+  final String? phone;
+  final String currency;
+  final String country;
+  final bool isFavorite;
+
+  const RecipientModel({
+    required this.id,
+    required this.name,
+    required this.type,
+    this.safiTag,
+    this.email,
+    this.phone,
+    this.currency = 'USD',
+    this.country = 'AF',
+    this.isFavorite = false,
+  });
+
+  factory RecipientModel.fromJson(Map<String, dynamic> json) {
+    final rawTag = json['safi_tag']?.toString();
+    final cleanTag = rawTag == null
+        ? null
+        : (rawTag.startsWith('@') ? rawTag.substring(1) : rawTag);
+    return RecipientModel(
+      id: json['id']?.toString() ?? '',
+      name: json['name']?.toString() ?? 'Recipient',
+      type: json['type']?.toString() ?? 'FRIEND',
+      safiTag: cleanTag,
+      email: json['email']?.toString(),
+      phone: json['phone']?.toString(),
+      currency: json['currency']?.toString() ?? 'USD',
+      country: json['country']?.toString() ?? 'AF',
+      isFavorite: json['is_favorite'] == true,
+    );
+  }
+}
+
+class PaymentRequestModel {
+  final String id;
+  final String requesterId;
+  final String? payerId;
+  final String payerSafiTag;
+  final String? payerEmail;
+  final double amount;
+  final String currency;
+  final String? note;
+  final String status; // PENDING, PAID, DECLINED, CANCELLED
+  final String createdAt;
+
+  const PaymentRequestModel({
+    required this.id,
+    required this.requesterId,
+    this.payerId,
+    required this.payerSafiTag,
+    this.payerEmail,
+    required this.amount,
+    this.currency = 'USD',
+    this.note,
+    required this.status,
+    required this.createdAt,
+  });
+
+  factory PaymentRequestModel.fromJson(Map<String, dynamic> json) {
+    return PaymentRequestModel(
+      id: json['id']?.toString() ?? '',
+      requesterId: json['requester_id']?.toString() ?? '',
+      payerId: json['payer_id']?.toString(),
+      payerSafiTag: json['payer_safi_tag']?.toString() ?? '',
+      payerEmail: json['payer_email']?.toString(),
+      amount: (json['amount'] as num?)?.toDouble() ?? 0.0,
+      currency: json['currency']?.toString() ?? 'USD',
+      note: json['note']?.toString(),
+      status: json['status']?.toString() ?? 'PENDING',
+      createdAt: json['created_at']?.toString() ?? '',
+    );
+  }
+}
+
+class AddressAppealModel {
+  final String id;
+  final String? currentAddress;
+  final String requestedStreet;
+  final String requestedCity;
+  final String? requestedPostalCode;
+  final String requestedCountry;
+  final String reason;
+  final String? proofR2Key;
+  final String status; // PENDING, APPROVED, REJECTED
+  final String? adminNotes;
+  final String createdAt;
+
+  const AddressAppealModel({
+    required this.id,
+    this.currentAddress,
+    required this.requestedStreet,
+    required this.requestedCity,
+    this.requestedPostalCode,
+    required this.requestedCountry,
+    required this.reason,
+    this.proofR2Key,
+    required this.status,
+    this.adminNotes,
+    required this.createdAt,
+  });
+
+  factory AddressAppealModel.fromJson(Map<String, dynamic> json) {
+    return AddressAppealModel(
+      id: json['id']?.toString() ?? '',
+      currentAddress: json['current_address']?.toString(),
+      requestedStreet: json['requested_street']?.toString() ?? '',
+      requestedCity: json['requested_city']?.toString() ?? '',
+      requestedPostalCode: json['requested_postal_code']?.toString(),
+      requestedCountry: json['requested_country']?.toString() ?? '',
+      reason: json['reason']?.toString() ?? '',
+      proofR2Key: json['proof_r2_key']?.toString(),
+      status: json['status']?.toString() ?? 'PENDING',
+      adminNotes: json['admin_notes']?.toString(),
+      createdAt: json['created_at']?.toString() ?? '',
+    );
+  }
+}
+
+class NotificationPrefsModel {
+  final bool txAlerts;
+  final bool depositTransferAlerts;
+  final bool cardLifecycleAlerts;
+  final bool securityAlerts;
+  final bool accountNotices;
+  final bool pushEnabled;
+  final bool emailEnabled;
+
+  const NotificationPrefsModel({
+    this.txAlerts = true,
+    this.depositTransferAlerts = true,
+    this.cardLifecycleAlerts = true,
+    this.securityAlerts = true,
+    this.accountNotices = true,
+    this.pushEnabled = true,
+    this.emailEnabled = true,
+  });
+
+  factory NotificationPrefsModel.fromJson(Map<String, dynamic> json) {
+    return NotificationPrefsModel(
+      txAlerts: json['tx_alerts'] != false,
+      depositTransferAlerts: json['deposit_transfer_alerts'] != false,
+      cardLifecycleAlerts: json['card_lifecycle_alerts'] != false,
+      securityAlerts: json['security_alerts'] != false,
+      accountNotices: json['account_notices'] != false,
+      pushEnabled: json['push_enabled'] != false,
+      emailEnabled: json['email_enabled'] != false,
+    );
+  }
+
+  NotificationPrefsModel copyWith({
+    bool? txAlerts,
+    bool? depositTransferAlerts,
+    bool? cardLifecycleAlerts,
+    bool? securityAlerts,
+    bool? accountNotices,
+    bool? pushEnabled,
+    bool? emailEnabled,
+  }) {
+    return NotificationPrefsModel(
+      txAlerts: txAlerts ?? this.txAlerts,
+      depositTransferAlerts:
+          depositTransferAlerts ?? this.depositTransferAlerts,
+      cardLifecycleAlerts: cardLifecycleAlerts ?? this.cardLifecycleAlerts,
+      securityAlerts: securityAlerts ?? this.securityAlerts,
+      accountNotices: accountNotices ?? this.accountNotices,
+      pushEnabled: pushEnabled ?? this.pushEnabled,
+      emailEnabled: emailEnabled ?? this.emailEnabled,
+    );
+  }
+}
+
+class PrivacySettingsModel {
+  final bool searchableByTag;
+  final bool searchableByEmail;
+  final bool searchableByPhone;
+  final bool showAvatarInP2p;
+  final bool hideAmountsInNotifications;
+  final bool analyticsOptIn;
+  final String? lastExportRequestedAt;
+
+  const PrivacySettingsModel({
+    this.searchableByTag = true,
+    this.searchableByEmail = true,
+    this.searchableByPhone = true,
+    this.showAvatarInP2p = true,
+    this.hideAmountsInNotifications = false,
+    this.analyticsOptIn = false,
+    this.lastExportRequestedAt,
+  });
+
+  factory PrivacySettingsModel.fromJson(Map<String, dynamic> json) {
+    return PrivacySettingsModel(
+      searchableByTag: json['searchable_by_tag'] != false,
+      searchableByEmail: json['searchable_by_email'] != false,
+      searchableByPhone: json['searchable_by_phone'] != false,
+      showAvatarInP2p: json['show_avatar_in_p2p'] != false,
+      hideAmountsInNotifications: json['hide_amounts_in_notifications'] == true,
+      analyticsOptIn: json['analytics_opt_in'] == true,
+      lastExportRequestedAt: json['last_export_requested_at']?.toString(),
+    );
+  }
+
+  PrivacySettingsModel copyWith({
+    bool? searchableByTag,
+    bool? searchableByEmail,
+    bool? searchableByPhone,
+    bool? showAvatarInP2p,
+    bool? hideAmountsInNotifications,
+    bool? analyticsOptIn,
+    String? lastExportRequestedAt,
+  }) {
+    return PrivacySettingsModel(
+      searchableByTag: searchableByTag ?? this.searchableByTag,
+      searchableByEmail: searchableByEmail ?? this.searchableByEmail,
+      searchableByPhone: searchableByPhone ?? this.searchableByPhone,
+      showAvatarInP2p: showAvatarInP2p ?? this.showAvatarInP2p,
+      hideAmountsInNotifications:
+          hideAmountsInNotifications ?? this.hideAmountsInNotifications,
+      analyticsOptIn: analyticsOptIn ?? this.analyticsOptIn,
+      lastExportRequestedAt:
+          lastExportRequestedAt ?? this.lastExportRequestedAt,
+    );
+  }
+}
+
+class SecurityAuditLogModel {
+  final String id;
+  final String eventType;
+  final String severity;
+  final String? deviceName;
+  final String? deviceModel;
+  final String? osVersion;
+  final String? ipAddress;
+  final String? countryCode;
+  final String? countryName;
+  final String? city;
+  final String? isp;
+  final String createdAt;
+
+  const SecurityAuditLogModel({
+    required this.id,
+    required this.eventType,
+    this.severity = 'INFO',
+    this.deviceName,
+    this.deviceModel,
+    this.osVersion,
+    this.ipAddress,
+    this.countryCode,
+    this.countryName,
+    this.city,
+    this.isp,
+    required this.createdAt,
+  });
+
+  factory SecurityAuditLogModel.fromJson(Map<String, dynamic> json) {
+    final meta = json['metadata'] as Map<String, dynamic>? ?? const {};
+    return SecurityAuditLogModel(
+      id: json['id']?.toString() ?? '',
+      eventType: json['event_type']?.toString() ?? 'SESSION_ACTIVE',
+      severity: json['severity']?.toString() ?? 'INFO',
+      deviceName: json['device_name']?.toString() ?? meta['device_name']?.toString(),
+      deviceModel: meta['device_model']?.toString() ?? json['device_name']?.toString(),
+      osVersion: meta['os_version']?.toString(),
+      ipAddress: json['ip_address']?.toString() ?? meta['ip_address']?.toString(),
+      countryCode: meta['country_code']?.toString(),
+      countryName: meta['country_name']?.toString(),
+      city: meta['city']?.toString(),
+      isp: meta['isp']?.toString(),
+      createdAt: json['created_at']?.toString() ?? '',
+    );
+  }
+}
+
+class SupportChatThreadModel {
+  final String id;
+  final String subject;
+  final String status;
+  final String? assignedAdminName;
+  final String? lastMessagePreview;
+  final String updatedAt;
+
+  const SupportChatThreadModel({
+    required this.id,
+    required this.subject,
+    required this.status,
+    this.assignedAdminName,
+    this.lastMessagePreview,
+    required this.updatedAt,
+  });
+
+  factory SupportChatThreadModel.fromJson(Map<String, dynamic> json) {
+    return SupportChatThreadModel(
+      id: json['id']?.toString() ?? '',
+      subject: json['subject']?.toString() ?? 'Live Concierge Support',
+      status: json['status']?.toString() ?? 'OPEN',
+      assignedAdminName: json['assigned_admin_name']?.toString(),
+      lastMessagePreview: json['last_message_preview']?.toString(),
+      updatedAt: json['updated_at']?.toString() ?? '',
+    );
+  }
+}
+
+class SupportChatMessageModel {
+  final String id;
+  final String threadId;
+  final String senderRole; // USER, ADMIN, SYSTEM
+  final String senderName;
+  final String message;
+  final String? attachmentR2Key;
+  final String? attachmentName;
+  final String? attachmentMime;
+  final bool isRead;
+  final String createdAt;
+
+  const SupportChatMessageModel({
+    required this.id,
+    required this.threadId,
+    required this.senderRole,
+    required this.senderName,
+    required this.message,
+    this.attachmentR2Key,
+    this.attachmentName,
+    this.attachmentMime,
+    this.isRead = false,
+    required this.createdAt,
+  });
+
+  bool get hasAttachment =>
+      attachmentR2Key != null && attachmentR2Key!.trim().isNotEmpty;
+
+  factory SupportChatMessageModel.fromJson(Map<String, dynamic> json) {
+    return SupportChatMessageModel(
+      id: json['id']?.toString() ?? '',
+      threadId: json['thread_id']?.toString() ?? '',
+      senderRole: json['sender_role']?.toString() ?? 'USER',
+      senderName: json['sender_name']?.toString() ?? 'SafiPay',
+      message: json['message']?.toString() ?? '',
+      attachmentR2Key: json['attachment_r2_key']?.toString(),
+      attachmentName: json['attachment_name']?.toString(),
+      attachmentMime: json['attachment_mime']?.toString(),
+      isRead: json['is_read'] == true,
+      createdAt: json['created_at']?.toString() ?? '',
+    );
+  }
+}
+
+class CryptoWithdrawalModel {
+  final String id;
+  final String referenceCode;
+  final String assetCode; // USDT, USDC
+  final String network; // TRC20, BEP20, ERC20
+  final String destinationAddress;
+  final double grossAmountUsd;
+  final double networkFeeUsd;
+  final double safipayFeeUsd;
+  final double netCryptoSent;
+  final String? txHash;
+  final String status; // PENDING, PROCESSING, COMPLETED, FAILED, CANCELLED
+  final String? note;
+  final String createdAt;
+
+  const CryptoWithdrawalModel({
+    required this.id,
+    required this.referenceCode,
+    required this.assetCode,
+    required this.network,
+    required this.destinationAddress,
+    required this.grossAmountUsd,
+    required this.networkFeeUsd,
+    required this.safipayFeeUsd,
+    required this.netCryptoSent,
+    this.txHash,
+    required this.status,
+    this.note,
+    required this.createdAt,
+  });
+
+  factory CryptoWithdrawalModel.fromJson(Map<String, dynamic> json) {
+    return CryptoWithdrawalModel(
+      id: json['id']?.toString() ?? '',
+      referenceCode: json['reference_code']?.toString() ?? '',
+      assetCode: json['asset_code']?.toString() ?? 'USDT',
+      network: json['network']?.toString() ?? 'TRC20',
+      destinationAddress: json['destination_address']?.toString() ?? '',
+      grossAmountUsd: (json['gross_amount_usd'] as num?)?.toDouble() ?? 0.0,
+      networkFeeUsd: (json['network_fee_usd'] as num?)?.toDouble() ?? 0.0,
+      safipayFeeUsd: (json['safipay_fee_usd'] as num?)?.toDouble() ?? 0.0,
+      netCryptoSent: (json['net_crypto_sent'] as num?)?.toDouble() ?? 0.0,
+      txHash: json['tx_hash']?.toString(),
+      status: json['status']?.toString() ?? 'PENDING',
+      note: json['note']?.toString(),
+      createdAt: json['created_at']?.toString() ?? '',
+    );
+  }
+}

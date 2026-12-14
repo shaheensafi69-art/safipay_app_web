@@ -1,0 +1,923 @@
+// ==============================================================================
+// SAFIPAY REUSABLE LIGHT-THEME UI COMPONENTS
+// File: lib/shared/widgets/safipay_components.dart
+// ==============================================================================
+
+import 'package:flutter/material.dart';
+import '../../app/theme/app_theme.dart';
+import '../../core/utils/formatters.dart';
+import '../models/models.dart';
+import 'safipay_illustrations.dart';
+
+class SafiCardContainer extends StatelessWidget {
+  final Widget child;
+  final EdgeInsetsGeometry padding;
+  final Color? color;
+  final Color? borderColor;
+  final VoidCallback? onTap;
+  final double radius;
+
+  const SafiCardContainer({
+    super.key,
+    required this.child,
+    this.padding = const EdgeInsets.all(20),
+    this.color,
+    this.borderColor,
+    this.onTap,
+    this.radius = AppSpacing.radiusCard,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final container = Container(
+      padding: padding,
+      decoration: BoxDecoration(
+        color: color ?? AppColors.surface,
+        borderRadius: BorderRadius.circular(radius),
+        border: Border.all(color: borderColor ?? Colors.white.withValues(alpha: 0.85), width: 1.5),
+        boxShadow: AppShadows.claySurface,
+      ),
+      child: child,
+    );
+
+    if (onTap == null) return container;
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(radius),
+        child: container,
+      ),
+    );
+  }
+}
+
+/// Tactile 3D Claymorphism Surface with subtle inner highlight and gentle press animation
+class SafiClayContainer extends StatefulWidget {
+  final Widget child;
+  final EdgeInsetsGeometry padding;
+  final Color? color;
+  final double radius;
+  final VoidCallback? onTap;
+
+  const SafiClayContainer({
+    super.key,
+    required this.child,
+    this.padding = const EdgeInsets.all(20),
+    this.color,
+    this.radius = 24,
+    this.onTap,
+  });
+
+  @override
+  State<SafiClayContainer> createState() => _SafiClayContainerState();
+}
+
+class _SafiClayContainerState extends State<SafiClayContainer> {
+  bool _pressed = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final baseColor = widget.color ?? AppColors.surface;
+
+    final box = AnimatedScale(
+      scale: _pressed ? 0.985 : 1.0,
+      duration: const Duration(milliseconds: 120),
+      curve: Curves.easeOut,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 180),
+        padding: widget.padding,
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [
+              baseColor,
+              Color.lerp(baseColor, AppColors.secondarySurface, 0.22)!,
+            ],
+          ),
+          borderRadius: BorderRadius.circular(widget.radius),
+          border: Border.all(color: Colors.white.withValues(alpha: 0.92), width: 1.6),
+          boxShadow: AppShadows.claySurface,
+        ),
+        child: widget.child,
+      ),
+    );
+
+    if (widget.onTap == null) return box;
+    return GestureDetector(
+      onTapDown: (_) => setState(() => _pressed = true),
+      onTapUp: (_) {
+        setState(() => _pressed = false);
+        widget.onTap!();
+      },
+      onTapCancel: () => setState(() => _pressed = false),
+      child: box,
+    );
+  }
+}
+
+/// Tactile Claymorphic Primary Button with smooth press-down bounce
+class SafiClayButton extends StatefulWidget {
+  final String label;
+  final IconData? icon;
+  final VoidCallback? onPressed;
+  final bool isLoading;
+  final bool isSecondary;
+
+  const SafiClayButton({
+    super.key,
+    required this.label,
+    this.icon,
+    required this.onPressed,
+    this.isLoading = false,
+    this.isSecondary = false,
+  });
+
+  @override
+  State<SafiClayButton> createState() => _SafiClayButtonState();
+}
+
+class _SafiClayButtonState extends State<SafiClayButton> {
+  bool _pressed = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final disabled = widget.onPressed == null || widget.isLoading;
+
+    return GestureDetector(
+      onTapDown: disabled ? null : (_) => setState(() => _pressed = true),
+      onTapUp: disabled
+          ? null
+          : (_) {
+              setState(() => _pressed = false);
+              widget.onPressed!();
+            },
+      onTapCancel: () => setState(() => _pressed = false),
+      child: AnimatedScale(
+        scale: _pressed ? 0.97 : 1.0,
+        duration: const Duration(milliseconds: 110),
+        curve: Curves.easeOut,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 180),
+          height: 56,
+          decoration: BoxDecoration(
+            gradient: disabled
+                ? null
+                : (widget.isSecondary
+                    ? const LinearGradient(
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                        colors: [Color(0xFFFFFFFF), Color(0xFFEAF3F0)],
+                      )
+                    : const LinearGradient(
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                        colors: [Color(0xFF2EA08A), Color(0xFF1F7565)],
+                      )),
+            color: disabled ? AppColors.border : null,
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(
+              color: widget.isSecondary
+                  ? Colors.white.withValues(alpha: 0.95)
+                  : Colors.white.withValues(alpha: 0.28),
+              width: 1.4,
+            ),
+            boxShadow: disabled
+                ? null
+                : (widget.isSecondary
+                    ? AppShadows.claySurface
+                    : AppShadows.clayPrimaryButton),
+          ),
+          child: Center(
+            child: widget.isLoading
+                ? SizedBox(
+                    width: 22,
+                    height: 22,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2.4,
+                      color: widget.isSecondary ? AppColors.primary : Colors.white,
+                    ),
+                  )
+                : Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (widget.icon != null) ...[
+                        Icon(
+                          widget.icon,
+                          size: 20,
+                          color: disabled
+                              ? AppColors.textMuted
+                              : (widget.isSecondary ? AppColors.primaryDark : Colors.white),
+                        ),
+                        const SizedBox(width: 9),
+                      ],
+                      Text(
+                        widget.label,
+                        style: TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: -0.1,
+                          color: disabled
+                              ? AppColors.textMuted
+                              : (widget.isSecondary ? AppColors.primaryDark : Colors.white),
+                        ),
+                      ),
+                    ],
+                  ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Gentle continuous floating animation for Claymorphic hero badges & logos
+class SafiFloatingMotion extends StatefulWidget {
+  final Widget child;
+  final double distance;
+  final Duration duration;
+
+  const SafiFloatingMotion({
+    super.key,
+    required this.child,
+    this.distance = 7.0,
+    this.duration = const Duration(milliseconds: 2600),
+  });
+
+  @override
+  State<SafiFloatingMotion> createState() => _SafiFloatingMotionState();
+}
+
+class _SafiFloatingMotionState extends State<SafiFloatingMotion>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+  late final Animation<double> _offset;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(vsync: this, duration: widget.duration)
+      ..repeat(reverse: true);
+    _offset = Tween<double>(begin: -widget.distance, end: widget.distance).animate(
+      CurvedAnimation(parent: _controller, curve: Curves.easeInOutSine),
+    );
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: _offset,
+      builder: (_, child) => Transform.translate(
+        offset: Offset(0, _offset.value),
+        child: child,
+      ),
+      child: widget.child,
+    );
+  }
+}
+
+class SafiStatusBadge extends StatelessWidget {
+  final String label;
+  final Color textColor;
+  final Color bgColor;
+
+  const SafiStatusBadge({
+    super.key,
+    required this.label,
+    required this.textColor,
+    required this.bgColor,
+  });
+
+  factory SafiStatusBadge.fromStatus(String status) {
+    switch (status.toUpperCase()) {
+      case 'APPROVED':
+      case 'ACTIVE':
+      case 'COMPLETED':
+      case 'VERIFIED':
+      case 'RESOLVED':
+        return SafiStatusBadge(
+          label: status,
+          textColor: AppColors.success,
+          bgColor: AppColors.successSoft,
+        );
+      case 'PENDING':
+      case 'CONFIRMING':
+      case 'PROCESSING':
+      case 'IN_PROGRESS':
+      case 'OPEN':
+        return SafiStatusBadge(
+          label: status,
+          textColor: AppColors.warning,
+          bgColor: AppColors.warningSoft,
+        );
+      case 'FROZEN':
+      case 'REJECTED':
+      case 'DECLINED':
+      case 'FAILED':
+      case 'CLOSED':
+        return SafiStatusBadge(
+          label: status,
+          textColor: AppColors.error,
+          bgColor: AppColors.errorSoft,
+        );
+      default:
+        return SafiStatusBadge(
+          label: status,
+          textColor: AppColors.info,
+          bgColor: AppColors.infoSoft,
+        );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      decoration: BoxDecoration(
+        color: bgColor,
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Text(
+        label,
+        style: TextStyle(
+          color: textColor,
+          fontSize: 11,
+          fontWeight: FontWeight.w700,
+          letterSpacing: 0.2,
+        ),
+      ),
+    );
+  }
+}
+
+/// Signature Emerald-Green SafiPay Virtual Visa Card Widget
+class SafiVisaCardWidget extends StatelessWidget {
+  final VirtualCardModel? card;
+  final String cardholderName;
+  final bool showFullDetails;
+  final String? revealedPan;
+  final String? revealedCvv;
+  final String? revealedExpiry;
+  final VoidCallback? onTap;
+
+  const SafiVisaCardWidget({
+    super.key,
+    this.card,
+    this.cardholderName = 'SAFIPAY MEMBER',
+    this.showFullDetails = false,
+    this.revealedPan,
+    this.revealedCvv,
+    this.revealedExpiry,
+    this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final isFrozen = card?.isFrozen ?? false;
+    final last4 = card?.last4 ?? '2058';
+    final expiry = showFullDetails && revealedExpiry != null
+        ? revealedExpiry!
+        : (card != null ? '${card!.expiryMonth}/${card!.expiryYear.substring(2)}' : '••/••');
+    final cvv = showFullDetails && revealedCvv != null ? revealedCvv! : '•••';
+    final panText = showFullDetails && revealedPan != null
+        ? revealedPan!
+        : AppFormatters.maskPan(last4);
+
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        height: 214,
+        decoration: BoxDecoration(
+          gradient: isFrozen
+              ? AppColors.frozenCardGradient
+              : const LinearGradient(
+                  colors: [
+                    Color(0xFF1F2726),
+                    Color(0xFF121817),
+                    Color(0xFF0A0F0F),
+                  ],
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                ),
+          borderRadius: BorderRadius.circular(AppSpacing.radiusHero),
+          border: Border.all(
+            color: isFrozen
+                ? AppColors.error.withValues(alpha: 0.45)
+                : const Color(0xFFD8BE7A).withValues(alpha: 0.24),
+            width: 1.2,
+          ),
+          boxShadow: AppShadows.elevatedCard,
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: Stack(
+          children: [
+            // Soft brushed ambient highlight on top-left
+            Positioned(
+              left: -60,
+              top: -70,
+              child: Container(
+                width: 210,
+                height: 210,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  gradient: RadialGradient(
+                    colors: [
+                      (isFrozen ? AppColors.error : AppColors.primary)
+                          .withValues(alpha: 0.16),
+                      Colors.transparent,
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            // Oversized low-opacity SafiPay emblem placed on the right edge
+            // (half inside the card, half extending beyond the right border)
+            Positioned(
+              right: -86,
+              top: -14,
+              bottom: -14,
+              child: IgnorePointer(
+                child: Opacity(
+                  opacity: isFrozen ? 0.10 : 0.18,
+                  child: ColorFiltered(
+                    colorFilter: const ColorFilter.mode(
+                      Color(0xFFE7CE8A),
+                      BlendMode.srcATop,
+                    ),
+                    child: Image.asset(
+                      'assets/images/bgr_logo.png',
+                      width: 240,
+                      height: 240,
+                      fit: BoxFit.contain,
+                      errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(22, 18, 22, 18),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Row(
+                        children: [
+                          Container(
+                            width: 30,
+                            height: 30,
+                            padding: const EdgeInsets.all(4),
+                            decoration: BoxDecoration(
+                              color: Colors.white.withValues(alpha: 0.10),
+                              borderRadius: BorderRadius.circular(9),
+                              border: Border.all(
+                                color: Colors.white.withValues(alpha: 0.12),
+                              ),
+                            ),
+                            child: Image.asset(
+                              'assets/images/bgr_logo.png',
+                              fit: BoxFit.contain,
+                              errorBuilder: (_, __, ___) => const Icon(
+                                Icons.shield_outlined,
+                                color: Colors.white,
+                                size: 16,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 9),
+                          Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Text(
+                                'SafiPay',
+                                style: TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w800,
+                                  letterSpacing: -0.3,
+                                ),
+                              ),
+                              Text(
+                                'VIRTUAL PLATINUM',
+                                style: TextStyle(
+                                  color: const Color(0xFFE5C97B).withValues(alpha: 0.85),
+                                  fontSize: 8.5,
+                                  fontWeight: FontWeight.w700,
+                                  letterSpacing: 1.4,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                        decoration: BoxDecoration(
+                          color: isFrozen
+                              ? AppColors.error.withValues(alpha: 0.28)
+                              : Colors.white.withValues(alpha: 0.12),
+                          borderRadius: BorderRadius.circular(20),
+                          border: Border.all(
+                            color: isFrozen
+                                ? AppColors.error.withValues(alpha: 0.45)
+                                : Colors.white.withValues(alpha: 0.16),
+                          ),
+                        ),
+                        child: Text(
+                          card?.status ?? 'ACTIVE',
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 10,
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: 0.6,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  Row(
+                    children: [
+                      const _EmvChipWidget(),
+                      const SizedBox(width: 10),
+                      Icon(
+                        Icons.wifi_rounded,
+                        color: Colors.white.withValues(alpha: 0.65),
+                        size: 20,
+                      ),
+                    ],
+                  ),
+                  Text(
+                    panText,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 19,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: 2.1,
+                      fontFeatures: [FontFeature.tabularFigures()],
+                    ),
+                  ),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              cardholderName.toUpperCase(),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                color: Colors.white.withValues(alpha: 0.86),
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w600,
+                                letterSpacing: 0.9,
+                              ),
+                            ),
+                            const SizedBox(height: 5),
+                            Row(
+                              children: [
+                                _MiniCardMeta(label: 'EXP', value: expiry),
+                                const SizedBox(width: 24),
+                                _MiniCardMeta(label: 'CVV', value: cvv),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                      const Text(
+                        'VISA',
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 23,
+                          fontWeight: FontWeight.w900,
+                          fontStyle: FontStyle.italic,
+                          letterSpacing: 1.0,
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _EmvChipWidget extends StatelessWidget {
+  const _EmvChipWidget();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: 38,
+      height: 27,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(6),
+        gradient: const LinearGradient(
+          colors: [
+            Color(0xFFF3DE9C),
+            Color(0xFFD0AE5B),
+            Color(0xFF9F7E34),
+          ],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+        border: Border.all(
+          color: const Color(0xFFFFF0C2).withValues(alpha: 0.6),
+          width: 0.8,
+        ),
+      ),
+      child: CustomPaint(painter: _EmvChipLinesPainter()),
+    );
+  }
+}
+
+class _EmvChipLinesPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final p = Paint()
+      ..color = const Color(0xFF6B531B).withValues(alpha: 0.55)
+      ..strokeWidth = 0.9
+      ..style = PaintingStyle.stroke;
+
+    canvas.drawLine(Offset(size.width * 0.34, 0), Offset(size.width * 0.34, size.height), p);
+    canvas.drawLine(Offset(size.width * 0.66, 0), Offset(size.width * 0.66, size.height), p);
+    canvas.drawLine(Offset(0, size.height * 0.35), Offset(size.width * 0.34, size.height * 0.35), p);
+    canvas.drawLine(Offset(0, size.height * 0.65), Offset(size.width * 0.34, size.height * 0.65), p);
+    canvas.drawLine(Offset(size.width * 0.66, size.height * 0.35), Offset(size.width, size.height * 0.35), p);
+    canvas.drawLine(Offset(size.width * 0.66, size.height * 0.65), Offset(size.width, size.height * 0.65), p);
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        Rect.fromLTWH(size.width * 0.34, size.height * 0.25, size.width * 0.32, size.height * 0.5),
+        const Radius.circular(2),
+      ),
+      p,
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+}
+
+class _MiniCardMeta extends StatelessWidget {
+  final String label;
+  final String value;
+
+  const _MiniCardMeta({required this.label, required this.value});
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          label,
+          style: TextStyle(
+            color: Colors.white.withValues(alpha: 0.65),
+            fontSize: 9,
+            fontWeight: FontWeight.w700,
+            letterSpacing: 0.6,
+          ),
+        ),
+        const SizedBox(height: 2),
+        Text(
+          value,
+          style: const TextStyle(
+            color: Colors.white,
+            fontSize: 13,
+            fontWeight: FontWeight.w700,
+            fontFeatures: [FontFeature.tabularFigures()],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class SafiEmptyState extends StatelessWidget {
+  final SafiIllustrationType illustration;
+  final String title;
+  final String subtitle;
+  final String? actionLabel;
+  final VoidCallback? onAction;
+
+  const SafiEmptyState({
+    super.key,
+    required this.illustration,
+    required this.title,
+    required this.subtitle,
+    this.actionLabel,
+    this.onAction,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(28),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            SafiIllustration(type: illustration, size: 132),
+            const SizedBox(height: 20),
+            Text(
+              title,
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.w800,
+                color: AppColors.textPrimary,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              subtitle,
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                fontSize: 13,
+                color: AppColors.textSecondary,
+                height: 1.45,
+              ),
+            ),
+            if (actionLabel != null && onAction != null) ...[
+              const SizedBox(height: 24),
+              ElevatedButton(
+                onPressed: onAction,
+                child: Text(actionLabel!),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class SafiErrorBanner extends StatelessWidget {
+  final String message;
+
+  const SafiErrorBanner({super.key, required this.message});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      decoration: BoxDecoration(
+        color: AppColors.errorSoft,
+        borderRadius: BorderRadius.circular(AppSpacing.radiusControl),
+        border: Border.all(color: AppColors.error.withValues(alpha: 0.35)),
+      ),
+      child: Row(
+        children: [
+          const Icon(Icons.error_outline_rounded, color: AppColors.error, size: 20),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              message,
+              style: const TextStyle(
+                color: AppColors.error,
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class SafiPinPad extends StatelessWidget {
+  final String pin;
+  final int length;
+  final ValueChanged<String> onDigit;
+  final VoidCallback onDelete;
+  final VoidCallback? onBiometric;
+
+  const SafiPinPad({
+    super.key,
+    required this.pin,
+    this.length = 6,
+    required this.onDigit,
+    required this.onDelete,
+    this.onBiometric,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: List.generate(length, (i) {
+            final filled = i < pin.length;
+            return AnimatedContainer(
+              duration: const Duration(milliseconds: 160),
+              margin: const EdgeInsets.symmetric(horizontal: 8),
+              width: 15,
+              height: 15,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: filled ? AppColors.primary : AppColors.surface,
+                border: Border.all(
+                  color: filled ? AppColors.primary : AppColors.border,
+                  width: 2,
+                ),
+              ),
+            );
+          }),
+        ),
+        const SizedBox(height: 36),
+        for (var r = 0; r < 3; r++)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 7),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+              children: [
+                for (var c = 1; c <= 3; c++)
+                  _NumKey(digit: '${r * 3 + c}', onTap: () => onDigit('${r * 3 + c}')),
+              ],
+            ),
+          ),
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 7),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+            children: [
+              SizedBox(
+                width: 72,
+                height: 72,
+                child: onBiometric != null
+                    ? IconButton(
+                        onPressed: onBiometric,
+                        icon: const Icon(Icons.fingerprint_rounded, size: 30, color: AppColors.primary),
+                      )
+                    : const SizedBox.shrink(),
+              ),
+              _NumKey(digit: '0', onTap: () => onDigit('0')),
+              SizedBox(
+                width: 72,
+                height: 72,
+                child: IconButton(
+                  onPressed: onDelete,
+                  icon: const Icon(Icons.backspace_outlined, size: 24, color: AppColors.textSecondary),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _NumKey extends StatelessWidget {
+  final String digit;
+  final VoidCallback onTap;
+
+  const _NumKey({required this.digit, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: 72,
+      height: 72,
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        shape: BoxShape.circle,
+        border: Border.all(color: AppColors.border),
+        boxShadow: AppShadows.softCard,
+      ),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(36),
+        child: Center(
+          child: Text(
+            digit,
+            style: const TextStyle(
+              fontSize: 24,
+              fontWeight: FontWeight.w700,
+              color: AppColors.textPrimary,
+              fontFeatures: [FontFeature.tabularFigures()],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

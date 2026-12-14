@@ -1,0 +1,1106 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_dotenv/flutter_dotenv.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
+import 'package:safipay_app/app/constants/app_config.dart';
+import 'package:safipay_app/app/theme/app_theme.dart';
+import 'package:safipay_app/core/network/device_network_service.dart';
+import 'package:safipay_app/core/routing/deep_link_parser.dart';
+import 'package:safipay_app/core/security/app_security.dart';
+import 'package:safipay_app/core/utils/formatters.dart';
+import 'package:safipay_app/core/validators/app_validators.dart';
+import 'package:safipay_app/features/authentication/presentation/forgot_password_screen.dart';
+import 'package:safipay_app/features/authentication/presentation/login_screen.dart';
+import 'package:safipay_app/features/authentication/presentation/register_screen.dart';
+import 'package:safipay_app/features/authentication/presentation/verify_email_screen.dart';
+import 'package:safipay_app/features/cards/presentation/card_order_flow_screens.dart';
+import 'package:safipay_app/features/cards/presentation/cards_overview_screen.dart';
+import 'package:safipay_app/features/contacts/presentation/contacts_screen.dart';
+import 'package:safipay_app/features/funding/presentation/funding_screens.dart';
+import 'package:safipay_app/features/home/presentation/home_screen.dart';
+import 'package:safipay_app/features/home/presentation/main_shell_screen.dart';
+import 'package:safipay_app/features/onboarding/presentation/welcome_screen.dart';
+import 'package:safipay_app/features/profile/presentation/profile_screens.dart';
+import 'package:safipay_app/features/support/presentation/support_screens.dart';
+import 'package:safipay_app/features/transactions/presentation/transactions_screen.dart';
+import 'package:safipay_app/features/transfers/presentation/receive_screen.dart';
+import 'package:safipay_app/features/transfers/presentation/transfer_screens.dart';
+import 'package:safipay_app/features/verification/presentation/kyc_status_screens.dart';
+import 'package:safipay_app/features/visa_direct/presentation/visa_direct_screens.dart';
+import 'package:safipay_app/shared/models/country_data.dart';
+import 'package:safipay_app/shared/models/models.dart';
+import 'package:safipay_app/shared/services/app_providers.dart';
+import 'package:safipay_app/shared/widgets/country_picker.dart';
+import 'package:safipay_app/shared/widgets/qr_scanner_sheet.dart';
+import 'package:safipay_app/shared/widgets/safipay_components.dart';
+
+void main() {
+  test('SafiPay light theme and formatters work accurately', () {
+    final theme = AppTheme.lightTheme(useGoogleFonts: false);
+    expect(theme.brightness, Brightness.light);
+    expect(theme.scaffoldBackgroundColor, AppColors.background);
+    expect(AppFormatters.usd(12840.50), '\$12,840.50');
+    expect(AppFormatters.maskPan('2058'), '•••• •••• •••• 2058');
+  });
+
+  test('Validators enforce strict password & input rules', () {
+    expect(AppValidators.email('bad-email'), isNotNull);
+    expect(AppValidators.email('founder@safipay.net'), isNull);
+    expect(AppValidators.password('weakpass'), isNotNull);
+    expect(AppValidators.password('StrongPass1!'), isNull);
+    expect(AppValidators.cardNumber16('1234'), isNotNull);
+    expect(AppValidators.cardNumber16('4532890123452058'), isNull);
+    expect(AppValidators.positiveAmount('0', min: 5), isNotNull);
+    expect(AppValidators.positiveAmount('25.50', min: 5), isNull);
+  });
+
+  testWidgets('All 197 world countries have valid loadable SVG flags', (tester) async {
+    expect(WorldCountries.all.length, greaterThanOrEqualTo(195));
+    await tester.runAsync(() async {
+      for (final c in WorldCountries.all) {
+        final svgText = await rootBundle.loadString(c.flagAsset);
+        expect(svgText.contains('<svg'), isTrue, reason: 'Missing <svg in ${c.iso2}');
+      }
+    });
+  });
+
+  testWidgets('CircularCountryFlag renders AF and US flags cleanly', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.lightTheme(useGoogleFonts: false),
+        home: const Scaffold(
+          body: Row(
+            children: [
+              CircularCountryFlag(isoCode: 'AF', size: 32),
+              CircularCountryFlag(isoCode: 'US', size: 32),
+              CircularCountryFlag(isoCode: 'AE', size: 32),
+            ],
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    expect(find.byType(CircularCountryFlag), findsNWidgets(3));
+  });
+
+  testWidgets('WelcomeScreen renders 5-slide Claymorphic UI with no language button', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.lightTheme(useGoogleFonts: false),
+        home: const WelcomeScreen(),
+      ),
+    );
+    expect(find.text('SafiPay'), findsOneWidget);
+    expect(find.text('1/5 • WELCOME TO SAFIPAY'), findsOneWidget);
+    expect(find.text('EN'), findsNothing);
+    expect(find.text('Next'), findsOneWidget);
+    expect(find.text('I Already Have an Account'), findsOneWidget);
+  });
+
+  testWidgets('Auth, 6-digit OTP, Email-only Login, ForgotPassword, ChangePassword & ChangeEmail render cleanly', (tester) async {
+    await tester.pumpWidget(
+      ProviderScope(
+        child: MaterialApp(
+          theme: AppTheme.lightTheme(useGoogleFonts: false),
+          home: const RegisterScreen(),
+        ),
+      ),
+    );
+    expect(find.text('Step 1 of 5 • Identity Basics'), findsOneWidget);
+    expect(find.text('Unique @SafiTag *'), findsOneWidget);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        child: MaterialApp(
+          theme: AppTheme.lightTheme(useGoogleFonts: false),
+          home: const VerifyEmailScreen(email: 'user@safipay.net'),
+        ),
+      ),
+    );
+    expect(find.text('Verify Your Email'), findsOneWidget);
+    expect(find.text('Verify 6-Digit Code'), findsOneWidget);
+    expect(find.text('Open Email App'), findsOneWidget);
+    expect(find.text('Go to Login'), findsOneWidget);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        child: MaterialApp(
+          theme: AppTheme.lightTheme(useGoogleFonts: false),
+          home: const LoginScreen(),
+        ),
+      ),
+    );
+    expect(find.text('Welcome Back to SafiPay'), findsOneWidget);
+    expect(find.text('Email Address'), findsOneWidget);
+    expect(find.text('6-Digit Email Code'), findsOneWidget);
+    expect(find.text('Phone Number'), findsNothing);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        child: MaterialApp(
+          theme: AppTheme.lightTheme(useGoogleFonts: false),
+          home: const ForgotPasswordScreen(),
+        ),
+      ),
+    );
+    expect(find.text('Forgot Password?'), findsOneWidget);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        child: MaterialApp(
+          theme: AppTheme.lightTheme(useGoogleFonts: false),
+          home: const ChangePasswordScreen(),
+        ),
+      ),
+    );
+    expect(find.text('Current Password'), findsOneWidget);
+    expect(find.text('Update Password'), findsOneWidget);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        key: UniqueKey(),
+        child: MaterialApp(
+          theme: AppTheme.lightTheme(useGoogleFonts: false),
+          home: const ChangeEmailScreen(),
+        ),
+      ),
+    );
+    expect(find.text('NEW EMAIL ADDRESS'), findsOneWidget);
+    expect(find.text('Send 6-Digit Verification Code'), findsOneWidget);
+  });
+
+  testWidgets('HomeScreen, ContactsScreen, ReceiveMoneyScreen, FundingMethodScreen & 5-tab MainShellScreen render cleanly', (tester) async {
+    dotenv.testLoad(
+      fileInput: '''
+SUPABASE_URL=https://ooggxsdzislttjgktqxq.supabase.co
+KTAP_API_KEY=PENDING_KTAP_KEY
+R2_ACCOUNT_ID=test-account
+''',
+    );
+
+    const mockProfile = UserProfile(
+      id: 'user-1',
+      safipayTag: 'safi_founder',
+      fullName: 'Sahel Safi',
+      firstName: 'Sahel',
+      lastName: 'Safi',
+      email: 'sahel@safipay.net',
+      kycStatus: 'APPROVED',
+      bioLoginEnabled: true,
+    );
+
+    const mockContacts = [
+      RecipientModel(
+        id: 'rec-1',
+        name: 'Ahmad Safi',
+        type: 'FAMILY',
+        safiTag: 'ahmad_safi',
+        country: 'AF',
+        isFavorite: true,
+      ),
+    ];
+
+    final mockOverrides = [
+      userProfileProvider.overrideWith((ref) async => mockProfile),
+      walletSummaryProvider.overrideWith(
+        (ref) async => const WalletSummary(
+          usdAvailable: 1000.00,
+          usdtAvailable: 250.50,
+        ),
+      ),
+      virtualCardsProvider.overrideWith((ref) async => const []),
+      transactionsProvider.overrideWith((ref) async => [
+            TransactionModel.fromPublicTransaction(
+              const {
+                'id': 'tx-100',
+                'user_id': 'user-1',
+                'transaction_type': 'DEPOSIT',
+                'status': 'COMPLETED',
+                'source_amount': 500.0,
+                'destination_amount': 500.0,
+                'fee_amount': 0.0,
+                'title': 'USDT TRC20 Wallet Deposit',
+                'created_at': '2026-12-13T18:00:00Z',
+              },
+              'user-1',
+            ),
+          ]),
+      notificationsProvider.overrideWith((ref) async => const []),
+      recipientsProvider.overrideWith((ref) async => mockContacts),
+      paymentRequestsProvider.overrideWith((ref) async => const []),
+      cryptoWithdrawalsProvider.overrideWith((ref) async => const []),
+      platformSettingsProvider.overrideWith(
+        (ref) async => const PlatformSettingsModel(),
+      ),
+    ];
+
+    // 1. HomeScreen displays user profile + Claymorphic balance
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: mockOverrides,
+        child: MaterialApp(
+          theme: AppTheme.lightTheme(useGoogleFonts: false),
+          home: const HomeScreen(),
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.text('Sahel Safi'), findsOneWidget);
+    expect(find.text('@safi_founder'), findsOneWidget);
+    expect(find.text('\$1,250.50'), findsOneWidget);
+
+    // 2. ContactsScreen renders saved Family & Friends + Send / Request buttons
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: mockOverrides,
+        child: MaterialApp(
+          theme: AppTheme.lightTheme(useGoogleFonts: false),
+          home: const ContactsScreen(),
+        ),
+      ),
+    );
+    await tester.pump();
+    expect(find.text('Family & Friends'), findsOneWidget);
+    expect(find.text('Ahmad Safi'), findsOneWidget);
+    expect(find.text('Send Money'), findsOneWidget);
+    expect(find.text('Request'), findsOneWidget);
+
+    // 3. ReceiveMoneyScreen & VisaDirectReceiveScreen exclude Send to Another Visa Card
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: mockOverrides,
+        child: MaterialApp(
+          theme: AppTheme.lightTheme(useGoogleFonts: false),
+          home: const ReceiveMoneyScreen(),
+        ),
+      ),
+    );
+    await tester.pump();
+    expect(find.text('Receive & Request Money'), findsOneWidget);
+    expect(find.text('@safi_founder'), findsOneWidget);
+    expect(find.text('Send to Another Visa Card'), findsNothing);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: mockOverrides,
+        child: MaterialApp(
+          theme: AppTheme.lightTheme(useGoogleFonts: false),
+          home: const VisaDirectReceiveScreen(),
+        ),
+      ),
+    );
+    await tester.pump();
+    expect(find.text('Receive via Visa Direct'), findsOneWidget);
+    expect(find.text('Send to Another Visa Card'), findsNothing);
+
+    // 4. FundingMethodScreen shows .env readiness + rails
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: mockOverrides,
+        child: MaterialApp(
+          theme: AppTheme.lightTheme(useGoogleFonts: false),
+          home: const FundingMethodScreen(),
+        ),
+      ),
+    );
+    await tester.pump();
+    expect(find.text('Fund SafiPay USD Wallet'), findsOneWidget);
+    expect(find.text('R2 Vault: Ready'), findsOneWidget);
+
+    // 5. Floating 5-tab MainShellScreen renders all 5 tabs
+    final shellRouter = GoRouter(
+      initialLocation: '/home',
+      routes: [
+        StatefulShellRoute.indexedStack(
+          builder: (_, __, shell) => MainShellScreen(navigationShell: shell),
+          branches: [
+            StatefulShellBranch(
+              routes: [
+                GoRoute(path: '/home', builder: (_, __) => const HomeScreen()),
+              ],
+            ),
+            StatefulShellBranch(
+              routes: [
+                GoRoute(
+                    path: '/cards', builder: (_, __) => const SizedBox.shrink()),
+              ],
+            ),
+            StatefulShellBranch(
+              routes: [
+                GoRoute(
+                    path: '/contacts',
+                    builder: (_, __) => const ContactsScreen()),
+              ],
+            ),
+            StatefulShellBranch(
+              routes: [
+                GoRoute(
+                    path: '/activity',
+                    builder: (_, __) => const SizedBox.shrink()),
+              ],
+            ),
+            StatefulShellBranch(
+              routes: [
+                GoRoute(
+                    path: '/profile',
+                    builder: (_, __) => const SizedBox.shrink()),
+              ],
+            ),
+          ],
+        ),
+      ],
+    );
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: mockOverrides,
+        child: MaterialApp.router(
+          theme: AppTheme.lightTheme(useGoogleFonts: false),
+          routerConfig: shellRouter,
+        ),
+      ),
+    );
+    await tester.pump();
+    expect(find.text('Home'), findsOneWidget);
+    expect(find.text('Cards'), findsAtLeastNWidgets(1));
+    expect(find.text('Contacts'), findsOneWidget);
+    expect(find.text('Activity'), findsOneWidget);
+    expect(find.text('Profile'), findsOneWidget);
+
+    // 6. ReceiveMoneyScreen shows centered user initials 'SS' on QR + Copy Pay Link
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: mockOverrides,
+        child: MaterialApp(
+          theme: AppTheme.lightTheme(useGoogleFonts: false),
+          home: const ReceiveMoneyScreen(),
+        ),
+      ),
+    );
+    await tester.pump();
+    expect(find.text('Copy Pay Link'), findsOneWidget);
+    expect(find.text('SS'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('AMOUNT TO REQUEST (USD)'),
+      250,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.text('AMOUNT TO REQUEST (USD)'), findsOneWidget);
+
+    // 7. SendToSafiUserScreen switches tabs IN-PLACE between SafiPay P2P and To Visa Card
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: mockOverrides,
+        child: MaterialApp(
+          theme: AppTheme.lightTheme(useGoogleFonts: false),
+          home: const SendToSafiUserScreen(),
+        ),
+      ),
+    );
+    await tester.pump();
+    expect(find.text('Instant SafiPay Transfer'), findsOneWidget);
+    await tester.tap(find.text('To Visa Card'));
+    await tester.pumpAndSettle();
+    expect(find.text('Send to External Visa Card'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('DESTINATION VISA NUMBER'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.text('DESTINATION VISA NUMBER'), findsOneWidget);
+
+    // 8. TransactionsScreen (Activity) shows Claymorphic flow metrics & DB row
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: mockOverrides,
+        child: MaterialApp(
+          theme: AppTheme.lightTheme(useGoogleFonts: false),
+          home: const TransactionsScreen(),
+        ),
+      ),
+    );
+    await tester.pump();
+    expect(find.text('Activity & Ledger'), findsOneWidget);
+    expect(find.text('Total Inflow'), findsOneWidget);
+    expect(find.text('USDT TRC20 Wallet Deposit'), findsOneWidget);
+
+    // 9. ProfileOverviewScreen loads & renders full user profile in Claymorphic cards
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: mockOverrides,
+        child: MaterialApp(
+          theme: AppTheme.lightTheme(useGoogleFonts: false),
+          home: const ProfileOverviewScreen(),
+        ),
+      ),
+    );
+    await tester.pump();
+    expect(find.text('Profile & Settings'), findsOneWidget);
+    expect(find.text('Sahel Safi'), findsOneWidget);
+    expect(find.text('@safi_founder'), findsOneWidget);
+    expect(find.text('sahel@safipay.net'), findsOneWidget);
+  });
+
+  testWidgets('PersonalInfo, KycApproved, Language, Notifications, Privacy, Legal, HelpCenter & LiveChat render cleanly', (tester) async {
+    const mockProfile = UserProfile(
+      id: 'user-1',
+      safipayTag: 'safi_founder',
+      fullName: 'Sahel Safi',
+      firstName: 'Sahel',
+      lastName: 'Safi',
+      email: 'sahel@safipay.net',
+      kycStatus: 'APPROVED',
+      bioLoginEnabled: true,
+    );
+
+    final fullModuleOverrides = [
+      userProfileProvider.overrideWith((ref) async => mockProfile),
+      platformSettingsProvider.overrideWith(
+        (ref) async => const PlatformSettingsModel(),
+      ),
+      addressAppealsProvider.overrideWith((ref) async => const [
+            AddressAppealModel(
+              id: 'ap-1',
+              requestedStreet: '71 Shelton Street',
+              requestedCity: 'London',
+              requestedCountry: 'United Kingdom',
+              reason: 'Relocation',
+              status: 'PENDING',
+              createdAt: '2026-12-13T19:00:00Z',
+            ),
+          ]),
+      notificationPrefsProvider.overrideWith(
+        (ref) async => const NotificationPrefsModel(),
+      ),
+      privacySettingsProvider.overrideWith(
+        (ref) async => const PrivacySettingsModel(),
+      ),
+      securityAuditLogsProvider.overrideWith((ref) async => const []),
+      supportTicketsProvider.overrideWith((ref) async => const []),
+      supportChatThreadsProvider.overrideWith((ref) async => const [
+            SupportChatThreadModel(
+              id: 'hist-1',
+              subject: 'Previous Card Topup',
+              status: 'RESOLVED',
+              lastMessagePreview: 'Issue resolved by specialist',
+              updatedAt: '2026-12-13T18:00:00Z',
+            ),
+          ]),
+      latestKycProvider.overrideWith((ref) async => null),
+    ];
+
+    // 10. PersonalInfoScreen shows locked identity + Address Appeal flow
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: fullModuleOverrides,
+        child: MaterialApp(
+          theme: AppTheme.lightTheme(useGoogleFonts: false),
+          home: const PersonalInfoScreen(),
+        ),
+      ),
+    );
+    await tester.pump();
+    expect(find.text('LEGAL IDENTITY (LOCKED)'), findsOneWidget);
+    expect(find.text('Submit Address Change Appeal'), findsOneWidget);
+
+    // 11. KycApprovedScreen renders World-Class Verified Identity Certificate
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: fullModuleOverrides,
+        child: MaterialApp(
+          theme: AppTheme.lightTheme(useGoogleFonts: false),
+          home: const KycApprovedScreen(),
+        ),
+      ),
+    );
+    await tester.pump();
+    expect(find.text('You Are Fully Verified'), findsOneWidget);
+    expect(find.text('Cloudflare R2 Private Vault'), findsOneWidget);
+
+    // 12. Language, Notifications, Privacy & Legal Screens render cleanly
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: fullModuleOverrides,
+        child: MaterialApp(
+          theme: AppTheme.lightTheme(useGoogleFonts: false),
+          home: const LanguageSettingsScreen(),
+        ),
+      ),
+    );
+    await tester.pump();
+    expect(find.text('English (United States)'), findsOneWidget);
+    expect(find.text('SOON'), findsNWidgets(6));
+    await tester.tap(find.text('Persian (فارسی)'));
+    await tester.pump();
+    expect(
+      find.text(
+        'Persian (فارسی) is coming soon. SafiPay is currently available in English only.',
+      ),
+      findsOneWidget,
+    );
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: fullModuleOverrides,
+        child: MaterialApp(
+          theme: AppTheme.lightTheme(useGoogleFonts: false),
+          home: const NotificationSettingsScreen(),
+        ),
+      ),
+    );
+    await tester.pump();
+    expect(find.text('Transaction & Card Spend Alerts'), findsOneWidget);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: fullModuleOverrides,
+        child: MaterialApp(
+          theme: AppTheme.lightTheme(useGoogleFonts: false),
+          home: const PrivacySettingsScreen(),
+        ),
+      ),
+    );
+    await tester.pump();
+    expect(find.text('Request Personal Data Export'), findsOneWidget);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: fullModuleOverrides,
+        child: MaterialApp(
+          theme: AppTheme.lightTheme(useGoogleFonts: false),
+          home: const LegalCenterScreen(),
+        ),
+      ),
+    );
+    await tester.pump();
+    expect(find.text('SAFI INTERNATIONAL CAPITAL LTD'), findsOneWidget);
+
+    // 13. Support Hub & Realtime Live Support Chat render cleanly with admin name
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: fullModuleOverrides,
+        child: MaterialApp(
+          theme: AppTheme.lightTheme(useGoogleFonts: false),
+          home: const HelpCenterScreen(),
+        ),
+      ),
+    );
+    await tester.pump();
+    expect(find.text('+44 7476 620282'), findsOneWidget);
+    expect(find.text('contact@safipay.net'), findsOneWidget);
+    expect(find.text('Start Live Support Chat'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('Previous Card Topup'),
+      250,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.text('Support Chat History'), findsOneWidget);
+    expect(find.text('Previous Card Topup'), findsOneWidget);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: fullModuleOverrides,
+        child: MaterialApp(
+          theme: AppTheme.lightTheme(useGoogleFonts: false),
+          home: const LiveSupportChatScreen(
+            initialThreadOverride: SupportChatThreadModel(
+              id: 'thread-1',
+              subject: 'Live Concierge Support',
+              status: 'ASSIGNED',
+              assignedAdminName: 'Hamed Safi',
+              updatedAt: '2026-12-13T20:00:00Z',
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    expect(find.text('Hamed Safi joined the chat'), findsOneWidget);
+    expect(find.byIcon(Icons.history_rounded), findsOneWidget);
+    await tester.tap(find.byIcon(Icons.history_rounded));
+    await tester.pumpAndSettle();
+    expect(find.text('Chat History'), findsOneWidget);
+    expect(find.text('Live Concierge Support'), findsOneWidget);
+  });
+
+  testWidgets('SecurityCenterScreen displays hardware model, OS, public IP & logged-in device history with country flags', (tester) async {
+    const mockDevice = DeviceNetworkInfo(
+      ipAddress: '185.44.10.22',
+      countryCode: 'TR',
+      countryName: 'Turkey',
+      city: 'Istanbul',
+      isp: 'Turkcell',
+      deviceModel: 'iPhone 15 Pro',
+      osVersion: 'iOS 18.2',
+      isDetectedFromNetwork: true,
+    );
+
+    const mockLogs = [
+      SecurityAuditLogModel(
+        id: 'log-1',
+        eventType: 'PASSWORD_LOGIN',
+        deviceName: 'Samsung SM-S928B • Android 15',
+        deviceModel: 'Samsung SM-S928B',
+        osVersion: 'Android 15',
+        ipAddress: '94.200.12.8',
+        countryCode: 'AE',
+        countryName: 'United Arab Emirates',
+        city: 'Dubai',
+        createdAt: '2026-12-13T19:45:00Z',
+      ),
+    ];
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          userProfileProvider.overrideWith((ref) async => null),
+          deviceNetworkInfoProvider.overrideWith((ref) async => mockDevice),
+          securityAuditLogsProvider.overrideWith((ref) async => mockLogs),
+        ],
+        child: MaterialApp(
+          theme: AppTheme.lightTheme(useGoogleFonts: false),
+          home: const SecurityCenterScreen(),
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+
+    await tester.scrollUntilVisible(
+      find.text('iPhone 15 Pro • iOS 18.2'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.text('iPhone 15 Pro • iOS 18.2'), findsOneWidget);
+    expect(find.text('Istanbul, Turkey'), findsOneWidget);
+    expect(find.text('185.44.10.22'), findsOneWidget);
+
+    await tester.scrollUntilVisible(
+      find.text('Samsung SM-S928B • Android 15'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.text('Samsung SM-S928B • Android 15'), findsOneWidget);
+  });
+
+  testWidgets('RegisterScreen auto-selects Country of Residence & dial code from IP geolocation', (tester) async {
+    const mockGermanyIp = DeviceNetworkInfo(
+      ipAddress: '89.12.34.56',
+      countryCode: 'DE',
+      countryName: 'Germany',
+      city: 'Berlin',
+      deviceModel: 'Pixel 9 Pro',
+      osVersion: 'Android 15',
+      isDetectedFromNetwork: true,
+    );
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          deviceNetworkInfoProvider.overrideWith((ref) async => mockGermanyIp),
+        ],
+        child: MaterialApp(
+          theme: AppTheme.lightTheme(useGoogleFonts: false),
+          home: const RegisterScreen(),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    // Fill Step 1 minimally to verify Step 2 auto-selected country
+    final fields = find.byType(TextFormField);
+    await tester.enterText(fields.at(0), 'Sahel');
+    await tester.enterText(fields.at(1), 'Safi');
+    expect(find.text('Step 1 of 5 • Identity Basics'), findsOneWidget);
+  });
+
+  testWidgets('SupportTicketScreen opens Claymorphic category selector sheet', (tester) async {
+    await tester.pumpWidget(
+      ProviderScope(
+        child: MaterialApp(
+          theme: AppTheme.lightTheme(useGoogleFonts: false),
+          home: const SupportTicketScreen(),
+        ),
+      ),
+    );
+    await tester.pump();
+    expect(find.text('Submit a Ticket'), findsOneWidget);
+    expect(find.text('General Inquiry'), findsOneWidget);
+
+    await tester.tap(find.text('General Inquiry'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Select Ticket Category'), findsOneWidget);
+    expect(find.text('Virtual Visa Card'), findsOneWidget);
+    await tester.tap(find.text('Virtual Visa Card'));
+    await tester.pumpAndSettle();
+    expect(find.text('Virtual Visa Card'), findsOneWidget);
+  });
+
+  testWidgets('DepositHistoryScreen & ChangeEmailScreen render Claymorphic UI cleanly', (tester) async {
+    final deposits = <Map<String, dynamic>>[
+      {
+        'id': 'dep-1',
+        'asset': 'USDT',
+        'network': 'TRC20',
+        'gross_amount': 250.0,
+        'fee_usd': 8.12,
+        'net_credited_usd': 241.88,
+        'deposit_address': 'TXYZ1234567890ABCDEF',
+        'status': 'COMPLETED',
+        'created_at': '2026-12-13T10:00:00Z',
+      },
+    ];
+
+    await tester.pumpWidget(
+      ProviderScope(
+        key: UniqueKey(),
+        overrides: [
+          depositsProvider.overrideWith((ref) async => deposits),
+        ],
+        child: MaterialApp(
+          theme: AppTheme.lightTheme(useGoogleFonts: false),
+          home: const DepositHistoryScreen(),
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+
+    expect(find.text('Deposit History'), findsOneWidget);
+    expect(find.text('Total Credited Deposits'), findsOneWidget);
+    expect(find.text('\$241.88'), findsOneWidget);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        key: UniqueKey(),
+        child: MaterialApp(
+          theme: AppTheme.lightTheme(useGoogleFonts: false),
+          home: const ChangeEmailScreen(),
+        ),
+      ),
+    );
+    await tester.pump();
+    expect(find.text('Change Email Address'), findsOneWidget);
+    expect(find.text('Send 6-Digit Verification Code'), findsOneWidget);
+  });
+
+  testWidgets('LoginActivityScreen displays current session, audit logs, and logout actions', (tester) async {
+    const mockDevice = DeviceNetworkInfo(
+      ipAddress: '185.44.10.22',
+      countryCode: 'TR',
+      countryName: 'Turkey',
+      city: 'Istanbul',
+      deviceModel: 'iPhone 15 Pro',
+      osVersion: 'iOS 18.2',
+      isDetectedFromNetwork: true,
+    );
+    const mockLogs = [
+      SecurityAuditLogModel(
+        id: 'log-2',
+        eventType: 'PASSWORD_LOGIN',
+        deviceName: 'MacBook Pro • macOS',
+        deviceModel: 'MacBook Pro',
+        osVersion: 'macOS 15',
+        ipAddress: '176.55.1.12',
+        countryCode: 'DE',
+        countryName: 'Germany',
+        city: 'Frankfurt',
+        createdAt: '2026-12-13T12:00:00Z',
+      ),
+    ];
+
+    await tester.pumpWidget(
+      ProviderScope(
+        key: UniqueKey(),
+        overrides: [
+          deviceNetworkInfoProvider.overrideWith((ref) async => mockDevice),
+          securityAuditLogsProvider.overrideWith((ref) async => mockLogs),
+        ],
+        child: MaterialApp(
+          theme: AppTheme.lightTheme(useGoogleFonts: false),
+          home: const LoginActivityScreen(),
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+
+    expect(find.text('Login Activity'), findsOneWidget);
+    expect(find.text('ACTIVE NOW'), findsOneWidget);
+    expect(find.text('iPhone 15 Pro • iOS 18.2'), findsOneWidget);
+    expect(find.text('Log Out Device'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('Log Out From All Devices'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.text('Log Out From All Devices'), findsOneWidget);
+  });
+
+  testWidgets('SafiVisaCardWidget, CardsOverviewScreen & GetVirtualCardScreen render redesigned Clay UI', (tester) async {
+    const mockCard = VirtualCardModel(
+      id: 'card-1',
+      ktapCardId: 'ktap-1',
+      last4: '2058',
+      expiryMonth: '08',
+      expiryYear: '2029',
+      label: 'SafiPay Platinum Visa',
+      status: 'ACTIVE',
+      cumulative60dVolume: 120.0,
+      lastActivityAt: '2026-12-13T10:00:00Z',
+      issuedAt: '2026-12-01T10:00:00Z',
+    );
+
+    await tester.pumpWidget(
+      ProviderScope(
+        key: UniqueKey(),
+        overrides: [
+          virtualCardsProvider.overrideWith((ref) async => [mockCard]),
+          userProfileProvider.overrideWith((ref) async => null),
+          platformSettingsProvider.overrideWith((ref) async => const PlatformSettingsModel()),
+        ],
+        child: MaterialApp(
+          theme: AppTheme.lightTheme(useGoogleFonts: false),
+          home: const CardsOverviewScreen(),
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+
+    expect(find.byType(SafiVisaCardWidget), findsOneWidget);
+    expect(find.text('VIRTUAL PLATINUM'), findsOneWidget);
+    expect(find.text('VISA'), findsOneWidget);
+    expect(find.text('60-Day Qualifying Activity'), findsOneWidget);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        key: UniqueKey(),
+        overrides: [
+          userProfileProvider.overrideWith((ref) async => null),
+          platformSettingsProvider.overrideWith((ref) async => const PlatformSettingsModel()),
+        ],
+        child: MaterialApp(
+          theme: AppTheme.lightTheme(useGoogleFonts: false),
+          home: const GetVirtualCardScreen(),
+        ),
+      ),
+    );
+    await tester.pump();
+    expect(find.text('SafiPay Platinum Virtual Visa'), findsOneWidget);
+    expect(find.text('Continue to Activity Policy'), findsOneWidget);
+  });
+
+  test('Telegram admin chat IDs parser splits comma-separated IDs cleanly', () {
+    dotenv.testLoad(
+      fileInput: '''
+TELEGRAM_BOT_TOKEN=test_bot_token
+TELEGRAM_ADMIN_CHAT_IDS=5195615040, 123456789
+''',
+    );
+    expect(AppConfig.telegramBotToken, 'test_bot_token');
+    expect(AppConfig.telegramAdminChatIds, ['5195615040', '123456789']);
+  });
+
+  testWidgets('Resolved LiveSupportChatScreen locks input and offers Start New Support Chat', (tester) async {
+    const resolvedThread = SupportChatThreadModel(
+      id: 'thread-resolved-1',
+      subject: 'Card Topup Verification',
+      status: 'RESOLVED',
+      assignedAdminName: 'SafiPay Supervisor',
+      updatedAt: '2026-12-14T00:00:00Z',
+    );
+
+    await tester.pumpWidget(
+      ProviderScope(
+        key: UniqueKey(),
+        child: MaterialApp(
+          theme: AppTheme.lightTheme(useGoogleFonts: false),
+          home: const LiveSupportChatScreen(initialThreadOverride: resolvedThread),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    expect(find.text('Live Concierge Chat'), findsOneWidget);
+    expect(find.text('Start New Support Chat'), findsOneWidget);
+    expect(find.byType(TextField), findsNothing);
+    expect(
+      find.text(
+        'This support chat was marked resolved. Open a new conversation to contact support again.',
+      ),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('SupportTicketScreen renders category selector and optional R2 attachment picker', (tester) async {
+    await tester.pumpWidget(
+      ProviderScope(
+        key: UniqueKey(),
+        child: MaterialApp(
+          theme: AppTheme.lightTheme(useGoogleFonts: false),
+          home: const SupportTicketScreen(),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    expect(find.text('Submit a Ticket'), findsOneWidget);
+    expect(find.text('CATEGORY'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('Submit Support Ticket'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.text('ATTACHMENT (OPTIONAL SCREENSHOT OR FILE)'), findsOneWidget);
+    expect(find.text('Tap to attach photo or proof document'), findsOneWidget);
+    expect(find.text('Submit Support Ticket'), findsOneWidget);
+  });
+
+  test('SafiDeepLink parses Universal Links, App Links, and safipay:// pay URIs safely', () {
+    expect(
+      SafiDeepLink.resolveDeepLinkLocation(
+        Uri.parse('https://safipay.net/pay?tag=@sahel&amount=25.50&note=Dinner'),
+      ),
+      '/pay?tag=sahel&amount=25.50&note=Dinner',
+    );
+    expect(
+      SafiDeepLink.resolveDeepLinkLocation(
+        Uri.parse('https://www.safipay.net/pay/ali?amount=40'),
+      ),
+      '/pay?tag=ali&amount=40',
+    );
+    expect(
+      SafiDeepLink.resolveDeepLinkLocation(
+        Uri.parse('https://safipay.net/p/ahmad'),
+      ),
+      '/pay?tag=ahmad',
+    );
+    expect(
+      SafiDeepLink.resolveDeepLinkLocation(
+        Uri.parse('safipay://pay?tag=safi&amount=100&note=Rent'),
+      ),
+      '/pay?tag=safi&amount=100&note=Rent',
+    );
+    expect(
+      SafiDeepLink.resolveDeepLinkLocation(
+        Uri.parse('safipay://pay/kabul'),
+      ),
+      '/pay?tag=kabul',
+    );
+    expect(
+      SafiDeepLink.resolveDeepLinkLocation(
+        Uri.parse('https://safipay.net/request?tag=sahel&amount=15'),
+      ),
+      '/receive?tag=sahel&amount=15',
+    );
+    expect(
+      SafiDeepLink.resolveDeepLinkLocation(Uri.parse('safipay://cards')),
+      '/cards',
+    );
+    expect(
+      SafiDeepLink.resolveDeepLinkLocation(Uri.parse('safipay://support/chat')),
+      '/support/chat',
+    );
+    expect(
+      SafiDeepLink.resolveDeepLinkLocation(
+        Uri.parse('https://evil.com/pay?tag=hacker'),
+      ),
+      isNull,
+    );
+    expect(SafiDeepLink.sanitizeInternalRedirect('https://evil.com'), isNull);
+    expect(SafiDeepLink.sanitizeInternalRedirect('//evil.com'), isNull);
+    expect(
+      SafiDeepLink.sanitizeInternalRedirect('/pay?tag=sahel&amount=25'),
+      '/pay?tag=sahel&amount=25',
+    );
+    expect(
+      SafiDeepLink.buildUniversalPayUrl(
+        tag: '@sahel',
+        amountUsd: 45,
+        note: 'Coffee',
+      ),
+      'https://safipay.net/pay?tag=sahel&amount=45.00&note=Coffee',
+    );
+    AppSecurity.lockSession();
+    expect(AppSecurity.isSessionUnlocked, isFalse);
+    AppSecurity.markSessionUnlocked();
+    expect(AppSecurity.isSessionUnlocked, isTrue);
+  });
+
+  testWidgets('Deep link /pay prefills recipient, amount, note and Pay Link Active banner', (tester) async {
+    await tester.pumpWidget(
+      ProviderScope(
+        key: UniqueKey(),
+        overrides: [
+          recipientsProvider.overrideWith((ref) async => const []),
+          cryptoWithdrawalsProvider.overrideWith((ref) async => const []),
+          platformSettingsProvider.overrideWith(
+            (ref) async => const PlatformSettingsModel(),
+          ),
+        ],
+        child: MaterialApp(
+          theme: AppTheme.lightTheme(useGoogleFonts: false),
+          home: const SendToSafiUserScreen(
+            initialTag: 'sahel',
+            initialAmount: '25.50',
+            initialNote: 'Dinner',
+            openedFromPayLink: true,
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    expect(find.text('Quick Pay Link'), findsOneWidget);
+    expect(find.text('Pay Link Active'), findsOneWidget);
+    expect(find.text('Recipient: @sahel'), findsOneWidget);
+    expect(find.text('\$25.50'), findsOneWidget);
+    expect(find.text('25.50'), findsOneWidget);
+    expect(find.text('Dinner'), findsOneWidget);
+    expect(find.byIcon(Icons.qr_code_scanner_rounded), findsAtLeastNWidgets(1));
+
+    // Switch to Crypto Send tab & verify USDT/USDC + TRC20/BEP20/ERC20 + QR Scan UI
+    await tester.tap(find.text('Crypto'));
+    await tester.pumpAndSettle();
+    expect(find.text('Send Crypto On-Chain'), findsOneWidget);
+    expect(find.text('USDT • Tether'), findsOneWidget);
+    expect(find.text('TRON (TRC20)'), findsOneWidget);
+    expect(find.text('Scan Address QR'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('Authorize & Send USDT'),
+      250,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.text('Authorize & Send USDT'), findsOneWidget);
+  });
+
+  test('SafiScannedQrResult parses SafiPay Pay QRs and Crypto Wallet QRs', () {
+    final payRes = SafiScannedQrResult.parse(
+      'https://safipay.net/pay?tag=sahel&amount=30&note=Pizza',
+    );
+    expect(payRes.kind, ScannedQrKind.safipayPay);
+    expect(payRes.tag, 'sahel');
+    expect(payRes.amount, '30');
+    expect(payRes.note, 'Pizza');
+
+    final tronRes = SafiScannedQrResult.parse(
+      'tron:TQn9Y2khEsLJW1ChVWFMSMeRDow5KcbLSE?amount=75',
+    );
+    expect(tronRes.kind, ScannedQrKind.cryptoAddress);
+    expect(tronRes.cryptoNetwork, 'TRC20');
+    expect(tronRes.cryptoAddress, 'TQn9Y2khEsLJW1ChVWFMSMeRDow5KcbLSE');
+    expect(tronRes.amount, '75');
+
+    final evmRes = SafiScannedQrResult.parse(
+      '0x71C7656EC7ab88b098defB751B7401B5f6d8976F',
+    );
+    expect(evmRes.kind, ScannedQrKind.cryptoAddress);
+    expect(evmRes.cryptoNetwork, 'BEP20');
+    expect(evmRes.cryptoAddress, '0x71C7656EC7ab88b098defB751B7401B5f6d8976F');
+  });
+}

@@ -1,0 +1,75 @@
+// ==============================================================================
+// SAFIPAY APP CONFIGURATION & ENVIRONMENT CONSTANTS
+// File: lib/app/constants/app_config.dart
+// ==============================================================================
+
+import 'package:flutter_dotenv/flutter_dotenv.dart';
+
+class AppConfig {
+  AppConfig._();
+
+  static const String appName = 'SafiPay';
+  static const String companyName = 'SAFI INTERNATIONAL CAPITAL LTD';
+  static const String tagline = 'Your Money. Your World.';
+
+  static String get supabaseUrl =>
+      dotenv.env['SUPABASE_URL'] ?? 'https://ooggxsdzislttjgktqxq.supabase.co';
+
+  static String get supabaseAnonKey =>
+      dotenv.env['SUPABASE_ANON_KEY'] ?? '';
+
+  static String get supabasePublishableKey =>
+      dotenv.env['SUPABASE_PUBLISHABLE_KEY'] ?? '';
+
+  // Cloudflare R2 Private Vault
+  static String get r2AccountId => dotenv.env['R2_ACCOUNT_ID'] ?? '';
+  static String get r2BucketName => dotenv.env['R2_BUCKET_NAME'] ?? 'safipay-kyc-private';
+  static String get r2S3Endpoint =>
+      dotenv.env['R2_S3_ENDPOINT'] ??
+      (r2AccountId.isNotEmpty ? 'https://$r2AccountId.r2.cloudflarestorage.com' : '');
+  static String get r2AccessKeyId => dotenv.env['R2_ACCESS_KEY_ID'] ?? '';
+  static String get r2SecretAccessKey => dotenv.env['R2_SECRET_ACCESS_KEY'] ?? '';
+
+  // Ktap B2B Card Issuing
+  static String get ktapBaseUrl =>
+      dotenv.env['KTAP_BASE_URL'] ?? 'https://api.ktap.io/v1';
+
+  static String get ktapApiKey =>
+      dotenv.env['KTAP_API_KEY'] ?? 'PENDING_KTAP_KEY';
+
+  // Telegram Support Bot (reads active multi-admin IDs from DB + .env)
+  static String get telegramBotToken => dotenv.env['TELEGRAM_BOT_TOKEN'] ?? '';
+
+  static List<String> get telegramAdminChatIds {
+    final raw = dotenv.env['TELEGRAM_ADMIN_CHAT_IDS'] ?? '5195615040';
+    return raw
+        .split(',')
+        .map((e) => e.trim())
+        .where((e) => e.isNotEmpty)
+        .toList();
+  }
+
+  static bool get isKtapSimulationMode =>
+      ktapApiKey.startsWith('PENDING_') ||
+      ktapApiKey.startsWith('REPLACE_') ||
+      ktapApiKey.trim().isEmpty;
+
+  // Fallback Business Parameters (Authoritative values come from Supabase platform_settings)
+  static double get defaultCardIssuanceFee =>
+      double.tryParse(dotenv.env['DEFAULT_CARD_ISSUANCE_FEE_USD'] ?? '8.00') ?? 8.00;
+
+  static double get defaultMinInitialLoad =>
+      double.tryParse(dotenv.env['DEFAULT_MIN_INITIAL_LOAD_USD'] ?? '10.00') ?? 10.00;
+
+  static double get defaultTopupFeePercent =>
+      double.tryParse(dotenv.env['DEFAULT_TOPUP_FEE_PERCENT'] ?? '3.25') ?? 3.25;
+
+  static double get defaultVisaDirectFeePercent =>
+      double.tryParse(dotenv.env['DEFAULT_VISA_DIRECT_FEE_PERCENT'] ?? '3.50') ?? 3.50;
+
+  static int get inactivityDaysLimit =>
+      int.tryParse(dotenv.env['INACTIVITY_DAYS_LIMIT'] ?? '60') ?? 60;
+
+  static double get inactivityMinVolume =>
+      double.tryParse(dotenv.env['INACTIVITY_MIN_VOLUME_USD'] ?? '200.00') ?? 200.00;
+}
