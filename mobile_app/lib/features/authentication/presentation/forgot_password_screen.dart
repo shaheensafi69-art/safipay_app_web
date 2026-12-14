@@ -14,6 +14,7 @@ import '../../../core/errors/app_exception.dart';
 import '../../../core/security/app_security.dart';
 import '../../../core/validators/app_validators.dart';
 import '../../../shared/services/app_providers.dart';
+import '../../../shared/widgets/desktop_auth_shell.dart';
 import '../../../shared/widgets/safipay_components.dart';
 import '../../../shared/widgets/safipay_illustrations.dart';
 
@@ -213,6 +214,206 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
       );
     }
 
+    final formContent = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (!isDesktopViewport(context)) ...[
+          Center(
+            child: SafiFloatingMotion(
+              distance: 4,
+              child: SafiClayContainer(
+                padding: const EdgeInsets.all(14),
+                radius: 28,
+                child: const SafiIllustration(
+                  type: SafiIllustrationType.emailVerification,
+                  size: 112,
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 22),
+        ],
+        Text(
+          _step == 0 ? 'Forgot Password?' : 'Enter Code & New Password',
+          textAlign: isDesktopViewport(context) ? TextAlign.left : TextAlign.center,
+          style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w800),
+        ),
+        const SizedBox(height: 8),
+        Text(
+          _step == 0
+              ? 'Enter your registered email address and we will send a 6-digit verification code.'
+              : 'Enter the 6-digit code sent to ${_emailCtrl.text.trim()} and choose your new password to log in automatically.',
+          textAlign: isDesktopViewport(context) ? TextAlign.left : TextAlign.center,
+          style: const TextStyle(fontSize: 13, color: AppColors.textSecondary, height: 1.45),
+        ),
+        const SizedBox(height: 22),
+
+        if (_error != null) ...[
+          SafiErrorBanner(message: _error!),
+          const SizedBox(height: 16),
+        ],
+
+        AnimatedSwitcher(
+          duration: const Duration(milliseconds: 260),
+          child: _step == 0
+              ? SafiClayContainer(
+                  key: const ValueKey('step0'),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      TextField(
+                        controller: _emailCtrl,
+                        keyboardType: TextInputType.emailAddress,
+                        decoration: const InputDecoration(
+                          labelText: 'Registered Email Address',
+                          hintText: 'you@safipay.net',
+                          prefixIcon: Icon(Icons.mail_outline_rounded, size: 20),
+                        ),
+                      ),
+                      const SizedBox(height: 20),
+                      SafiClayButton(
+                        label: 'Send Recovery Code',
+                        icon: Icons.send_rounded,
+                        isLoading: _isLoading,
+                        onPressed: _sendRecoveryCode,
+                      ),
+                    ],
+                  ),
+                )
+              : SafiClayContainer(
+                  key: const ValueKey('step1'),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      const Text(
+                        '6-Digit Email Code',
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.textSecondary,
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: List.generate(6, (i) {
+                          return SizedBox(
+                            width: 44,
+                            height: 54,
+                            child: TextField(
+                              controller: _otpCtrls[i],
+                              focusNode: _otpNodes[i],
+                              textAlign: TextAlign.center,
+                              maxLength: 1,
+                              keyboardType: TextInputType.number,
+                              style: const TextStyle(
+                                fontSize: 19,
+                                fontWeight: FontWeight.w800,
+                              ),
+                              decoration: const InputDecoration(
+                                counterText: '',
+                                contentPadding: EdgeInsets.zero,
+                              ),
+                              onChanged: (v) {
+                                if (v.isNotEmpty && i < 5) {
+                                  _otpNodes[i + 1].requestFocus();
+                                } else if (v.isEmpty && i > 0) {
+                                  _otpNodes[i - 1].requestFocus();
+                                }
+                              },
+                            ),
+                          );
+                        }),
+                      ),
+                      const SizedBox(height: 18),
+                      TextField(
+                        controller: _newPassCtrl,
+                        obscureText: _obscurePass,
+                        decoration: InputDecoration(
+                          labelText: 'New Password',
+                          prefixIcon: const Icon(Icons.lock_outline_rounded, size: 20),
+                          suffixIcon: IconButton(
+                            icon: Icon(
+                              _obscurePass
+                                  ? Icons.visibility_outlined
+                                  : Icons.visibility_off_outlined,
+                              size: 20,
+                            ),
+                            onPressed: () => setState(() => _obscurePass = !_obscurePass),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 14),
+                      TextField(
+                        controller: _confirmPassCtrl,
+                        obscureText: _obscurePass,
+                        decoration: const InputDecoration(
+                          labelText: 'Confirm New Password',
+                          prefixIcon: Icon(Icons.lock_outline_rounded, size: 20),
+                        ),
+                      ),
+                      const SizedBox(height: 20),
+                      SafiClayButton(
+                        label: 'Update Password & Log In',
+                        icon: Icons.check_circle_outline_rounded,
+                        isLoading: _isLoading,
+                        onPressed: _verifyResetAndAutoLogin,
+                      ),
+                      const SizedBox(height: 8),
+                      TextButton(
+                        onPressed: _resendSeconds == 0 ? _sendRecoveryCode : null,
+                        child: Text(
+                          _resendSeconds > 0
+                              ? 'Resend code in ${_resendSeconds}s'
+                              : 'Resend Recovery Code',
+                          style: TextStyle(
+                            color: _resendSeconds == 0
+                                ? AppColors.primary
+                                : AppColors.textMuted,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+        ),
+      ],
+    );
+
+    if (isDesktopViewport(context)) {
+      return DesktopAuthSplitShell(
+        badge: 'ACCOUNT RECOVERY',
+        headline: 'Restore access\nin seconds.',
+        subtitle:
+            'We verify your registered email with a time-limited 6-digit recovery token and keep your PIN and biometric lock safely intact.',
+        highlights: const [
+          DesktopTrustItem(
+            icon: Icons.mark_email_read_outlined,
+            title: '6-Digit Email OTP',
+            subtitle: 'Single-use encrypted code delivered via SafiPay SMTP.',
+          ),
+          DesktopTrustItem(
+            icon: Icons.lock_reset_rounded,
+            title: 'Instant Password Reset',
+            subtitle: 'Update credentials and re-enter your vault seamlessly.',
+          ),
+        ],
+        backLabel: _step == 1 ? 'Change Email' : 'Back to Login',
+        onBack: () {
+          if (_step == 1) {
+            setState(() {
+              _step = 0;
+              _error = null;
+            });
+          } else {
+            context.go('/auth/login');
+          }
+        },
+        child: formContent,
+      );
+    }
+
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
@@ -243,170 +444,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
         child: SafeArea(
           child: SingleChildScrollView(
             padding: const EdgeInsets.all(24),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Center(
-                  child: SafiFloatingMotion(
-                    distance: 4,
-                    child: SafiClayContainer(
-                      padding: const EdgeInsets.all(14),
-                      radius: 28,
-                      child: const SafiIllustration(
-                        type: SafiIllustrationType.emailVerification,
-                        size: 112,
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 22),
-                Text(
-                  _step == 0 ? 'Forgot Password?' : 'Enter Code & New Password',
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w800),
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  _step == 0
-                      ? 'Enter your registered email address and we will send a 6-digit verification code.'
-                      : 'Enter the 6-digit code sent to ${_emailCtrl.text.trim()} and choose your new password to log in automatically.',
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(fontSize: 13, color: AppColors.textSecondary, height: 1.45),
-                ),
-                const SizedBox(height: 22),
-
-                if (_error != null) ...[
-                  SafiErrorBanner(message: _error!),
-                  const SizedBox(height: 16),
-                ],
-
-                AnimatedSwitcher(
-                  duration: const Duration(milliseconds: 260),
-                  child: _step == 0
-                      ? SafiClayContainer(
-                          key: const ValueKey('step0'),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              TextField(
-                                controller: _emailCtrl,
-                                keyboardType: TextInputType.emailAddress,
-                                decoration: const InputDecoration(
-                                  labelText: 'Registered Email Address',
-                                  hintText: 'you@safipay.net',
-                                  prefixIcon: Icon(Icons.mail_outline_rounded, size: 20),
-                                ),
-                              ),
-                              const SizedBox(height: 20),
-                              SafiClayButton(
-                                label: 'Send Recovery Code',
-                                icon: Icons.send_rounded,
-                                isLoading: _isLoading,
-                                onPressed: _sendRecoveryCode,
-                              ),
-                            ],
-                          ),
-                        )
-                      : SafiClayContainer(
-                          key: const ValueKey('step1'),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              const Text(
-                                '6-Digit Email Code',
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w700,
-                                  color: AppColors.textSecondary,
-                                ),
-                              ),
-                              const SizedBox(height: 10),
-                              Row(
-                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                children: List.generate(6, (i) {
-                                  return SizedBox(
-                                    width: 44,
-                                    height: 54,
-                                    child: TextField(
-                                      controller: _otpCtrls[i],
-                                      focusNode: _otpNodes[i],
-                                      textAlign: TextAlign.center,
-                                      maxLength: 1,
-                                      keyboardType: TextInputType.number,
-                                      style: const TextStyle(
-                                        fontSize: 19,
-                                        fontWeight: FontWeight.w800,
-                                      ),
-                                      decoration: const InputDecoration(
-                                        counterText: '',
-                                        contentPadding: EdgeInsets.zero,
-                                      ),
-                                      onChanged: (v) {
-                                        if (v.isNotEmpty && i < 5) {
-                                          _otpNodes[i + 1].requestFocus();
-                                        } else if (v.isEmpty && i > 0) {
-                                          _otpNodes[i - 1].requestFocus();
-                                        }
-                                      },
-                                    ),
-                                  );
-                                }),
-                              ),
-                              const SizedBox(height: 18),
-                              TextField(
-                                controller: _newPassCtrl,
-                                obscureText: _obscurePass,
-                                decoration: InputDecoration(
-                                  labelText: 'New Password',
-                                  prefixIcon: const Icon(Icons.lock_outline_rounded, size: 20),
-                                  suffixIcon: IconButton(
-                                    icon: Icon(
-                                      _obscurePass
-                                          ? Icons.visibility_outlined
-                                          : Icons.visibility_off_outlined,
-                                      size: 20,
-                                    ),
-                                    onPressed: () => setState(() => _obscurePass = !_obscurePass),
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(height: 14),
-                              TextField(
-                                controller: _confirmPassCtrl,
-                                obscureText: _obscurePass,
-                                decoration: const InputDecoration(
-                                  labelText: 'Confirm New Password',
-                                  prefixIcon: Icon(Icons.lock_outline_rounded, size: 20),
-                                ),
-                              ),
-                              const SizedBox(height: 20),
-                              SafiClayButton(
-                                label: 'Update Password & Log In',
-                                icon: Icons.check_circle_outline_rounded,
-                                isLoading: _isLoading,
-                                onPressed: _verifyResetAndAutoLogin,
-                              ),
-                              const SizedBox(height: 8),
-                              TextButton(
-                                onPressed: _resendSeconds == 0 ? _sendRecoveryCode : null,
-                                child: Text(
-                                  _resendSeconds > 0
-                                      ? 'Resend code in ${_resendSeconds}s'
-                                      : 'Resend Recovery Code',
-                                  style: TextStyle(
-                                    color: _resendSeconds == 0
-                                        ? AppColors.primary
-                                        : AppColors.textMuted,
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                ),
-              ],
-            ),
+            child: formContent,
           ),
         ),
       ),

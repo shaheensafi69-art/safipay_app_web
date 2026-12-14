@@ -12,6 +12,7 @@ import '../../../core/errors/app_exception.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../shared/models/models.dart';
 import '../../../shared/services/app_providers.dart';
+import '../../../shared/widgets/desktop_app_shell.dart';
 import '../../../shared/widgets/safipay_components.dart';
 
 class WalletOverviewScreen extends ConsumerWidget {
@@ -22,6 +23,173 @@ class WalletOverviewScreen extends ConsumerWidget {
     final wallet = ref.watch(walletSummaryProvider).valueOrNull ?? const WalletSummary();
     final deposits = ref.watch(depositsProvider).valueOrNull ?? [];
 
+    final isDesktop = isDesktopAppViewport(context);
+
+    final leftColumn = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SafiCardContainer(
+          radius: AppSpacing.radiusHero,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'Total Wallet Value',
+                style: TextStyle(fontSize: 13, color: AppColors.textSecondary, fontWeight: FontWeight.w600),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                AppFormatters.usd(wallet.totalUsdValue),
+                style: const TextStyle(
+                  fontSize: 32,
+                  fontWeight: FontWeight.w800,
+                  fontFeatures: [FontFeature.tabularFigures()],
+                ),
+              ),
+              const SizedBox(height: 14),
+              Row(
+                children: [
+                  Expanded(
+                    child: _BalanceMeta(
+                      label: 'Available',
+                      value: AppFormatters.usd(wallet.usdAvailable),
+                    ),
+                  ),
+                  Expanded(
+                    child: _BalanceMeta(
+                      label: 'Pending',
+                      value: AppFormatters.usd(wallet.pendingBalance),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 18),
+              Row(
+                children: [
+                  Expanded(
+                    child: ElevatedButton.icon(
+                      onPressed: () => context.push('/funding'),
+                      icon: const Icon(Icons.add_rounded, size: 18),
+                      label: const Text('Add Funds'),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: () => context.push('/transfers'),
+                      icon: const Icon(Icons.send_rounded, size: 18),
+                      label: const Text('Send'),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 20),
+
+        const Text(
+          'Supported Assets',
+          style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+        ),
+        const SizedBox(height: 10),
+        _AssetRowCard(
+          symbol: 'USD',
+          name: 'US Dollar Wallet',
+          balance: AppFormatters.usd(wallet.usdAvailable),
+          icon: Icons.attach_money_rounded,
+        ),
+        const SizedBox(height: 10),
+        _AssetRowCard(
+          symbol: 'USDT',
+          name: 'Tether USD',
+          balance: '${wallet.usdtAvailable.toStringAsFixed(2)} USDT',
+          icon: Icons.currency_exchange_rounded,
+        ),
+        const SizedBox(height: 10),
+        _AssetRowCard(
+          symbol: 'USDC',
+          name: 'USD Coin',
+          balance: '${wallet.usdcAvailable.toStringAsFixed(2)} USDC',
+          icon: Icons.monetization_on_outlined,
+        ),
+      ],
+    );
+
+    final rightColumn = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _CustodialStablecoinSection(),
+        const SizedBox(height: 22),
+
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            const Text(
+              'Recent Funding',
+              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+            ),
+            TextButton(
+              onPressed: () => context.push('/funding/history'),
+              child: const Text(
+                'History',
+                style: TextStyle(color: AppColors.primary, fontWeight: FontWeight.w700),
+              ),
+            ),
+          ],
+        ),
+        if (deposits.isEmpty)
+          const SafiCardContainer(
+            child: Text(
+              'No deposits recorded yet.',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: AppColors.textSecondary, fontSize: 13),
+            ),
+          )
+        else
+          ...deposits.take(4).map(
+                (d) => Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: SafiCardContainer(
+                    padding: const EdgeInsets.all(14),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              '${d['asset_code']} (${d['network']})',
+                              style: const TextStyle(fontWeight: FontWeight.w700),
+                            ),
+                            Text(
+                              AppFormatters.shortDate(d['created_at']?.toString()),
+                              style: const TextStyle(fontSize: 11, color: AppColors.textSecondary),
+                            ),
+                          ],
+                        ),
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.end,
+                          children: [
+                            Text(
+                              '+${AppFormatters.usd((d['net_credited_usd'] as num?) ?? 0)}',
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w800,
+                                color: AppColors.success,
+                              ),
+                            ),
+                            const SizedBox(height: 3),
+                            SafiStatusBadge.fromStatus(d['status']?.toString() ?? 'PENDING'),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+      ],
+    );
+
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(title: const Text('Wallet Overview')),
@@ -31,166 +199,23 @@ class WalletOverviewScreen extends ConsumerWidget {
           onRefresh: () async => refreshAllFinancialData(ref),
           child: SingleChildScrollView(
             physics: const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsets.all(20),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                SafiCardContainer(
-                  radius: AppSpacing.radiusHero,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+            padding: EdgeInsets.all(isDesktop ? 28 : 20),
+            child: isDesktop
+                ? DesktopResponsiveColumns(
+                    primaryFlex: 6,
+                    secondaryFlex: 6,
+                    columnGap: 24,
+                    primary: leftColumn,
+                    secondary: rightColumn,
+                  )
+                : Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      const Text(
-                        'Total Wallet Value',
-                        style: TextStyle(fontSize: 13, color: AppColors.textSecondary, fontWeight: FontWeight.w600),
-                      ),
-                      const SizedBox(height: 6),
-                      Text(
-                        AppFormatters.usd(wallet.totalUsdValue),
-                        style: const TextStyle(
-                          fontSize: 32,
-                          fontWeight: FontWeight.w800,
-                          fontFeatures: [FontFeature.tabularFigures()],
-                        ),
-                      ),
-                      const SizedBox(height: 14),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: _BalanceMeta(
-                              label: 'Available',
-                              value: AppFormatters.usd(wallet.usdAvailable),
-                            ),
-                          ),
-                          Expanded(
-                            child: _BalanceMeta(
-                              label: 'Pending',
-                              value: AppFormatters.usd(wallet.pendingBalance),
-                            ),
-                          ),
-                        ],
-                      ),
+                      leftColumn,
                       const SizedBox(height: 18),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: ElevatedButton.icon(
-                              onPressed: () => context.push('/funding'),
-                              icon: const Icon(Icons.add_rounded, size: 18),
-                              label: const Text('Add Funds'),
-                            ),
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: OutlinedButton.icon(
-                              onPressed: () => context.push('/transfers'),
-                              icon: const Icon(Icons.send_rounded, size: 18),
-                              label: const Text('Send'),
-                            ),
-                          ),
-                        ],
-                      ),
+                      rightColumn,
                     ],
                   ),
-                ),
-                const SizedBox(height: 20),
-
-                const Text(
-                  'Supported Assets',
-                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
-                ),
-                const SizedBox(height: 10),
-                _AssetRowCard(
-                  symbol: 'USD',
-                  name: 'US Dollar Wallet',
-                  balance: AppFormatters.usd(wallet.usdAvailable),
-                  icon: Icons.attach_money_rounded,
-                ),
-                const SizedBox(height: 10),
-                _AssetRowCard(
-                  symbol: 'USDT',
-                  name: 'Tether USD',
-                  balance: '${wallet.usdtAvailable.toStringAsFixed(2)} USDT',
-                  icon: Icons.currency_exchange_rounded,
-                ),
-                const SizedBox(height: 10),
-                _AssetRowCard(
-                  symbol: 'USDC',
-                  name: 'USD Coin',
-                  balance: '${wallet.usdcAvailable.toStringAsFixed(2)} USDC',
-                  icon: Icons.monetization_on_outlined,
-                ),
-                const SizedBox(height: 18),
-                _CustodialStablecoinSection(),
-                const SizedBox(height: 22),
-
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    const Text(
-                      'Recent Funding',
-                      style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
-                    ),
-                    TextButton(
-                      onPressed: () => context.push('/funding/history'),
-                      child: const Text(
-                        'History',
-                        style: TextStyle(color: AppColors.primary, fontWeight: FontWeight.w700),
-                      ),
-                    ),
-                  ],
-                ),
-                if (deposits.isEmpty)
-                  const SafiCardContainer(
-                    child: Text(
-                      'No deposits recorded yet.',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(color: AppColors.textSecondary, fontSize: 13),
-                    ),
-                  )
-                else
-                  ...deposits.take(4).map(
-                        (d) => Padding(
-                          padding: const EdgeInsets.only(bottom: 10),
-                          child: SafiCardContainer(
-                            padding: const EdgeInsets.all(14),
-                            child: Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              children: [
-                                Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      '${d['asset_code']} (${d['network']})',
-                                      style: const TextStyle(fontWeight: FontWeight.w700),
-                                    ),
-                                    Text(
-                                      AppFormatters.shortDate(d['created_at']?.toString()),
-                                      style: const TextStyle(fontSize: 11, color: AppColors.textSecondary),
-                                    ),
-                                  ],
-                                ),
-                                Column(
-                                  crossAxisAlignment: CrossAxisAlignment.end,
-                                  children: [
-                                    Text(
-                                      '+${AppFormatters.usd((d['net_credited_usd'] as num?) ?? 0)}',
-                                      style: const TextStyle(
-                                        fontWeight: FontWeight.w800,
-                                        color: AppColors.success,
-                                      ),
-                                    ),
-                                    const SizedBox(height: 3),
-                                    SafiStatusBadge.fromStatus(d['status']?.toString() ?? 'PENDING'),
-                                  ],
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ),
-              ],
-            ),
           ),
         ),
       ),
@@ -289,11 +314,20 @@ class _CustodialStablecoinSection extends ConsumerWidget {
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            const Text(
-              'Custodial Stablecoin Vault',
-              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+            const Expanded(
+              child: Text(
+                'Custodial Stablecoin Vault',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+              ),
             ),
+            const SizedBox(width: 8),
             TextButton.icon(
+              style: TextButton.styleFrom(
+                minimumSize: const Size(0, 36),
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              ),
               onPressed: () => _openKtapStablecoinBridge(context, ref, stable),
               icon: const Icon(Icons.credit_card_rounded, size: 16),
               label: const Text('Fund Visa'),

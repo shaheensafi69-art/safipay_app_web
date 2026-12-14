@@ -13,6 +13,7 @@ import '../../../app/theme/app_theme.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../shared/models/models.dart';
 import '../../../shared/services/app_providers.dart';
+import '../../../shared/widgets/desktop_app_shell.dart';
 import '../../../shared/widgets/safipay_components.dart';
 import '../../../shared/widgets/safipay_illustrations.dart';
 
@@ -190,6 +191,77 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
     }
   }
 
+  Widget _buildTransactionTile(TransactionModel tx) {
+    final accent = _accentFor(tx);
+    return SafiClayContainer(
+      radius: 22,
+      padding: const EdgeInsets.all(15),
+      onTap: () => _showReceiptModal(tx),
+      child: Row(
+        children: [
+          Container(
+            width: 46,
+            height: 46,
+            decoration: BoxDecoration(
+              color: accent.withValues(alpha: 0.12),
+              borderRadius: BorderRadius.circular(15),
+            ),
+            child: Icon(
+              _iconFor(tx),
+              color: accent,
+              size: 21,
+            ),
+          ),
+          const SizedBox(width: 13),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  tx.title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w700,
+                    fontSize: 14.5,
+                    color: AppColors.textPrimary,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  '${tx.category.replaceAll('_', ' ')} • ${AppFormatters.shortDate(tx.createdAt)}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 11.5,
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 10),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Text(
+                '${tx.isCredit ? '+' : '-'}${AppFormatters.usd(tx.amountUsd)}',
+                style: TextStyle(
+                  fontWeight: FontWeight.w800,
+                  fontSize: 14.5,
+                  color: tx.isCredit ? AppColors.success : AppColors.textPrimary,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
+              ),
+              const SizedBox(height: 4),
+              SafiStatusBadge.fromStatus(tx.status),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final txAsync = ref.watch(transactionsProvider);
@@ -229,7 +301,12 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
             physics: const AlwaysScrollableScrollPhysics(),
             slivers: [
               SliverPadding(
-                padding: const EdgeInsets.fromLTRB(20, 14, 20, 0),
+                padding: EdgeInsets.fromLTRB(
+                  isDesktopAppViewport(context) ? 28 : 20,
+                  isDesktopAppViewport(context) ? 22 : 14,
+                  isDesktopAppViewport(context) ? 28 : 20,
+                  0,
+                ),
                 sliver: SliverToBoxAdapter(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -539,86 +616,25 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
                 )
               else
                 SliverPadding(
-                  padding: const EdgeInsets.fromLTRB(20, 0, 20, 124),
-                  sliver: SliverList.separated(
-                    itemCount: filtered.length,
-                    separatorBuilder: (_, __) => const SizedBox(height: 12),
-                    itemBuilder: (_, i) {
-                      final tx = filtered[i];
-                      final accent = _accentFor(tx);
-                      return SafiClayContainer(
-                        radius: 22,
-                        padding: const EdgeInsets.all(15),
-                        onTap: () => _showReceiptModal(tx),
-                        child: Row(
-                          children: [
-                            Container(
-                              width: 46,
-                              height: 46,
-                              decoration: BoxDecoration(
-                                color: accent.withValues(alpha: 0.12),
-                                borderRadius: BorderRadius.circular(15),
-                              ),
-                              child: Icon(
-                                _iconFor(tx),
-                                color: accent,
-                                size: 21,
-                              ),
-                            ),
-                            const SizedBox(width: 13),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    tx.title,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(
-                                      fontWeight: FontWeight.w700,
-                                      fontSize: 14.5,
-                                      color: AppColors.textPrimary,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 4),
-                                  Text(
-                                    '${tx.category.replaceAll('_', ' ')} • ${AppFormatters.shortDate(tx.createdAt)}',
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(
-                                      fontSize: 11.5,
-                                      color: AppColors.textSecondary,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            const SizedBox(width: 10),
-                            Column(
-                              crossAxisAlignment: CrossAxisAlignment.end,
-                              children: [
-                                Text(
-                                  '${tx.isCredit ? '+' : '-'}${AppFormatters.usd(tx.amountUsd)}',
-                                  style: TextStyle(
-                                    fontWeight: FontWeight.w800,
-                                    fontSize: 14.5,
-                                    color: tx.isCredit
-                                        ? AppColors.success
-                                        : AppColors.textPrimary,
-                                    fontFeatures: const [
-                                      FontFeature.tabularFigures(),
-                                    ],
-                                  ),
-                                ),
-                                const SizedBox(height: 4),
-                                SafiStatusBadge.fromStatus(tx.status),
-                              ],
-                            ),
-                          ],
-                        ),
-                      );
-                    },
+                  padding: EdgeInsets.fromLTRB(
+                    isDesktopAppViewport(context) ? 28 : 20,
+                    0,
+                    isDesktopAppViewport(context) ? 28 : 20,
+                    isDesktopAppViewport(context) ? 36 : 124,
                   ),
+                  sliver: isDesktopAppViewport(context)
+                      ? SliverToBoxAdapter(
+                          child: DesktopResponsiveGrid(
+                            columns: 2,
+                            gap: 14,
+                            children: filtered.map(_buildTransactionTile).toList(),
+                          ),
+                        )
+                      : SliverList.separated(
+                          itemCount: filtered.length,
+                          separatorBuilder: (_, __) => const SizedBox(height: 12),
+                          itemBuilder: (_, i) => _buildTransactionTile(filtered[i]),
+                        ),
                 ),
             ],
           ),

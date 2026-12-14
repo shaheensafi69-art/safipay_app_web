@@ -9,6 +9,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import '../../../app/theme/app_theme.dart';
+import '../../../shared/widgets/desktop_auth_shell.dart';
 import '../../../shared/widgets/safipay_components.dart';
 import '../../../shared/widgets/safipay_illustrations.dart';
 
@@ -42,9 +43,9 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
       badge: 'WALLET & CRYPTO FUNDING',
       title: 'Hold USD Value.\nFund with Stablecoins.',
       description:
-          'Top up your SafiPay wallet effortlessly using USDT or USDC across TRC20, BEP20, and ERC20 networks with upfront, transparent fee previews.',
+          'Top up your SafiPay vault effortlessly using USDT on TRON (TRC-20) or Circle Native USDC on Polygon with dedicated permanent deposit addresses.',
       bullets: [
-        _Bullet(Icons.qr_code_2_rounded, 'Instant QR deposit addresses & network guides'),
+        _Bullet(Icons.qr_code_2_rounded, 'Permanent personal TRON & Polygon deposit QR codes'),
         _Bullet(Icons.receipt_long_outlined, 'Real-time pending & confirmed balance tracking'),
         _Bullet(Icons.account_balance_outlined, 'ACID-compliant double-entry ledger protection'),
       ],
@@ -96,6 +97,9 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
   @override
   Widget build(BuildContext context) {
     final isLast = _currentSlide == _slides.length - 1;
+    if (isDesktopViewport(context)) {
+      return _buildDesktopWelcome(context, isLast);
+    }
 
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -349,6 +353,493 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
               ],
             ),
           ),
+        ),
+      ),
+    );
+  }
+
+  static const _desktopNavLabels = [
+    'Overview',
+    'Stablecoin Vault',
+    'Virtual Visa',
+    'Transfers',
+    'Security',
+  ];
+
+  void _selectSlide(int index) {
+    setState(() => _currentSlide = index);
+    if (_pageController.hasClients) {
+      _pageController.animateToPage(
+        index,
+        duration: const Duration(milliseconds: 320),
+        curve: Curves.easeOutCubic,
+      );
+    }
+  }
+
+  Widget _buildDesktopWelcome(BuildContext context, bool isLast) {
+    final slide = _slides[_currentSlide];
+
+    return Scaffold(
+      backgroundColor: AppColors.background,
+      body: DedicatedLightSceneBackground(
+        tintColor: AppColors.secondarySurface,
+        child: SafeArea(
+          child: Column(
+            children: [
+              // Desktop Navigation Header (No language selector)
+              Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 1200),
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(32, 20, 32, 12),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        const Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            SafiPayBrandMark(size: 42),
+                            SizedBox(width: 12),
+                            Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'SafiPay',
+                                  style: TextStyle(
+                                    fontSize: 21,
+                                    fontWeight: FontWeight.w900,
+                                    color: AppColors.textPrimary,
+                                    letterSpacing: -0.4,
+                                  ),
+                                ),
+                                Text(
+                                  'SAFI INTERNATIONAL CAPITAL',
+                                  style: TextStyle(
+                                    fontSize: 9.5,
+                                    fontWeight: FontWeight.w700,
+                                    color: AppColors.textMuted,
+                                    letterSpacing: 0.7,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                        // 5-Chapter Pill Selector
+                        Flexible(
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 14),
+                            child: SingleChildScrollView(
+                              scrollDirection: Axis.horizontal,
+                              child: Container(
+                                padding: const EdgeInsets.all(5),
+                                decoration: BoxDecoration(
+                                  color: AppColors.surface,
+                                  borderRadius: BorderRadius.circular(18),
+                                  border: Border.all(color: AppColors.border),
+                                  boxShadow: AppShadows.softCard,
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: List.generate(_desktopNavLabels.length, (i) {
+                                    final active = i == _currentSlide;
+                                    return InkWell(
+                                      borderRadius: BorderRadius.circular(13),
+                                      onTap: () => _selectSlide(i),
+                                      child: AnimatedContainer(
+                                        duration: const Duration(milliseconds: 200),
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 12,
+                                          vertical: 8,
+                                        ),
+                                        decoration: BoxDecoration(
+                                          gradient: active
+                                              ? const LinearGradient(
+                                                  colors: [
+                                                    Color(0xFF2EA08A),
+                                                    Color(0xFF173C37),
+                                                  ],
+                                                )
+                                              : null,
+                                          borderRadius: BorderRadius.circular(13),
+                                        ),
+                                        child: Text(
+                                          _desktopNavLabels[i],
+                                          style: TextStyle(
+                                            fontSize: 12,
+                                            fontWeight: active
+                                                ? FontWeight.w800
+                                                : FontWeight.w600,
+                                            color: active
+                                                ? Colors.white
+                                                : AppColors.textSecondary,
+                                          ),
+                                        ),
+                                      ),
+                                    );
+                                  }),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            OutlinedButton(
+                          onPressed: () => context.go('/auth/login'),
+                          style: OutlinedButton.styleFrom(
+                            minimumSize: const Size(0, 44),
+                            foregroundColor: AppColors.primaryDark,
+                            side: const BorderSide(color: AppColors.border),
+                            backgroundColor: AppColors.surface,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 18,
+                              vertical: 13,
+                            ),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(14),
+                            ),
+                          ),
+                          child: const Text(
+                            'Log In',
+                            style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        ElevatedButton(
+                          onPressed: () => context.go('/auth/register'),
+                          style: ElevatedButton.styleFrom(
+                            minimumSize: const Size(0, 44),
+                            backgroundColor: AppColors.primaryDark,
+                            foregroundColor: Colors.white,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 20,
+                              vertical: 13,
+                            ),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(14),
+                            ),
+                          ),
+                          child: const Text(
+                            'Create Account',
+                            style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13),
+                          ),
+                        ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+
+              // Main 2-Column Hero Stage
+              Expanded(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.fromLTRB(32, 18, 32, 28),
+                  child: Center(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 1160),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.center,
+                        children: [
+                          // Left Hero Storytelling & CTAs
+                          Expanded(
+                            flex: 11,
+                            child: AnimatedSwitcher(
+                              duration: const Duration(milliseconds: 280),
+                              child: Column(
+                                key: ValueKey('desk_text_$_currentSlide'),
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 14,
+                                      vertical: 7,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: AppColors.secondarySurface,
+                                      borderRadius: BorderRadius.circular(20),
+                                      border: Border.all(
+                                        color: Colors.white.withValues(alpha: 0.9),
+                                        width: 1.2,
+                                      ),
+                                      boxShadow: AppShadows.softCard,
+                                    ),
+                                    child: Text(
+                                      '${_currentSlide + 1}/5 • ${slide.badge}',
+                                      style: const TextStyle(
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w800,
+                                        color: AppColors.primary,
+                                        letterSpacing: 0.7,
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(height: 18),
+
+                                  Text(
+                                    slide.title.replaceAll('\n', ' '),
+                                    style: const TextStyle(
+                                      fontSize: 42,
+                                      fontWeight: FontWeight.w900,
+                                      color: AppColors.textPrimary,
+                                      height: 1.12,
+                                      letterSpacing: -1.1,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 14),
+                                  Text(
+                                    slide.description,
+                                    style: const TextStyle(
+                                      fontSize: 15.5,
+                                      color: AppColors.textSecondary,
+                                      height: 1.55,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 24),
+
+                                  // Bullets Card
+                                  SafiClayContainer(
+                                    padding: const EdgeInsets.all(18),
+                                    radius: 24,
+                                    child: Column(
+                                      children: slide.bullets
+                                          .map(
+                                            (b) => Padding(
+                                              padding: const EdgeInsets.symmetric(
+                                                vertical: 7,
+                                              ),
+                                              child: Row(
+                                                children: [
+                                                  Container(
+                                                    width: 38,
+                                                    height: 38,
+                                                    decoration: BoxDecoration(
+                                                      color: AppColors.secondarySurface,
+                                                      borderRadius:
+                                                          BorderRadius.circular(12),
+                                                    ),
+                                                    child: Icon(
+                                                      b.icon,
+                                                      size: 20,
+                                                      color: AppColors.primary,
+                                                    ),
+                                                  ),
+                                                  const SizedBox(width: 14),
+                                                  Expanded(
+                                                    child: Text(
+                                                      b.text,
+                                                      style: const TextStyle(
+                                                        fontSize: 14,
+                                                        fontWeight: FontWeight.w700,
+                                                        color: AppColors.textPrimary,
+                                                      ),
+                                                    ),
+                                                  ),
+                                                ],
+                                              ),
+                                            ),
+                                          )
+                                          .toList(),
+                                    ),
+                                  ),
+                                  const SizedBox(height: 24),
+
+                                  Wrap(
+                                    spacing: 14,
+                                    runSpacing: 12,
+                                    children: [
+                                      SizedBox(
+                                        width: 280,
+                                        child: !isLast
+                                            ? SafiClayButton(
+                                                label: 'Next',
+                                                icon: Icons.arrow_forward_rounded,
+                                                onPressed: () =>
+                                                    _selectSlide(_currentSlide + 1),
+                                              )
+                                            : SafiClayButton(
+                                                label: 'Get Started — Create Account',
+                                                icon: Icons.person_add_alt_1_rounded,
+                                                onPressed: () =>
+                                                    context.go('/auth/register'),
+                                              ),
+                                      ),
+                                      SizedBox(
+                                        width: 270,
+                                        child: SafiClayButton(
+                                          label: 'I Already Have an Account',
+                                          isSecondary: true,
+                                          onPressed: () => context.go('/auth/login'),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 16),
+
+                                  Row(
+                                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                    children: [
+                                      Row(
+                                        children: List.generate(_slides.length, (i) {
+                                          final active = i == _currentSlide;
+                                          return GestureDetector(
+                                            onTap: () => _selectSlide(i),
+                                            child: AnimatedContainer(
+                                              duration:
+                                                  const Duration(milliseconds: 220),
+                                              margin: const EdgeInsets.only(right: 8),
+                                              width: active ? 32 : 10,
+                                              height: 8,
+                                              decoration: BoxDecoration(
+                                                color: active
+                                                    ? AppColors.primary
+                                                    : AppColors.border,
+                                                borderRadius:
+                                                    BorderRadius.circular(4),
+                                              ),
+                                            ),
+                                          );
+                                        }),
+                                      ),
+                                      if (!isLast)
+                                        TextButton(
+                                          onPressed: () =>
+                                              _selectSlide(_slides.length - 1),
+                                          child: const Text(
+                                            'Skip to Final Step',
+                                            style: TextStyle(
+                                              color: AppColors.textSecondary,
+                                              fontWeight: FontWeight.w700,
+                                              fontSize: 13,
+                                            ),
+                                          ),
+                                        ),
+                                    ],
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 44),
+
+                          // Right Column: Emerald Claymorphic Product Visual Stage
+                          Expanded(
+                            flex: 10,
+                            child: Container(
+                              padding: const EdgeInsets.all(28),
+                              decoration: BoxDecoration(
+                                gradient: const LinearGradient(
+                                  begin: Alignment.topLeft,
+                                  end: Alignment.bottomRight,
+                                  colors: [
+                                    Color(0xFF1E5248),
+                                    Color(0xFF153932),
+                                    Color(0xFF0E2723),
+                                  ],
+                                ),
+                                borderRadius: BorderRadius.circular(36),
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: AppColors.primaryDark.withValues(alpha: 0.22),
+                                    blurRadius: 42,
+                                    offset: const Offset(0, 22),
+                                  ),
+                                ],
+                              ),
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Wrap(
+                                    spacing: 10,
+                                    runSpacing: 8,
+                                    alignment: WrapAlignment.center,
+                                    children: [
+                                      _HeroMetricChip(
+                                        label: 'USDT • TRON (TRC-20)',
+                                        active: _currentSlide == 1,
+                                      ),
+                                      _HeroMetricChip(
+                                        label: 'USDC • POLYGON NATIVE',
+                                        active: _currentSlide == 2,
+                                      ),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 30),
+
+                                  AnimatedSwitcher(
+                                    duration: const Duration(milliseconds: 300),
+                                    child: SafiFloatingMotion(
+                                      key: ValueKey('desk_art_$_currentSlide'),
+                                      distance: 6,
+                                      child: slide.useAppIcon
+                                          ? SafiClayContainer(
+                                              padding: const EdgeInsets.all(28),
+                                              radius: 38,
+                                              child: const SafiPayAppIcon(size: 130),
+                                            )
+                                          : SafiClayContainer(
+                                              padding: const EdgeInsets.all(22),
+                                              radius: 38,
+                                              child: SafiIllustration(
+                                                type: slide.illustration,
+                                                size: 190,
+                                              ),
+                                            ),
+                                    ),
+                                  ),
+                                  const SizedBox(height: 28),
+
+                                  const DesktopEmeraldVisaPreview(),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _HeroMetricChip extends StatelessWidget {
+  final String label;
+  final bool active;
+
+  const _HeroMetricChip({required this.label, required this.active});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+      decoration: BoxDecoration(
+        color: active
+            ? AppColors.primary.withValues(alpha: 0.35)
+            : Colors.white.withValues(alpha: 0.10),
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(
+          color: active
+              ? const Color(0xFF7BE3CA)
+              : Colors.white.withValues(alpha: 0.16),
+        ),
+      ),
+      child: Text(
+        label,
+        style: TextStyle(
+          fontSize: 10.5,
+          fontWeight: FontWeight.w800,
+          color: active ? const Color(0xFF9DF2DC) : Colors.white.withValues(alpha: 0.85),
+          letterSpacing: 0.5,
         ),
       ),
     );

@@ -225,15 +225,19 @@ class _SafiClayButtonState extends State<SafiClayButton> {
                         ),
                         const SizedBox(width: 9),
                       ],
-                      Text(
-                        widget.label,
-                        style: TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w700,
-                          letterSpacing: -0.1,
-                          color: disabled
-                              ? AppColors.textMuted
-                              : (widget.isSecondary ? AppColors.primaryDark : Colors.white),
+                      Flexible(
+                        child: Text(
+                          widget.label,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: -0.1,
+                            color: disabled
+                                ? AppColors.textMuted
+                                : (widget.isSecondary ? AppColors.primaryDark : Colors.white),
+                          ),
                         ),
                       ),
                     ],

@@ -15,6 +15,7 @@ import '../../../shared/models/country_data.dart';
 import '../../../shared/models/models.dart';
 import '../../../shared/services/app_providers.dart';
 import '../../../shared/widgets/country_picker.dart';
+import '../../../shared/widgets/desktop_app_shell.dart';
 import '../../../shared/widgets/safipay_components.dart';
 
 class ContactsScreen extends ConsumerStatefulWidget {
@@ -207,7 +208,12 @@ class _ContactsScreenState extends ConsumerState<ContactsScreen> {
             physics: const AlwaysScrollableScrollPhysics(),
             slivers: [
               SliverPadding(
-                padding: const EdgeInsets.fromLTRB(20, 14, 20, 0),
+                padding: EdgeInsets.fromLTRB(
+                  isDesktopAppViewport(context) ? 28 : 20,
+                  isDesktopAppViewport(context) ? 22 : 14,
+                  isDesktopAppViewport(context) ? 28 : 20,
+                  0,
+                ),
                 sliver: SliverToBoxAdapter(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -508,7 +514,12 @@ class _ContactsScreenState extends ConsumerState<ContactsScreen> {
                   }
 
                   return SliverPadding(
-                    padding: const EdgeInsets.fromLTRB(20, 0, 20, 122),
+                    padding: EdgeInsets.fromLTRB(
+                      isDesktopAppViewport(context) ? 28 : 20,
+                      0,
+                      isDesktopAppViewport(context) ? 28 : 20,
+                      isDesktopAppViewport(context) ? 36 : 122,
+                    ),
                     sliver: SliverList(
                       delegate: SliverChildListDelegate([
                         if (_selectedCategory == 'ALL' &&
@@ -587,28 +598,31 @@ class _ContactsScreenState extends ConsumerState<ContactsScreen> {
                             ),
                           )
                         else
-                          ...filtered.map(
-                            (contact) => Padding(
-                              padding: const EdgeInsets.only(bottom: 14),
-                              child: _ContactClayCard(
-                                contact: contact,
-                                onToggleFavorite: () =>
-                                    _toggleFavorite(contact),
-                                onDelete: () => _deleteContact(contact),
-                                onSend: () {
-                                  final target = _bestIdentifier(contact);
-                                  context.push(
-                                    '/transfers?tag=${Uri.encodeComponent(target)}',
-                                  );
-                                },
-                                onRequest: () {
-                                  final target = _bestIdentifier(contact);
-                                  context.push(
-                                    '/receive?tag=${Uri.encodeComponent(target)}',
-                                  );
-                                },
-                              ),
-                            ),
+                          DesktopResponsiveGrid(
+                            columns: 2,
+                            gap: 16,
+                            children: filtered
+                                .map(
+                                  (contact) => _ContactClayCard(
+                                    contact: contact,
+                                    onToggleFavorite: () =>
+                                        _toggleFavorite(contact),
+                                    onDelete: () => _deleteContact(contact),
+                                    onSend: () {
+                                      final target = _bestIdentifier(contact);
+                                      context.push(
+                                        '/transfers?tag=${Uri.encodeComponent(target)}',
+                                      );
+                                    },
+                                    onRequest: () {
+                                      final target = _bestIdentifier(contact);
+                                      context.push(
+                                        '/receive?tag=${Uri.encodeComponent(target)}',
+                                      );
+                                    },
+                                  ),
+                                )
+                                .toList(),
                           ),
                       ]),
                     ),

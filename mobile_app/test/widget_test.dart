@@ -35,6 +35,7 @@ import 'package:safipay_app/shared/models/country_data.dart';
 import 'package:safipay_app/shared/models/models.dart';
 import 'package:safipay_app/shared/services/app_providers.dart';
 import 'package:safipay_app/shared/widgets/country_picker.dart';
+import 'package:safipay_app/shared/widgets/desktop_app_shell.dart';
 import 'package:safipay_app/shared/widgets/qr_scanner_sheet.dart';
 import 'package:safipay_app/shared/widgets/safipay_components.dart';
 
@@ -1351,5 +1352,237 @@ TELEGRAM_ADMIN_CHAT_IDS=5195615040, 123456789
     expect(find.text('Fund Visa'), findsOneWidget);
     expect(find.text('142.500000'), findsOneWidget);
     expect(find.text('88.000000'), findsOneWidget);
+  });
+
+  testWidgets('Desktop 1440x900 Welcome, Login, and Register split banking layouts render without overflow', (tester) async {
+    tester.view.physicalSize = const Size(1440, 900);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+    });
+
+    // 1. Desktop WelcomeScreen: 5-chapter top navbar + 2-column showcase stage
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.lightTheme(useGoogleFonts: false),
+        home: const WelcomeScreen(),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 250));
+    expect(find.text('Stablecoin Vault'), findsOneWidget);
+    expect(find.text('1/5 • WELCOME TO SAFIPAY'), findsOneWidget);
+    expect(find.text('SafiPay Platinum'), findsOneWidget);
+
+    await tester.tap(find.text('Virtual Visa'));
+    await tester.pump(const Duration(milliseconds: 350));
+    expect(find.text('3/5 • VIRTUAL VISA ENGINE'), findsOneWidget);
+
+    // 2. Desktop LoginScreen: Emerald split shell + form panel
+    await tester.pumpWidget(
+      ProviderScope(
+        key: UniqueKey(),
+        child: MaterialApp(
+          theme: AppTheme.lightTheme(useGoogleFonts: false),
+          home: const LoginScreen(),
+        ),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 250));
+    expect(find.text('SECURE WEB BANKING ACCESS'), findsOneWidget);
+    expect(find.text('Welcome Back to SafiPay'), findsOneWidget);
+    expect(find.text('6-Digit Email Code'), findsOneWidget);
+
+    // 3. Desktop RegisterScreen: 5-step onboarding wizard + live left stepper rail
+    await tester.pumpWidget(
+      ProviderScope(
+        key: UniqueKey(),
+        overrides: [
+          deviceNetworkInfoProvider.overrideWith(
+            (ref) async => const DeviceNetworkInfo(
+              ipAddress: '1.2.3.4',
+              countryCode: 'US',
+              countryName: 'United States',
+              city: 'London',
+              deviceName: 'Web Browser',
+              deviceModel: 'Desktop Chrome',
+              deviceBrand: 'Google',
+              osVersion: 'macOS',
+              deviceId: 'web_1',
+              isDetectedFromNetwork: true,
+            ),
+          ),
+        ],
+        child: MaterialApp(
+          theme: AppTheme.lightTheme(useGoogleFonts: false),
+          home: const RegisterScreen(),
+        ),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 250));
+    expect(find.text('5-STEP ONBOARDING WIZARD'), findsOneWidget);
+    expect(find.text('Identity Basics'), findsOneWidget);
+    expect(find.text('Legal Identity Details'), findsOneWidget);
+    expect(find.text('Active'), findsOneWidget);
+  });
+
+  testWidgets('Desktop 1440x900 ForgotPassword, VerifyEmail, and persistent DesktopAppShell sidebar across core & sub-routes render cleanly', (tester) async {
+    tester.view.physicalSize = const Size(1440, 900);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+    });
+
+    // 1. Pre-auth ForgotPasswordScreen & VerifyEmailScreen split Desktop layouts
+    await tester.pumpWidget(
+      ProviderScope(
+        key: UniqueKey(),
+        child: MaterialApp(
+          theme: AppTheme.lightTheme(useGoogleFonts: false),
+          home: const ForgotPasswordScreen(),
+        ),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 250));
+    expect(find.text('ACCOUNT RECOVERY'), findsOneWidget);
+    expect(find.text('Send Recovery Code'), findsOneWidget);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        key: UniqueKey(),
+        child: MaterialApp(
+          theme: AppTheme.lightTheme(useGoogleFonts: false),
+          home: const VerifyEmailScreen(email: 'shaheen@safipay.net'),
+        ),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 250));
+    expect(find.text('EMAIL VERIFICATION'), findsOneWidget);
+    expect(find.text('shaheen@safipay.net'), findsOneWidget);
+
+    // 2. Persistent DesktopAppShell sidebar + GoRouter across root tabs & sub-routes
+    final demoCard = VirtualCardModel(
+      id: 'card_desktop_1',
+      ktapCardId: 'ktap_desktop_1',
+      last4: '4291',
+      expiryMonth: '08',
+      expiryYear: '2029',
+      label: 'SafiPay Platinum Visa',
+      status: 'ACTIVE',
+      cardBalanceUsd: 120.50,
+      cumulative60dVolume: 140.00,
+      lastActivityAt: DateTime.now().toIso8601String(),
+      issuedAt: DateTime.now().toIso8601String(),
+    );
+    final demoProfile = UserProfile(
+      id: 'user_desk_1',
+      safipayTag: 'shaheen',
+      fullName: 'Shaheen Safi',
+      firstName: 'Shaheen',
+      lastName: 'Safi',
+      email: 'shaheen@safipay.net',
+      countryCode: 'GB',
+      kycStatus: 'APPROVED',
+    );
+    final router = GoRouter(
+      initialLocation: '/home',
+      routes: [
+        ShellRoute(
+          builder: (context, state, child) => DesktopAppShell(
+            currentPath: state.uri.path,
+            child: child,
+          ),
+          routes: [
+            GoRoute(path: '/home', builder: (_, __) => const HomeScreen()),
+            GoRoute(path: '/cards', builder: (_, __) => const CardsOverviewScreen()),
+            GoRoute(path: '/wallet', builder: (_, __) => const WalletOverviewScreen()),
+            GoRoute(path: '/funding', builder: (_, __) => const FundingMethodScreen()),
+            GoRoute(path: '/contacts', builder: (_, __) => const ContactsScreen()),
+            GoRoute(path: '/activity', builder: (_, __) => const TransactionsScreen()),
+            GoRoute(path: '/profile', builder: (_, __) => const ProfileOverviewScreen()),
+            GoRoute(path: '/support', builder: (_, __) => const HelpCenterScreen()),
+          ],
+        ),
+      ],
+    );
+
+    await tester.pumpWidget(
+      ProviderScope(
+        key: UniqueKey(),
+        overrides: [
+          userProfileProvider.overrideWith((ref) async => demoProfile),
+          walletSummaryProvider.overrideWith(
+            (ref) async => const WalletSummary(
+              usdAvailable: 1250.0,
+              usdtAvailable: 300.0,
+              usdcAvailable: 150.0,
+            ),
+          ),
+          virtualCardsProvider.overrideWith((ref) async => [demoCard]),
+          transactionsProvider.overrideWith((ref) async => const []),
+          notificationsProvider.overrideWith((ref) async => const []),
+          pendingThreeDsChallengesProvider.overrideWith((ref) async => const []),
+          depositsProvider.overrideWith((ref) async => const []),
+          recipientsProvider.overrideWith((ref) async => const []),
+          supportTicketsProvider.overrideWith((ref) async => const []),
+          supportChatThreadsProvider.overrideWith((ref) async => const []),
+          platformSettingsProvider.overrideWith(
+            (ref) async => const PlatformSettingsModel(),
+          ),
+          stablecoinWalletProvider.overrideWith(
+            (ref) async => StablecoinWalletOverviewModel.fromJson({
+              'environment': 'testnet',
+              'provisioningStatus': 'ACTIVE',
+              'assets': {
+                'USDT': {
+                  'symbol': 'USDT',
+                  'networkKey': 'TRON',
+                  'networkDisplayName': 'TRON Nile Testnet (TRC-20)',
+                  'standard': 'TRC-20',
+                  'depositAddress': 'TQn9Y2khEsLJW1ChVWFMSMeRDow5KcbLSE',
+                  'availableBalance': '300.000000',
+                },
+                'USDC': {
+                  'symbol': 'USDC',
+                  'networkKey': 'POLYGON',
+                  'networkDisplayName': 'Polygon Amoy Testnet (USDC)',
+                  'standard': 'ERC-20',
+                  'depositAddress': '0x41E94Eb019C0762f9Bfcf9Fb1E58725BfB0e7582',
+                  'availableBalance': '150.000000',
+                },
+              },
+            }),
+          ),
+        ],
+        child: MaterialApp.router(
+          theme: AppTheme.lightTheme(useGoogleFonts: false),
+          routerConfig: router,
+        ),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 300));
+
+    expect(find.text('NAVIGATION'), findsOneWidget);
+    expect(find.text('BANKING MODULES'), findsOneWidget);
+    expect(find.text('Wallet Vault'), findsOneWidget);
+    expect(find.text('Overview Dashboard'), findsOneWidget);
+    expect(find.text('Dedicated Tatum Vault'), findsOneWidget);
+
+    for (final entry in <String, String>{
+      '/cards': 'Virtual Visa Cards',
+      '/wallet': 'Crypto & USD Vault',
+      '/funding': 'Deposit & Add Funds',
+      '/contacts': 'Family & Friends',
+      '/activity': 'Activity & Ledger',
+      '/profile': 'Profile & Settings',
+      '/support': 'Help & Live Support',
+    }.entries) {
+      router.go(entry.key);
+      await tester.pump(const Duration(milliseconds: 250));
+      expect(find.text('NAVIGATION'), findsOneWidget);
+      expect(find.text('Wallet Vault'), findsOneWidget);
+      expect(find.text(entry.value), findsWidgets);
+    }
   });
 }

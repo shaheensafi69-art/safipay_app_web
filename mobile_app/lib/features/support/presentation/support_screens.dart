@@ -19,6 +19,7 @@ import '../../../core/utils/formatters.dart';
 import '../../../core/validators/app_validators.dart';
 import '../../../shared/models/models.dart';
 import '../../../shared/services/app_providers.dart';
+import '../../../shared/widgets/desktop_app_shell.dart';
 import '../../../shared/widgets/safipay_components.dart';
 import '../../../shared/widgets/safipay_illustrations.dart';
 
@@ -71,6 +72,426 @@ class HelpCenterScreen extends ConsumerWidget {
     final chatThreadsAsync = ref.watch(supportChatThreadsProvider);
     final chatThreads = chatThreadsAsync.valueOrNull ?? [];
 
+    final isDesktop = isDesktopAppViewport(context);
+
+    final heroAndChannels = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SafiClayContainer(
+          radius: 28,
+          padding: const EdgeInsets.all(22),
+          child: Column(
+            children: [
+              const SafiFloatingMotion(
+                distance: 4,
+                child: SafiIllustration(
+                  type: SafiIllustrationType.supportHelp,
+                  size: 108,
+                ),
+              ),
+              const SizedBox(height: 14),
+              const Text(
+                'How Can We Help You?',
+                style: TextStyle(
+                  fontSize: 21,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+              const SizedBox(height: 6),
+              const Text(
+                'Chat in real time with a SafiPay support specialist, call our direct support line, or open a priority ticket.',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 13,
+                  color: AppColors.textSecondary,
+                  height: 1.45,
+                ),
+              ),
+              const SizedBox(height: 18),
+              SafiClayButton(
+                label: 'Start Live Support Chat',
+                icon: Icons.chat_bubble_outline_rounded,
+                onPressed: () => context.push('/support/chat'),
+              ),
+              const SizedBox(height: 10),
+              SafiClayButton(
+                label: 'Submit a Support Ticket',
+                icon: Icons.confirmation_number_outlined,
+                isSecondary: true,
+                onPressed: () => context.push('/support/ticket'),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 22),
+
+        const Text(
+          'Direct Contact Channels',
+          style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+        ),
+        const SizedBox(height: 10),
+        SafiClayContainer(
+          radius: 24,
+          padding: const EdgeInsets.symmetric(vertical: 6),
+          child: Column(
+            children: [
+              ListTile(
+                onTap: () => _launchUri(
+                  context,
+                  Uri.parse('tel:${SafiContactChannels.supportPhoneTel}'),
+                ),
+                onLongPress: () => _copy(
+                  context,
+                  'Support Phone',
+                  SafiContactChannels.supportPhoneDisplay,
+                ),
+                leading: Container(
+                  width: 42,
+                  height: 42,
+                  decoration: BoxDecoration(
+                    color: AppColors.successSoft,
+                    borderRadius: BorderRadius.circular(13),
+                  ),
+                  child: const Icon(
+                    Icons.call_rounded,
+                    color: AppColors.success,
+                  ),
+                ),
+                title: const Text(
+                  'Direct Support Hotline',
+                  style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
+                ),
+                subtitle: const Text(
+                  SafiContactChannels.supportPhoneDisplay,
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.primaryDark,
+                  ),
+                ),
+                trailing: IconButton(
+                  icon: const Icon(Icons.copy_rounded, size: 18),
+                  onPressed: () => _copy(
+                    context,
+                    'Support Phone',
+                    SafiContactChannels.supportPhoneDisplay,
+                  ),
+                ),
+              ),
+              const Divider(height: 1),
+              ListTile(
+                onTap: () => _launchUri(
+                  context,
+                  Uri.parse(
+                      'mailto:${SafiContactChannels.supportEmail}?subject=SafiPay%20Account%20Support'),
+                ),
+                leading: Container(
+                  width: 42,
+                  height: 42,
+                  decoration: BoxDecoration(
+                    color: AppColors.secondarySurface,
+                    borderRadius: BorderRadius.circular(13),
+                  ),
+                  child: const Icon(
+                    Icons.email_outlined,
+                    color: AppColors.primaryDark,
+                  ),
+                ),
+                title: const Text(
+                  'Official Support Email',
+                  style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
+                ),
+                subtitle: const Text(
+                  SafiContactChannels.supportEmail,
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.primary,
+                  ),
+                ),
+                trailing: IconButton(
+                  icon: const Icon(Icons.copy_rounded, size: 18),
+                  onPressed: () => _copy(
+                    context,
+                    'Support Email',
+                    SafiContactChannels.supportEmail,
+                  ),
+                ),
+              ),
+              const Divider(height: 1),
+              ListTile(
+                onTap: () => _launchUri(
+                  context,
+                  Uri.parse(
+                      'mailto:${SafiContactChannels.complianceEmail}?subject=KYC%20%26%20Compliance%20Inquiry'),
+                ),
+                leading: Container(
+                  width: 42,
+                  height: 42,
+                  decoration: BoxDecoration(
+                    color: AppColors.infoSoft,
+                    borderRadius: BorderRadius.circular(13),
+                  ),
+                  child: const Icon(
+                    Icons.verified_user_outlined,
+                    color: AppColors.info,
+                  ),
+                ),
+                title: const Text(
+                  'KYC & Compliance Desk',
+                  style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
+                ),
+                subtitle: const Text(
+                  SafiContactChannels.complianceEmail,
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+                trailing: const Icon(Icons.chevron_right_rounded),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 14),
+
+        SafiClayContainer(
+          radius: 22,
+          color: AppColors.secondarySurface.withValues(alpha: 0.7),
+          padding: const EdgeInsets.all(14),
+          child: const Row(
+            children: [
+              Icon(Icons.apartment_rounded,
+                  color: AppColors.primaryDark, size: 20),
+              SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  'SAFI INTERNATIONAL CAPITAL LTD\n${SafiContactChannels.hqAddress}',
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    color: AppColors.textPrimary,
+                    fontWeight: FontWeight.w600,
+                    height: 1.4,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+
+    final faqAndHistory = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const Text(
+          'Frequently Asked Questions',
+          style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+        ),
+        const SizedBox(height: 10),
+        SafiClayContainer(
+          radius: 24,
+          padding: EdgeInsets.zero,
+          child: const Column(
+            children: [
+              ExpansionTile(
+                title: Text(
+                  'How do Address Change Appeals work?',
+                  style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
+                ),
+                children: [
+                  Padding(
+                    padding: EdgeInsets.fromLTRB(16, 0, 16, 16),
+                    child: Text(
+                      'Verified residential addresses are locked for compliance. You can submit an Address Change Appeal inside Profile -> Personal Information along with a utility bill or lease uploaded securely to Cloudflare R2.',
+                      style: TextStyle(
+                          fontSize: 13,
+                          color: AppColors.textSecondary,
+                          height: 1.45),
+                    ),
+                  ),
+                ],
+              ),
+              Divider(height: 1),
+              ExpansionTile(
+                title: Text(
+                  'What is the 60-day / \$200 card activity policy?',
+                  style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
+                ),
+                children: [
+                  Padding(
+                    padding: EdgeInsets.fromLTRB(16, 0, 16, 16),
+                    child: Text(
+                      'Cards with under \$200 in qualifying activity across 60 consecutive days receive reminders on Day 45 and Day 55 and close automatically on Day 60 after unloading any remaining balance back to your wallet.',
+                      style: TextStyle(
+                          fontSize: 13,
+                          color: AppColors.textSecondary,
+                          height: 1.45),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 22),
+
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            const Text(
+              'Support Chat History',
+              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+            ),
+            if (chatThreads.isNotEmpty)
+              Text(
+                '${chatThreads.length} chats',
+                style: const TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.textSecondary,
+                ),
+              ),
+          ],
+        ),
+        const SizedBox(height: 10),
+        if (chatThreads.isEmpty)
+          const SafiClayContainer(
+            radius: 22,
+            child: Text(
+              'Your previous and active live support conversations will appear here.',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: AppColors.textSecondary, fontSize: 13),
+            ),
+          )
+        else
+          ...chatThreads.map(
+            (chat) => Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: GestureDetector(
+                onTap: () => context.push('/support/chat', extra: chat),
+                child: SafiClayContainer(
+                  radius: 22,
+                  padding: const EdgeInsets.all(14),
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 40,
+                        height: 40,
+                        decoration: BoxDecoration(
+                          color: chat.status == 'RESOLVED' ||
+                                  chat.status == 'CLOSED'
+                              ? AppColors.successSoft
+                              : AppColors.secondarySurface,
+                          borderRadius: BorderRadius.circular(13),
+                        ),
+                        child: Icon(
+                          chat.status == 'RESOLVED' ||
+                                  chat.status == 'CLOSED'
+                              ? Icons.history_rounded
+                              : Icons.support_agent_rounded,
+                          color: chat.status == 'RESOLVED' ||
+                                  chat.status == 'CLOSED'
+                              ? AppColors.success
+                              : AppColors.primaryDark,
+                          size: 20,
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              chat.subject,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(fontWeight: FontWeight.w700),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              chat.lastMessagePreview?.trim().isNotEmpty == true
+                                  ? chat.lastMessagePreview!.trim()
+                                  : (chat.assignedAdminName != null
+                                      ? 'Specialist: ${chat.assignedAdminName}'
+                                      : 'Tap to view conversation'),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 12,
+                                color: AppColors.textSecondary,
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              AppFormatters.shortDate(chat.updatedAt),
+                              style: const TextStyle(
+                                fontSize: 11,
+                                color: AppColors.textMuted,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      SafiStatusBadge.fromStatus(chat.status),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        const SizedBox(height: 22),
+
+        const Text(
+          'Your Support Tickets',
+          style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+        ),
+        const SizedBox(height: 10),
+        if (tickets.isEmpty)
+          const SafiClayContainer(
+            radius: 22,
+            child: Text(
+              'You have no open support tickets. Use Live Support Chat above for instant help.',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: AppColors.textSecondary, fontSize: 13),
+            ),
+          )
+        else
+          ...tickets.map(
+            (t) => Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: SafiClayContainer(
+                radius: 22,
+                padding: const EdgeInsets.all(14),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(t.subject,
+                              style:
+                                  const TextStyle(fontWeight: FontWeight.w700)),
+                          Text(
+                            '${t.ticketRef} • ${AppFormatters.dateOnly(t.createdAt)}',
+                            style: const TextStyle(
+                                fontSize: 11, color: AppColors.textSecondary),
+                          ),
+                        ],
+                      ),
+                    ),
+                    SafiStatusBadge.fromStatus(t.status),
+                  ],
+                ),
+              ),
+            ),
+          ),
+      ],
+    );
+
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(title: const Text('Help & Support')),
@@ -84,434 +505,19 @@ class HelpCenterScreen extends ConsumerWidget {
           },
           child: SingleChildScrollView(
             physics: const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsets.fromLTRB(20, 14, 20, 120),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                // 1. Live Concierge Hero Card
-                SafiClayContainer(
-                  radius: 28,
-                  padding: const EdgeInsets.all(22),
-                  child: Column(
-                    children: [
-                      const SafiFloatingMotion(
-                        distance: 4,
-                        child: SafiIllustration(
-                          type: SafiIllustrationType.supportHelp,
-                          size: 108,
-                        ),
-                      ),
-                      const SizedBox(height: 14),
-                      const Text(
-                        'How Can We Help You?',
-                        style: TextStyle(
-                          fontSize: 21,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                      const SizedBox(height: 6),
-                      const Text(
-                        'Chat in real time with a SafiPay support specialist, call our direct support line, or open a priority ticket.',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          fontSize: 13,
-                          color: AppColors.textSecondary,
-                          height: 1.45,
-                        ),
-                      ),
-                      const SizedBox(height: 18),
-                      SafiClayButton(
-                        label: 'Start Live Support Chat',
-                        icon: Icons.chat_bubble_outline_rounded,
-                        onPressed: () => context.push('/support/chat'),
-                      ),
-                      const SizedBox(height: 10),
-                      SafiClayButton(
-                        label: 'Submit a Support Ticket',
-                        icon: Icons.confirmation_number_outlined,
-                        isSecondary: true,
-                        onPressed: () => context.push('/support/ticket'),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 22),
-
-                // 2. Direct Official Contact Channels
-                const Text(
-                  'Direct Contact Channels',
-                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
-                ),
-                const SizedBox(height: 10),
-                SafiClayContainer(
-                  radius: 24,
-                  padding: const EdgeInsets.symmetric(vertical: 6),
-                  child: Column(
-                    children: [
-                      ListTile(
-                        onTap: () => _launchUri(
-                          context,
-                          Uri.parse('tel:${SafiContactChannels.supportPhoneTel}'),
-                        ),
-                        onLongPress: () => _copy(
-                          context,
-                          'Support Phone',
-                          SafiContactChannels.supportPhoneDisplay,
-                        ),
-                        leading: Container(
-                          width: 42,
-                          height: 42,
-                          decoration: BoxDecoration(
-                            color: AppColors.successSoft,
-                            borderRadius: BorderRadius.circular(13),
-                          ),
-                          child: const Icon(
-                            Icons.call_rounded,
-                            color: AppColors.success,
-                          ),
-                        ),
-                        title: const Text(
-                          'Direct Support Hotline',
-                          style: TextStyle(
-                              fontWeight: FontWeight.w700, fontSize: 14),
-                        ),
-                        subtitle: const Text(
-                          SafiContactChannels.supportPhoneDisplay,
-                          style: TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w700,
-                            color: AppColors.primaryDark,
-                          ),
-                        ),
-                        trailing: IconButton(
-                          icon: const Icon(Icons.copy_rounded, size: 18),
-                          onPressed: () => _copy(
-                            context,
-                            'Support Phone',
-                            SafiContactChannels.supportPhoneDisplay,
-                          ),
-                        ),
-                      ),
-                      const Divider(height: 1),
-                      ListTile(
-                        onTap: () => _launchUri(
-                          context,
-                          Uri.parse(
-                              'mailto:${SafiContactChannels.supportEmail}?subject=SafiPay%20Account%20Support'),
-                        ),
-                        leading: Container(
-                          width: 42,
-                          height: 42,
-                          decoration: BoxDecoration(
-                            color: AppColors.secondarySurface,
-                            borderRadius: BorderRadius.circular(13),
-                          ),
-                          child: const Icon(
-                            Icons.email_outlined,
-                            color: AppColors.primaryDark,
-                          ),
-                        ),
-                        title: const Text(
-                          'Official Support Email',
-                          style: TextStyle(
-                              fontWeight: FontWeight.w700, fontSize: 14),
-                        ),
-                        subtitle: const Text(
-                          SafiContactChannels.supportEmail,
-                          style: TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w700,
-                            color: AppColors.primary,
-                          ),
-                        ),
-                        trailing: IconButton(
-                          icon: const Icon(Icons.copy_rounded, size: 18),
-                          onPressed: () => _copy(
-                            context,
-                            'Support Email',
-                            SafiContactChannels.supportEmail,
-                          ),
-                        ),
-                      ),
-                      const Divider(height: 1),
-                      ListTile(
-                        onTap: () => _launchUri(
-                          context,
-                          Uri.parse(
-                              'mailto:${SafiContactChannels.complianceEmail}?subject=KYC%20%26%20Compliance%20Inquiry'),
-                        ),
-                        leading: Container(
-                          width: 42,
-                          height: 42,
-                          decoration: BoxDecoration(
-                            color: AppColors.infoSoft,
-                            borderRadius: BorderRadius.circular(13),
-                          ),
-                          child: const Icon(
-                            Icons.verified_user_outlined,
-                            color: AppColors.info,
-                          ),
-                        ),
-                        title: const Text(
-                          'KYC & Compliance Desk',
-                          style: TextStyle(
-                              fontWeight: FontWeight.w700, fontSize: 14),
-                        ),
-                        subtitle: const Text(
-                          SafiContactChannels.complianceEmail,
-                          style: TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w600,
-                            color: AppColors.textSecondary,
-                          ),
-                        ),
-                        trailing: const Icon(Icons.chevron_right_rounded),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 14),
-
-                SafiClayContainer(
-                  radius: 22,
-                  color: AppColors.secondarySurface.withValues(alpha: 0.7),
-                  padding: const EdgeInsets.all(14),
-                  child: const Row(
-                    children: [
-                      Icon(Icons.apartment_rounded,
-                          color: AppColors.primaryDark, size: 20),
-                      SizedBox(width: 10),
-                      Expanded(
-                        child: Text(
-                          'SAFI INTERNATIONAL CAPITAL LTD\n${SafiContactChannels.hqAddress}',
-                          style: TextStyle(
-                            fontSize: 11.5,
-                            color: AppColors.textPrimary,
-                            fontWeight: FontWeight.w600,
-                            height: 1.4,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 22),
-
-                // 3. FAQs
-                const Text(
-                  'Frequently Asked Questions',
-                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
-                ),
-                const SizedBox(height: 10),
-                SafiClayContainer(
-                  radius: 24,
-                  padding: EdgeInsets.zero,
-                  child: const Column(
-                    children: [
-                      ExpansionTile(
-                        title: Text(
-                          'How do Address Change Appeals work?',
-                          style: TextStyle(
-                              fontWeight: FontWeight.w700, fontSize: 14),
-                        ),
-                        children: [
-                          Padding(
-                            padding: EdgeInsets.fromLTRB(16, 0, 16, 16),
-                            child: Text(
-                              'Verified residential addresses are locked for compliance. You can submit an Address Change Appeal inside Profile -> Personal Information along with a utility bill or lease uploaded securely to Cloudflare R2.',
-                              style: TextStyle(
-                                  fontSize: 13,
-                                  color: AppColors.textSecondary,
-                                  height: 1.45),
-                            ),
-                          ),
-                        ],
-                      ),
-                      Divider(height: 1),
-                      ExpansionTile(
-                        title: Text(
-                          'What is the 60-day / \$200 card activity policy?',
-                          style: TextStyle(
-                              fontWeight: FontWeight.w700, fontSize: 14),
-                        ),
-                        children: [
-                          Padding(
-                            padding: EdgeInsets.fromLTRB(16, 0, 16, 16),
-                            child: Text(
-                              'Cards with under \$200 in qualifying activity across 60 consecutive days receive reminders on Day 45 and Day 55 and close automatically on Day 60 after unloading any remaining balance back to your wallet.',
-                              style: TextStyle(
-                                  fontSize: 13,
-                                  color: AppColors.textSecondary,
-                                  height: 1.45),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 22),
-
-                // 4. Support Chat History
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    const Text(
-                      'Support Chat History',
-                      style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
-                    ),
-                    if (chatThreads.isNotEmpty)
-                      Text(
-                        '${chatThreads.length} chats',
-                        style: const TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w700,
-                          color: AppColors.textSecondary,
-                        ),
-                      ),
-                  ],
-                ),
-                const SizedBox(height: 10),
-                if (chatThreads.isEmpty)
-                  const SafiClayContainer(
-                    radius: 22,
-                    child: Text(
-                      'Your previous and active live support conversations will appear here.',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                          color: AppColors.textSecondary, fontSize: 13),
-                    ),
-                  )
-                else
-                  ...chatThreads.map(
-                    (chat) => Padding(
-                      padding: const EdgeInsets.only(bottom: 10),
-                      child: GestureDetector(
-                        onTap: () => context.push('/support/chat', extra: chat),
-                        child: SafiClayContainer(
-                          radius: 22,
-                          padding: const EdgeInsets.all(14),
-                          child: Row(
-                            children: [
-                              Container(
-                                width: 40,
-                                height: 40,
-                                decoration: BoxDecoration(
-                                  color: chat.status == 'RESOLVED' ||
-                                          chat.status == 'CLOSED'
-                                      ? AppColors.successSoft
-                                      : AppColors.secondarySurface,
-                                  borderRadius: BorderRadius.circular(13),
-                                ),
-                                child: Icon(
-                                  chat.status == 'RESOLVED' ||
-                                          chat.status == 'CLOSED'
-                                      ? Icons.history_rounded
-                                      : Icons.support_agent_rounded,
-                                  color: chat.status == 'RESOLVED' ||
-                                          chat.status == 'CLOSED'
-                                      ? AppColors.success
-                                      : AppColors.primaryDark,
-                                  size: 20,
-                                ),
-                              ),
-                              const SizedBox(width: 12),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      chat.subject,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: const TextStyle(
-                                          fontWeight: FontWeight.w700),
-                                    ),
-                                    const SizedBox(height: 2),
-                                    Text(
-                                      chat.lastMessagePreview?.trim().isNotEmpty ==
-                                              true
-                                          ? chat.lastMessagePreview!.trim()
-                                          : (chat.assignedAdminName != null
-                                              ? 'Specialist: ${chat.assignedAdminName}'
-                                              : 'Tap to view conversation'),
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: const TextStyle(
-                                        fontSize: 12,
-                                        color: AppColors.textSecondary,
-                                      ),
-                                    ),
-                                    const SizedBox(height: 2),
-                                    Text(
-                                      AppFormatters.shortDate(chat.updatedAt),
-                                      style: const TextStyle(
-                                        fontSize: 11,
-                                        color: AppColors.textMuted,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              const SizedBox(width: 8),
-                              SafiStatusBadge.fromStatus(chat.status),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                const SizedBox(height: 22),
-
-                // 5. Tickets
-                const Text(
-                  'Your Support Tickets',
-                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
-                ),
-                const SizedBox(height: 10),
-                if (tickets.isEmpty)
-                  const SafiClayContainer(
-                    radius: 22,
-                    child: Text(
-                      'You have no open support tickets. Use Live Support Chat above for instant help.',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                          color: AppColors.textSecondary, fontSize: 13),
-                    ),
-                  )
-                else
-                  ...tickets.map(
-                    (t) => Padding(
-                      padding: const EdgeInsets.only(bottom: 10),
-                      child: SafiClayContainer(
-                        radius: 22,
-                        padding: const EdgeInsets.all(14),
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(t.subject,
-                                      style: const TextStyle(
-                                          fontWeight: FontWeight.w700)),
-                                  Text(
-                                    '${t.ticketRef} • ${AppFormatters.dateOnly(t.createdAt)}',
-                                    style: const TextStyle(
-                                        fontSize: 11,
-                                        color: AppColors.textSecondary),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            SafiStatusBadge.fromStatus(t.status),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-              ],
+            padding: EdgeInsets.fromLTRB(
+              isDesktop ? 28 : 20,
+              isDesktop ? 22 : 14,
+              isDesktop ? 28 : 20,
+              isDesktop ? 36 : 120,
+            ),
+            child: DesktopResponsiveColumns(
+              primaryFlex: 6,
+              secondaryFlex: 6,
+              columnGap: 24,
+              mobileGap: 22,
+              primary: heroAndChannels,
+              secondary: faqAndHistory,
             ),
           ),
         ),

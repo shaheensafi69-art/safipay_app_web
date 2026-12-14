@@ -14,6 +14,7 @@ import '../../../app/theme/app_theme.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../shared/models/models.dart';
 import '../../../shared/services/app_providers.dart';
+import '../../../shared/widgets/desktop_app_shell.dart';
 import '../../../shared/widgets/safipay_components.dart';
 import '../../../shared/widgets/safipay_illustrations.dart';
 
@@ -136,34 +137,37 @@ class FundingMethodScreen extends ConsumerWidget {
               ),
               const SizedBox(height: 14),
 
-              _FundingOptionCard(
-                icon: Icons.currency_exchange_rounded,
-                title: 'USDT (Tether)',
-                subtitle: 'Fund via TRC20, BEP20, or ERC20 • $cryptoFeeStr% fee',
-                badge: 'POPULAR',
-                onTap: () => context.push('/funding/network?asset=USDT'),
-              ),
-              const SizedBox(height: 14),
-              _FundingOptionCard(
-                icon: Icons.monetization_on_outlined,
-                title: 'USDC (USD Coin)',
-                subtitle: 'Fund via TRC20, BEP20, or ERC20 • $cryptoFeeStr% fee',
-                onTap: () => context.push('/funding/network?asset=USDC'),
-              ),
-              const SizedBox(height: 14),
-              _FundingOptionCard(
-                icon: Icons.credit_score_rounded,
-                title: 'Visa Direct Inbound',
-                subtitle: 'Receive push-to-card settlements • $vdFeeStr% fee',
-                onTap: () => context.push('/visa-direct/receive'),
-              ),
-              const SizedBox(height: 14),
-              _FundingOptionCard(
-                icon: Icons.qr_code_2_rounded,
-                title: 'Receive via @SafiTag',
-                subtitle: 'Instant zero-fee USD transfer from SafiPay contacts',
-                badge: '0% FEE',
-                onTap: () => context.push('/receive'),
+              DesktopResponsiveGrid(
+                columns: 2,
+                gap: 14,
+                children: [
+                  _FundingOptionCard(
+                    icon: Icons.currency_exchange_rounded,
+                    title: 'USDT (Tether)',
+                    subtitle: 'Fund via TRC20, BEP20, or ERC20 • $cryptoFeeStr% fee',
+                    badge: 'POPULAR',
+                    onTap: () => context.push('/funding/network?asset=USDT'),
+                  ),
+                  _FundingOptionCard(
+                    icon: Icons.monetization_on_outlined,
+                    title: 'USDC (USD Coin)',
+                    subtitle: 'Fund via TRC20, BEP20, or ERC20 • $cryptoFeeStr% fee',
+                    onTap: () => context.push('/funding/network?asset=USDC'),
+                  ),
+                  _FundingOptionCard(
+                    icon: Icons.credit_score_rounded,
+                    title: 'Visa Direct Inbound',
+                    subtitle: 'Receive push-to-card settlements • $vdFeeStr% fee',
+                    onTap: () => context.push('/visa-direct/receive'),
+                  ),
+                  _FundingOptionCard(
+                    icon: Icons.qr_code_2_rounded,
+                    title: 'Receive via @SafiTag',
+                    subtitle: 'Instant zero-fee USD transfer from SafiPay contacts',
+                    badge: '0% FEE',
+                    onTap: () => context.push('/receive'),
+                  ),
+                ],
               ),
               const SizedBox(height: 20),
 
@@ -559,6 +563,222 @@ class DepositAddressScreen extends ConsumerWidget {
     final address = assetInfo.depositAddress;
     final isLoading = walletAsync.isLoading && overview == null;
 
+    final addressCard = SafiClayContainer(
+      radius: 28,
+      padding: const EdgeInsets.all(24),
+      child: Column(
+        children: [
+          SafiStatusBadge(
+            label: '$upperAsset • ${assetInfo.networkDisplayName.toUpperCase()}',
+            textColor: AppColors.primary,
+            bgColor: AppColors.secondarySurface,
+          ),
+          const SizedBox(height: 10),
+          if (overview != null)
+            Text(
+              overview.environment == 'mainnet'
+                  ? 'Production Permanent Address • ${assetInfo.standard}'
+                  : 'Testnet Verification Mode • ${assetInfo.standard}',
+              style: TextStyle(
+                fontSize: 11.5,
+                fontWeight: FontWeight.w700,
+                color: overview.environment == 'mainnet'
+                    ? AppColors.success
+                    : AppColors.warning,
+              ),
+            ),
+          const SizedBox(height: 18),
+          if (isLoading) ...[
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 42),
+              child: CircularProgressIndicator(color: AppColors.primary),
+            ),
+            const Text(
+              'Loading your permanent custodial deposit address...',
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 13, color: AppColors.textSecondary),
+            ),
+          ] else if (address == null || address.isEmpty) ...[
+            Container(
+              width: 68,
+              height: 68,
+              decoration: BoxDecoration(
+                color: AppColors.warningSoft,
+                borderRadius: BorderRadius.circular(22),
+              ),
+              child: const Icon(
+                Icons.hourglass_top_rounded,
+                color: AppColors.warning,
+                size: 34,
+              ),
+            ),
+            const SizedBox(height: 16),
+            const Text(
+              'Address Provisioning Pending',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: 17,
+                fontWeight: FontWeight.w800,
+                color: AppColors.textPrimary,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              overview?.provisioningNote?.isNotEmpty == true
+                  ? overview!.provisioningNote!
+                  : 'Your dedicated MPC deposit address is waiting to be provisioned by SafiPay Treasury Engine. Never send funds until a verified permanent address appears below.',
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                fontSize: 12.5,
+                color: AppColors.textSecondary,
+                height: 1.45,
+              ),
+            ),
+            const SizedBox(height: 18),
+            SafiClayButton(
+              label: 'Provision / Retry Address',
+              icon: Icons.sync_rounded,
+              onPressed: () => ref.invalidate(stablecoinWalletProvider),
+            ),
+          ] else ...[
+            SafiFloatingMotion(
+              distance: 4,
+              child: Container(
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: AppColors.white,
+                  borderRadius: BorderRadius.circular(22),
+                  border: Border.all(color: AppColors.secondarySurface, width: 2),
+                  boxShadow: AppShadows.claySurface,
+                ),
+                child: QrImageView(
+                  data: address,
+                  size: 184,
+                  backgroundColor: Colors.white,
+                ),
+              ),
+            ),
+            const SizedBox(height: 20),
+            Text(
+              'Permanent Personal $upperAsset Address',
+              style: const TextStyle(fontSize: 12, color: AppColors.textMuted),
+            ),
+            const SizedBox(height: 6),
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: AppColors.background,
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: AppColors.border),
+              ),
+              child: SelectableText(
+                address,
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  fontFamily: 'monospace',
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.textPrimary,
+                ),
+              ),
+            ),
+            const SizedBox(height: 14),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+              decoration: BoxDecoration(
+                color: AppColors.secondarySurface,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Text(
+                'Token Contract: ${assetInfo.contractAddress}',
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  fontFamily: 'monospace',
+                  fontSize: 10.5,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.primaryDark,
+                ),
+              ),
+            ),
+            const SizedBox(height: 16),
+            SafiClayButton(
+              onPressed: () {
+                Clipboard.setData(ClipboardData(text: address));
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                    content: Text('Permanent deposit address copied to clipboard'),
+                    backgroundColor: AppColors.success,
+                  ),
+                );
+              },
+              icon: Icons.copy_rounded,
+              label: 'Copy Deposit Address',
+            ),
+          ],
+        ],
+      ),
+    );
+
+    final pipelineColumn = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: AppColors.warningSoft,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: AppColors.warning.withValues(alpha: 0.4)),
+          ),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Icon(Icons.warning_amber_rounded, color: AppColors.warning, size: 20),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  upperAsset == 'USDC'
+                      ? 'Send ONLY Circle Native USDC on Polygon PoS (min \$${assetInfo.minDeposit}, ${assetInfo.requiredConfirmations} confirmations). Bridged USDC.e and other networks will not be credited.'
+                      : 'Send ONLY USDT on TRON (${assetInfo.standard}, min \$${assetInfo.minDeposit}, ${assetInfo.requiredConfirmations} confirmations). Sending other tokens or networks may result in permanent loss.',
+                  style: const TextStyle(
+                    fontSize: 12,
+                    color: AppColors.textPrimary,
+                    height: 1.4,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 16),
+        SafiCardContainer(
+          padding: const EdgeInsets.all(18),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'Automatic Deposit Confirmation Pipeline',
+                style: TextStyle(fontWeight: FontWeight.w800, fontSize: 14),
+              ),
+              const SizedBox(height: 14),
+              const _PipelineStep('1. Detected & Pending', 'Tatum webhook detects transfer and verifies on-chain.', true),
+              _PipelineStep('2. Finality (${assetInfo.requiredConfirmations} Blocks)', 'Waiting for irreversible blockchain confirmations.', false),
+              const _PipelineStep('3. Double-Entry Credit', 'Available USDT/USDC ledger credited atomically.', false),
+              const _PipelineStep('4. Ready for Withdraw or Card', 'Use balance for external send or instant KTAP Visa top-up.', false),
+            ],
+          ),
+        ),
+        const SizedBox(height: 18),
+        OutlinedButton(
+          onPressed: () {
+            ref.invalidate(depositsProvider);
+            ref.invalidate(stablecoinWalletProvider);
+            context.push('/funding/history');
+          },
+          child: const Text('View Deposit History'),
+        ),
+      ],
+    );
+
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
@@ -580,226 +800,14 @@ class DepositAddressScreen extends ConsumerWidget {
           },
           child: SingleChildScrollView(
             physics: const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsets.all(20),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                SafiClayContainer(
-                  radius: 28,
-                  padding: const EdgeInsets.all(24),
-                  child: Column(
-                    children: [
-                      SafiStatusBadge(
-                        label: '$upperAsset • ${assetInfo.networkDisplayName.toUpperCase()}',
-                        textColor: AppColors.primary,
-                        bgColor: AppColors.secondarySurface,
-                      ),
-                      const SizedBox(height: 10),
-                      if (overview != null)
-                        Text(
-                          overview.environment == 'mainnet'
-                              ? 'Production Permanent Address • ${assetInfo.standard}'
-                              : 'Testnet Verification Mode • ${assetInfo.standard}',
-                          style: TextStyle(
-                            fontSize: 11.5,
-                            fontWeight: FontWeight.w700,
-                            color: overview.environment == 'mainnet'
-                                ? AppColors.success
-                                : AppColors.warning,
-                          ),
-                        ),
-                      const SizedBox(height: 18),
-                      if (isLoading) ...[
-                        const Padding(
-                          padding: EdgeInsets.symmetric(vertical: 42),
-                          child: CircularProgressIndicator(color: AppColors.primary),
-                        ),
-                        const Text(
-                          'Loading your permanent custodial deposit address...',
-                          textAlign: TextAlign.center,
-                          style: TextStyle(fontSize: 13, color: AppColors.textSecondary),
-                        ),
-                      ] else if (address == null || address.isEmpty) ...[
-                        Container(
-                          width: 68,
-                          height: 68,
-                          decoration: BoxDecoration(
-                            color: AppColors.warningSoft,
-                            borderRadius: BorderRadius.circular(22),
-                          ),
-                          child: const Icon(
-                            Icons.hourglass_top_rounded,
-                            color: AppColors.warning,
-                            size: 34,
-                          ),
-                        ),
-                        const SizedBox(height: 16),
-                        const Text(
-                          'Address Provisioning Pending',
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                            fontSize: 17,
-                            fontWeight: FontWeight.w800,
-                            color: AppColors.textPrimary,
-                          ),
-                        ),
-                        const SizedBox(height: 8),
-                        Text(
-                          overview?.provisioningNote?.isNotEmpty == true
-                              ? overview!.provisioningNote!
-                              : 'Your dedicated MPC deposit address is waiting to be provisioned by SafiPay Treasury Engine. Never send funds until a verified permanent address appears below.',
-                          textAlign: TextAlign.center,
-                          style: const TextStyle(
-                            fontSize: 12.5,
-                            color: AppColors.textSecondary,
-                            height: 1.45,
-                          ),
-                        ),
-                        const SizedBox(height: 18),
-                        SafiClayButton(
-                          label: 'Provision / Retry Address',
-                          icon: Icons.sync_rounded,
-                          onPressed: () => ref.invalidate(stablecoinWalletProvider),
-                        ),
-                      ] else ...[
-                        SafiFloatingMotion(
-                          distance: 4,
-                          child: Container(
-                            padding: const EdgeInsets.all(14),
-                            decoration: BoxDecoration(
-                              color: AppColors.white,
-                              borderRadius: BorderRadius.circular(22),
-                              border: Border.all(color: AppColors.secondarySurface, width: 2),
-                              boxShadow: AppShadows.claySurface,
-                            ),
-                            child: QrImageView(
-                              data: address,
-                              size: 184,
-                              backgroundColor: Colors.white,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: 20),
-                        Text(
-                          'Permanent Personal $upperAsset Address',
-                          style: const TextStyle(fontSize: 12, color: AppColors.textMuted),
-                        ),
-                        const SizedBox(height: 6),
-                        Container(
-                          padding: const EdgeInsets.all(12),
-                          decoration: BoxDecoration(
-                            color: AppColors.background,
-                            borderRadius: BorderRadius.circular(14),
-                            border: Border.all(color: AppColors.border),
-                          ),
-                          child: SelectableText(
-                            address,
-                            textAlign: TextAlign.center,
-                            style: const TextStyle(
-                              fontFamily: 'monospace',
-                              fontSize: 13,
-                              fontWeight: FontWeight.w700,
-                              color: AppColors.textPrimary,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: 14),
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                          decoration: BoxDecoration(
-                            color: AppColors.secondarySurface,
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          child: Text(
-                            'Token Contract: ${assetInfo.contractAddress}',
-                            textAlign: TextAlign.center,
-                            style: const TextStyle(
-                              fontFamily: 'monospace',
-                              fontSize: 10.5,
-                              fontWeight: FontWeight.w600,
-                              color: AppColors.primaryDark,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: 16),
-                        SafiClayButton(
-                          onPressed: () {
-                            Clipboard.setData(ClipboardData(text: address));
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(
-                                content: Text('Permanent deposit address copied to clipboard'),
-                                backgroundColor: AppColors.success,
-                              ),
-                            );
-                          },
-                          icon: Icons.copy_rounded,
-                          label: 'Copy Deposit Address',
-                        ),
-                      ],
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 16),
-
-                // Warning Banner
-                Container(
-                  padding: const EdgeInsets.all(14),
-                  decoration: BoxDecoration(
-                    color: AppColors.warningSoft,
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: AppColors.warning.withValues(alpha: 0.4)),
-                  ),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Icon(Icons.warning_amber_rounded, color: AppColors.warning, size: 20),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Text(
-                          upperAsset == 'USDC'
-                              ? 'Send ONLY Circle Native USDC on Polygon PoS (min \$${assetInfo.minDeposit}, ${assetInfo.requiredConfirmations} confirmations). Bridged USDC.e and other networks will not be credited.'
-                              : 'Send ONLY USDT on TRON (${assetInfo.standard}, min \$${assetInfo.minDeposit}, ${assetInfo.requiredConfirmations} confirmations). Sending other tokens or networks may result in permanent loss.',
-                          style: const TextStyle(
-                            fontSize: 12,
-                            color: AppColors.textPrimary,
-                            height: 1.4,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 16),
-
-                // Screen 33: Deposit Processing Pipeline Status
-                SafiCardContainer(
-                  padding: const EdgeInsets.all(18),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Text(
-                        'Automatic Deposit Confirmation Pipeline',
-                        style: TextStyle(fontWeight: FontWeight.w800, fontSize: 14),
-                      ),
-                      const SizedBox(height: 14),
-                      const _PipelineStep('1. Detected & Pending', 'Tatum webhook detects transfer and verifies on-chain.', true),
-                      _PipelineStep('2. Finality (${assetInfo.requiredConfirmations} Blocks)', 'Waiting for irreversible blockchain confirmations.', false),
-                      const _PipelineStep('3. Double-Entry Credit', 'Available USDT/USDC ledger credited atomically.', false),
-                      const _PipelineStep('4. Ready for Withdraw or Card', 'Use balance for external send or instant KTAP Visa top-up.', false),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 18),
-
-                OutlinedButton(
-                  onPressed: () {
-                    ref.invalidate(depositsProvider);
-                    ref.invalidate(stablecoinWalletProvider);
-                    context.push('/funding/history');
-                  },
-                  child: const Text('View Deposit History'),
-                ),
-              ],
+            padding: EdgeInsets.all(isDesktopAppViewport(context) ? 28 : 20),
+            child: DesktopResponsiveColumns(
+              primaryFlex: 6,
+              secondaryFlex: 6,
+              columnGap: 24,
+              mobileGap: 16,
+              primary: addressCard,
+              secondary: pipelineColumn,
             ),
           ),
         ),

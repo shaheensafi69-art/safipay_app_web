@@ -15,6 +15,7 @@ import '../../../core/security/app_security.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../shared/models/models.dart';
 import '../../../shared/services/app_providers.dart';
+import '../../../shared/widgets/desktop_app_shell.dart';
 import '../../../shared/widgets/safipay_components.dart';
 import '../../../shared/widgets/safipay_illustrations.dart';
 import 'three_ds_challenge_screen.dart';
@@ -544,229 +545,23 @@ class _CardsOverviewScreenState extends ConsumerState<CardsOverviewScreen> {
                     onRefresh: () async => refreshAllFinancialData(ref),
                     child: SingleChildScrollView(
                       physics: const AlwaysScrollableScrollPhysics(),
-                      padding: const EdgeInsets.fromLTRB(20, 14, 20, 140),
+                      padding: EdgeInsets.fromLTRB(
+                        isDesktopAppViewport(context) ? 28 : 20,
+                        isDesktopAppViewport(context) ? 22 : 14,
+                        isDesktopAppViewport(context) ? 28 : 20,
+                        isDesktopAppViewport(context) ? 36 : 140,
+                      ),
                       child: Builder(
                         builder: (context) {
                           if (_selectedCardIndex >= cards.length) {
                             _selectedCardIndex = 0;
                           }
                           final card = cards[_selectedCardIndex];
+                          final isDesktop = isDesktopAppViewport(context);
 
-                          return Column(
+                          final cardShowcaseSection = Column(
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
-                              if (cards.length > 1) ...[
-                                SizedBox(
-                                  height: 44,
-                                  child: ListView.separated(
-                                    scrollDirection: Axis.horizontal,
-                                    itemCount: cards.length,
-                                    separatorBuilder: (_, __) =>
-                                        const SizedBox(width: 10),
-                                    itemBuilder: (_, i) {
-                                      final active = i == _selectedCardIndex;
-                                      return GestureDetector(
-                                        onTap: () {
-                                          _maskNow();
-                                          setState(() => _selectedCardIndex = i);
-                                        },
-                                        child: AnimatedContainer(
-                                          duration:
-                                              const Duration(milliseconds: 180),
-                                          padding: const EdgeInsets.symmetric(
-                                            horizontal: 14,
-                                            vertical: 10,
-                                          ),
-                                          decoration: BoxDecoration(
-                                            gradient: active
-                                                ? const LinearGradient(
-                                                    colors: [
-                                                      Color(0xFF2EA08A),
-                                                      Color(0xFF173C37),
-                                                    ],
-                                                  )
-                                                : null,
-                                            color:
-                                                active ? null : AppColors.surface,
-                                            borderRadius:
-                                                BorderRadius.circular(16),
-                                            boxShadow: active
-                                                ? AppShadows.clayPrimaryButton
-                                                : AppShadows.claySurface,
-                                          ),
-                                          child: Row(
-                                            mainAxisSize: MainAxisSize.min,
-                                            children: [
-                                              Icon(
-                                                Icons.credit_card_rounded,
-                                                size: 15,
-                                                color: active
-                                                    ? Colors.white
-                                                    : AppColors.primaryDark,
-                                              ),
-                                              const SizedBox(width: 6),
-                                              Text(
-                                                '•••• ${cards[i].last4}',
-                                                style: TextStyle(
-                                                  color: active
-                                                      ? Colors.white
-                                                      : AppColors.textPrimary,
-                                                  fontWeight: FontWeight.w800,
-                                                  fontSize: 12.5,
-                                                ),
-                                              ),
-                                            ],
-                                          ),
-                                        ),
-                                      );
-                                    },
-                                  ),
-                                ),
-                                const SizedBox(height: 16),
-                              ],
-
-                              // Priority 3-D Secure Verification Banner
-                              if (pendingChallenges.isNotEmpty) ...[
-                                SafiClayContainer(
-                                  onTap: () => showModalBottomSheet(
-                                    context: context,
-                                    useRootNavigator: true,
-                                    isScrollControlled: true,
-                                    backgroundColor: Colors.transparent,
-                                    builder: (_) => ThreeDsChallengeSheet(
-                                      challenge: pendingChallenges.first,
-                                      cardLast4: card.last4,
-                                    ),
-                                  ),
-                                  color: const Color(0xFFFFF8E8),
-                                  borderColor:
-                                      AppColors.warning.withValues(alpha: 0.45),
-                                  radius: 22,
-                                  padding: const EdgeInsets.all(14),
-                                  child: Row(
-                                    children: [
-                                      Container(
-                                        width: 42,
-                                        height: 42,
-                                        decoration: BoxDecoration(
-                                          color: AppColors.warning
-                                              .withValues(alpha: 0.16),
-                                          borderRadius:
-                                              BorderRadius.circular(14),
-                                        ),
-                                        child: const Icon(
-                                          Icons.shield_rounded,
-                                          color: AppColors.warning,
-                                        ),
-                                      ),
-                                      const SizedBox(width: 12),
-                                      Expanded(
-                                        child: Column(
-                                          crossAxisAlignment:
-                                              CrossAxisAlignment.start,
-                                          children: [
-                                            const Text(
-                                              '3-D Secure Approval Needed',
-                                              style: TextStyle(
-                                                fontWeight: FontWeight.w800,
-                                                fontSize: 13.5,
-                                                color: AppColors.textPrimary,
-                                              ),
-                                            ),
-                                            const SizedBox(height: 2),
-                                            Text(
-                                              '${pendingChallenges.first.merchant} • ${pendingChallenges.first.amount.toStringAsFixed(2)} ${pendingChallenges.first.currency}',
-                                              style: const TextStyle(
-                                                fontSize: 12,
-                                                color: AppColors.textSecondary,
-                                                fontWeight: FontWeight.w600,
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-                                      ),
-                                      const Icon(
-                                        Icons.chevron_right_rounded,
-                                        color: AppColors.warning,
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                                const SizedBox(height: 14),
-                              ],
-
-                              // Blocked / Expired Warning Banner
-                              if (card.isBlocked || card.isExpired) ...[
-                                SafiClayContainer(
-                                  color: AppColors.errorSoft,
-                                  radius: 22,
-                                  padding: const EdgeInsets.all(14),
-                                  child: Row(
-                                    children: [
-                                      const Icon(
-                                        Icons.gpp_maybe_rounded,
-                                        color: AppColors.error,
-                                      ),
-                                      const SizedBox(width: 12),
-                                      Expanded(
-                                        child: Text(
-                                          card.isBlocked
-                                              ? 'This card was blocked by the card processor (velocity or security rule). Contact SafiPay Support to review.'
-                                              : 'This virtual card has expired and can no longer be used for purchases.',
-                                          style: const TextStyle(
-                                            color: AppColors.error,
-                                            fontWeight: FontWeight.w700,
-                                            fontSize: 12,
-                                          ),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                                const SizedBox(height: 14),
-                              ],
-
-                              // Frozen Warning Banner (Screen 45)
-                              if (card.isFrozen) ...[
-                                SafiClayContainer(
-                                  color: AppColors.errorSoft,
-                                  radius: 22,
-                                  padding: const EdgeInsets.all(14),
-                                  child: Row(
-                                    children: [
-                                      const Icon(
-                                        Icons.ac_unit_rounded,
-                                        color: AppColors.error,
-                                      ),
-                                      const SizedBox(width: 12),
-                                      const Expanded(
-                                        child: Text(
-                                          'This card is temporarily frozen. All transactions are paused.',
-                                          style: TextStyle(
-                                            color: AppColors.error,
-                                            fontWeight: FontWeight.w700,
-                                            fontSize: 12,
-                                          ),
-                                        ),
-                                      ),
-                                      TextButton(
-                                        onPressed: _busy
-                                            ? null
-                                            : () => _toggleFreeze(card),
-                                        child: const Text(
-                                          'Unfreeze',
-                                          style: TextStyle(
-                                            color: AppColors.error,
-                                            fontWeight: FontWeight.w800,
-                                          ),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                                const SizedBox(height: 16),
-                              ],
-
                               // SafiPay Obsidian & Platinum Virtual Visa Card
                               SafiFloatingMotion(
                                 distance: 4.5,
@@ -1010,8 +805,12 @@ class _CardsOverviewScreenState extends ConsumerState<CardsOverviewScreen> {
                                   ),
                                 ),
                               ],
-                              const SizedBox(height: 18),
+                            ],
+                          );
 
+                          final cardManagementSection = Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
                               // 60-Day / $200 Activity Monitor Clay Card
                               SafiClayContainer(
                                 radius: 24,
@@ -1023,13 +822,18 @@ class _CardsOverviewScreenState extends ConsumerState<CardsOverviewScreen> {
                                       mainAxisAlignment:
                                           MainAxisAlignment.spaceBetween,
                                       children: [
-                                        const Text(
-                                          '60-Day Qualifying Activity',
-                                          style: TextStyle(
-                                            fontWeight: FontWeight.w800,
-                                            fontSize: 14.5,
+                                        const Expanded(
+                                          child: Text(
+                                            '60-Day Qualifying Activity',
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: TextStyle(
+                                              fontWeight: FontWeight.w800,
+                                              fontSize: 14.5,
+                                            ),
                                           ),
                                         ),
+                                        const SizedBox(width: 8),
                                         Container(
                                           padding: const EdgeInsets.symmetric(
                                             horizontal: 10,
@@ -1161,6 +965,237 @@ class _CardsOverviewScreenState extends ConsumerState<CardsOverviewScreen> {
                                       ? null
                                       : () => _confirmCloseCard(card),
                                 ),
+                              ],
+                            ],
+                          );
+
+                          return Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              if (cards.length > 1) ...[
+                                SizedBox(
+                                  height: 44,
+                                  child: ListView.separated(
+                                    scrollDirection: Axis.horizontal,
+                                    itemCount: cards.length,
+                                    separatorBuilder: (_, __) =>
+                                        const SizedBox(width: 10),
+                                    itemBuilder: (_, i) {
+                                      final active = i == _selectedCardIndex;
+                                      return GestureDetector(
+                                        onTap: () {
+                                          _maskNow();
+                                          setState(() => _selectedCardIndex = i);
+                                        },
+                                        child: AnimatedContainer(
+                                          duration:
+                                              const Duration(milliseconds: 180),
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 14,
+                                            vertical: 10,
+                                          ),
+                                          decoration: BoxDecoration(
+                                            gradient: active
+                                                ? const LinearGradient(
+                                                    colors: [
+                                                      Color(0xFF2EA08A),
+                                                      Color(0xFF173C37),
+                                                    ],
+                                                  )
+                                                : null,
+                                            color:
+                                                active ? null : AppColors.surface,
+                                            borderRadius:
+                                                BorderRadius.circular(16),
+                                            boxShadow: active
+                                                ? AppShadows.clayPrimaryButton
+                                                : AppShadows.claySurface,
+                                          ),
+                                          child: Row(
+                                            mainAxisSize: MainAxisSize.min,
+                                            children: [
+                                              Icon(
+                                                Icons.credit_card_rounded,
+                                                size: 15,
+                                                color: active
+                                                    ? Colors.white
+                                                    : AppColors.primaryDark,
+                                              ),
+                                              const SizedBox(width: 6),
+                                              Text(
+                                                '•••• ${cards[i].last4}',
+                                                style: TextStyle(
+                                                  color: active
+                                                      ? Colors.white
+                                                      : AppColors.textPrimary,
+                                                  fontWeight: FontWeight.w800,
+                                                  fontSize: 12.5,
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                      );
+                                    },
+                                  ),
+                                ),
+                                const SizedBox(height: 16),
+                              ],
+
+                              // Priority 3-D Secure Verification Banner
+                              if (pendingChallenges.isNotEmpty) ...[
+                                SafiClayContainer(
+                                  onTap: () => showModalBottomSheet(
+                                    context: context,
+                                    useRootNavigator: true,
+                                    isScrollControlled: true,
+                                    backgroundColor: Colors.transparent,
+                                    builder: (_) => ThreeDsChallengeSheet(
+                                      challenge: pendingChallenges.first,
+                                      cardLast4: card.last4,
+                                    ),
+                                  ),
+                                  color: const Color(0xFFFFF8E8),
+                                  borderColor:
+                                      AppColors.warning.withValues(alpha: 0.45),
+                                  radius: 22,
+                                  padding: const EdgeInsets.all(14),
+                                  child: Row(
+                                    children: [
+                                      Container(
+                                        width: 42,
+                                        height: 42,
+                                        decoration: BoxDecoration(
+                                          color: AppColors.warning
+                                              .withValues(alpha: 0.16),
+                                          borderRadius:
+                                              BorderRadius.circular(14),
+                                        ),
+                                        child: const Icon(
+                                          Icons.shield_rounded,
+                                          color: AppColors.warning,
+                                        ),
+                                      ),
+                                      const SizedBox(width: 12),
+                                      Expanded(
+                                        child: Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            const Text(
+                                              '3-D Secure Approval Needed',
+                                              style: TextStyle(
+                                                fontWeight: FontWeight.w800,
+                                                fontSize: 13.5,
+                                                color: AppColors.textPrimary,
+                                              ),
+                                            ),
+                                            const SizedBox(height: 2),
+                                            Text(
+                                              '${pendingChallenges.first.merchant} • ${pendingChallenges.first.amount.toStringAsFixed(2)} ${pendingChallenges.first.currency}',
+                                              style: const TextStyle(
+                                                fontSize: 12,
+                                                color: AppColors.textSecondary,
+                                                fontWeight: FontWeight.w600,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                      const Icon(
+                                        Icons.chevron_right_rounded,
+                                        color: AppColors.warning,
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                const SizedBox(height: 14),
+                              ],
+
+                              // Blocked / Expired Warning Banner
+                              if (card.isBlocked || card.isExpired) ...[
+                                SafiClayContainer(
+                                  color: AppColors.errorSoft,
+                                  radius: 22,
+                                  padding: const EdgeInsets.all(14),
+                                  child: Row(
+                                    children: [
+                                      const Icon(
+                                        Icons.gpp_maybe_rounded,
+                                        color: AppColors.error,
+                                      ),
+                                      const SizedBox(width: 12),
+                                      Expanded(
+                                        child: Text(
+                                          card.isBlocked
+                                              ? 'This card was blocked by the card processor (velocity or security rule). Contact SafiPay Support to review.'
+                                              : 'This virtual card has expired and can no longer be used for purchases.',
+                                          style: const TextStyle(
+                                            color: AppColors.error,
+                                            fontWeight: FontWeight.w700,
+                                            fontSize: 12,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                const SizedBox(height: 14),
+                              ],
+
+                              // Frozen Warning Banner (Screen 45)
+                              if (card.isFrozen) ...[
+                                SafiClayContainer(
+                                  color: AppColors.errorSoft,
+                                  radius: 22,
+                                  padding: const EdgeInsets.all(14),
+                                  child: Row(
+                                    children: [
+                                      const Icon(
+                                        Icons.ac_unit_rounded,
+                                        color: AppColors.error,
+                                      ),
+                                      const SizedBox(width: 12),
+                                      const Expanded(
+                                        child: Text(
+                                          'This card is temporarily frozen. All transactions are paused.',
+                                          style: TextStyle(
+                                            color: AppColors.error,
+                                            fontWeight: FontWeight.w700,
+                                            fontSize: 12,
+                                          ),
+                                        ),
+                                      ),
+                                      TextButton(
+                                        onPressed: _busy
+                                            ? null
+                                            : () => _toggleFreeze(card),
+                                        child: const Text(
+                                          'Unfreeze',
+                                          style: TextStyle(
+                                            color: AppColors.error,
+                                            fontWeight: FontWeight.w800,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                const SizedBox(height: 16),
+                              ],
+
+                              if (isDesktop)
+                                DesktopResponsiveColumns(
+                                  primaryFlex: 5,
+                                  secondaryFlex: 6,
+                                  columnGap: 24,
+                                  primary: cardShowcaseSection,
+                                  secondary: cardManagementSection,
+                                )
+                              else ...[
+                                cardShowcaseSection,
+                                const SizedBox(height: 18),
+                                cardManagementSection,
                               ],
                               const SizedBox(height: 20),
                             ],

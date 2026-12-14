@@ -14,6 +14,7 @@ import '../../../core/validators/app_validators.dart';
 import '../../../shared/models/country_data.dart';
 import '../../../shared/services/app_providers.dart';
 import '../../../shared/widgets/country_picker.dart';
+import '../../../shared/widgets/desktop_auth_shell.dart';
 import '../../../shared/widgets/safipay_components.dart';
 import '../../../shared/widgets/safipay_illustrations.dart';
 
@@ -359,6 +360,239 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
   Widget build(BuildContext context) {
     final progress = (_step + 1) / 5;
     final phoneCountry = WorldCountries.byIso2(_phoneCountryIso2);
+    final isDesktop = isDesktopViewport(context);
+
+    final wizardContent = Column(
+      children: [
+        // Animated Claymorphic Step Progress Header
+        Padding(
+          padding: EdgeInsets.fromLTRB(isDesktop ? 8 : 22, 6, isDesktop ? 8 : 22, 12),
+          child: SafiClayContainer(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            radius: 18,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      'Step ${_step + 1} of 5 • ${_stepTitles[_step]}',
+                      style: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.primary,
+                      ),
+                    ),
+                    Text(
+                      '${(progress * 100).toInt()}%',
+                      style: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.textMuted,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(6),
+                  child: LinearProgressIndicator(
+                    value: progress,
+                    minHeight: 7,
+                    backgroundColor: AppColors.border,
+                    color: AppColors.primary,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+
+        Expanded(
+          child: SingleChildScrollView(
+            padding: EdgeInsets.fromLTRB(isDesktop ? 8 : 22, 4, isDesktop ? 8 : 22, 24),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (_error != null) ...[
+                  SafiErrorBanner(message: _error!),
+                  const SizedBox(height: 14),
+                ],
+
+                AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 280),
+                  switchInCurve: Curves.easeOutCubic,
+                  switchOutCurve: Curves.easeIn,
+                  child: KeyedSubtree(
+                    key: ValueKey(_step),
+                    child: _buildCurrentStepCard(phoneCountry),
+                  ),
+                ),
+
+                const SizedBox(height: 22),
+
+                Row(
+                  children: [
+                    if (isDesktop && _step > 0) ...[
+                      Expanded(
+                        flex: 4,
+                        child: SafiClayButton(
+                          label: 'Back',
+                          icon: Icons.arrow_back_rounded,
+                          isSecondary: true,
+                          onPressed: _prevStep,
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                    ],
+                    Expanded(
+                      flex: 7,
+                      child: SafiClayButton(
+                        label: _step < 4 ? 'Continue' : 'Create SafiPay Account',
+                        icon: _step < 4
+                            ? Icons.arrow_forward_rounded
+                            : Icons.verified_user_outlined,
+                        isLoading: _isLoading,
+                        onPressed: _nextStep,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+
+                TextButton(
+                  onPressed: () => context.go('/auth/login'),
+                  child: const Text(
+                    'Already have an account? Log In',
+                    style: TextStyle(
+                      color: AppColors.primary,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+
+    if (isDesktop) {
+      return DesktopAuthSplitShell(
+        badge: '5-STEP ONBOARDING WIZARD',
+        headline: 'Create Your Global\nSafiPay Account.',
+        subtitle:
+            'Complete your legal profile once to reserve your unique @SafiTag, unlock your TRON & Polygon vaults, and prepare KYC verification.',
+        leftShowcase: Container(
+          padding: const EdgeInsets.all(18),
+          decoration: BoxDecoration(
+            color: Colors.white.withValues(alpha: 0.08),
+            borderRadius: BorderRadius.circular(22),
+            border: Border.all(color: Colors.white.withValues(alpha: 0.14)),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: List.generate(_stepTitles.length, (idx) {
+              final done = idx < _step;
+              final active = idx == _step;
+              return Padding(
+                padding: EdgeInsets.only(bottom: idx == _stepTitles.length - 1 ? 0 : 12),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 28,
+                      height: 28,
+                      decoration: BoxDecoration(
+                        color: done
+                            ? const Color(0xFF249B69)
+                            : (active
+                                ? const Color(0xFF7BE3CA)
+                                : Colors.white.withValues(alpha: 0.12)),
+                        borderRadius: BorderRadius.circular(9),
+                      ),
+                      child: Center(
+                        child: done
+                            ? const Icon(Icons.check_rounded, size: 16, color: Colors.white)
+                            : Text(
+                                '${idx + 1}',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w900,
+                                  color: active
+                                      ? AppColors.primaryDark
+                                      : Colors.white.withValues(alpha: 0.8),
+                                ),
+                              ),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Text(
+                        _stepTitles[idx],
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: active ? FontWeight.w800 : FontWeight.w600,
+                          color: active || done
+                              ? Colors.white
+                              : Colors.white.withValues(alpha: 0.65),
+                        ),
+                      ),
+                    ),
+                    if (active)
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF7BE3CA).withValues(alpha: 0.2),
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: const Text(
+                          'Active',
+                          style: TextStyle(
+                            fontSize: 10,
+                            fontWeight: FontWeight.w800,
+                            color: Color(0xFF7BE3CA),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              );
+            }),
+          ),
+        ),
+        highlights: const [
+          DesktopTrustItem(
+            icon: Icons.alternate_email_rounded,
+            title: 'Automatic Unique @SafiTag',
+            subtitle: 'Live availability verification with zero duplicate tags.',
+          ),
+          DesktopTrustItem(
+            icon: Icons.public_rounded,
+            title: 'Auto-Detected Country & Official SVG Flags',
+            subtitle: 'Pre-filled from network geolocation and editable at any time.',
+          ),
+        ],
+        maxFormWidth: 580,
+        onBack: _prevStep,
+        backLabel: _step == 0 ? 'Back to Welcome' : 'Previous Step',
+        topRightAction: TextButton(
+          onPressed: () => context.go('/auth/login'),
+          child: const Text(
+            'Already registered? Log In',
+            style: TextStyle(
+              color: AppColors.primary,
+              fontWeight: FontWeight.w800,
+              fontSize: 13,
+            ),
+          ),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 18),
+          child: wizardContent,
+        ),
+      );
+    }
 
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -378,102 +612,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
       ),
       body: DedicatedLightSceneBackground(
         tintColor: AppColors.secondarySurface,
-        child: SafeArea(
-          child: Column(
-            children: [
-              // Animated Claymorphic Step Progress Header
-              Padding(
-                padding: const EdgeInsets.fromLTRB(22, 6, 22, 12),
-                child: SafiClayContainer(
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                  radius: 18,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Text(
-                            'Step ${_step + 1} of 5 • ${_stepTitles[_step]}',
-                            style: const TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w800,
-                              color: AppColors.primary,
-                            ),
-                          ),
-                          Text(
-                            '${(progress * 100).toInt()}%',
-                            style: const TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w800,
-                              color: AppColors.textMuted,
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 8),
-                      ClipRRect(
-                        borderRadius: BorderRadius.circular(6),
-                        child: LinearProgressIndicator(
-                          value: progress,
-                          minHeight: 7,
-                          backgroundColor: AppColors.border,
-                          color: AppColors.primary,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-
-              Expanded(
-                child: SingleChildScrollView(
-                  padding: const EdgeInsets.fromLTRB(22, 4, 22, 24),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      if (_error != null) ...[
-                        SafiErrorBanner(message: _error!),
-                        const SizedBox(height: 14),
-                      ],
-
-                      AnimatedSwitcher(
-                        duration: const Duration(milliseconds: 280),
-                        switchInCurve: Curves.easeOutCubic,
-                        switchOutCurve: Curves.easeIn,
-                        child: KeyedSubtree(
-                          key: ValueKey(_step),
-                          child: _buildCurrentStepCard(phoneCountry),
-                        ),
-                      ),
-
-                      const SizedBox(height: 22),
-
-                      SafiClayButton(
-                        label: _step < 4 ? 'Continue' : 'Create SafiPay Account',
-                        icon: _step < 4 ? Icons.arrow_forward_rounded : Icons.verified_user_outlined,
-                        isLoading: _isLoading,
-                        onPressed: _nextStep,
-                      ),
-                      const SizedBox(height: 12),
-
-                      TextButton(
-                        onPressed: () => context.go('/auth/login'),
-                        child: const Text(
-                          'Already have an account? Log In',
-                          style: TextStyle(
-                            color: AppColors.primary,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
+        child: SafeArea(child: wizardContent),
       ),
     );
   }

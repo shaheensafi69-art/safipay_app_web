@@ -41,9 +41,16 @@ import '../../features/contacts/presentation/contacts_screen.dart';
 import '../../features/transactions/presentation/transactions_screen.dart';
 import '../../features/notifications/presentation/notifications_screen.dart';
 import '../../features/profile/presentation/profile_screens.dart';
+import '../../shared/widgets/desktop_app_shell.dart';
 import '../../features/support/presentation/support_screens.dart';
 
 final _rootNavigatorKey = GlobalKey<NavigatorState>();
+final _subShellNavigatorKey = GlobalKey<NavigatorState>(
+  debugLabel: 'desktopSubShell',
+);
+final _bankingSubShellKey = GlobalKey<NavigatorState>(
+  debugLabel: 'desktopBankingSubShell',
+);
 
 class AppRouter {
   AppRouter._();
@@ -138,61 +145,73 @@ class AppRouter {
         path: '/auth/forgot-password',
         builder: (_, __) => const ForgotPasswordScreen(),
       ),
-      GoRoute(
-        path: '/security/create-pin',
-        builder: (_, __) => const CreatePinScreen(),
-      ),
-      GoRoute(
-        path: '/security/biometric',
-        builder: (_, __) => const EnableBiometricsScreen(),
-      ),
+      // Authenticated Sub-Routes wrapped in unified Desktop Sidebar Shell (>= 900px)
+      ShellRoute(
+        navigatorKey: _subShellNavigatorKey,
+        builder: (context, state, child) {
+          return DesktopAppShell(
+            currentPath: state.uri.path,
+            child: child,
+          );
+        },
+        routes: [
+          GoRoute(
+            path: '/security/create-pin',
+            builder: (_, __) => const CreatePinScreen(),
+          ),
+          GoRoute(
+            path: '/security/biometric',
+            builder: (_, __) => const EnableBiometricsScreen(),
+          ),
 
-      // KYC & Verification Flow
-      GoRoute(
-        path: '/kyc/introduction',
-        builder: (_, __) => const KycIntroScreen(),
-      ),
-      GoRoute(
-        path: '/kyc/personal-information',
-        builder: (_, __) => const KycPersonalInfoScreen(),
-      ),
-      GoRoute(
-        path: '/kyc/document-selection',
-        builder: (_, __) => const KycDocumentSelectionScreen(),
-      ),
-      GoRoute(
-        path: '/kyc/document-front',
-        builder: (_, state) => KycDocumentCaptureScreen(
-          mode: state.uri.queryParameters['mode'] ?? 'front',
-        ),
-      ),
-      GoRoute(
-        path: '/kyc/document-back',
-        builder: (_, __) => const KycDocumentCaptureScreen(mode: 'back'),
-      ),
-      GoRoute(
-        path: '/kyc/selfie',
-        builder: (_, __) => const KycSelfieScreen(),
-      ),
-      GoRoute(
-        path: '/kyc/address',
-        builder: (_, __) => const KycAddressScreen(),
-      ),
-      GoRoute(
-        path: '/kyc/review',
-        builder: (_, __) => const KycReviewSubmitScreen(),
-      ),
-      GoRoute(
-        path: '/kyc/pending',
-        builder: (_, __) => const KycPendingScreen(),
-      ),
-      GoRoute(
-        path: '/kyc/approved',
-        builder: (_, __) => const KycApprovedScreen(),
-      ),
-      GoRoute(
-        path: '/kyc/rejected',
-        builder: (_, __) => const KycRejectedScreen(),
+          // KYC & Verification Flow
+          GoRoute(
+            path: '/kyc/introduction',
+            builder: (_, __) => const KycIntroScreen(),
+          ),
+          GoRoute(
+            path: '/kyc/personal-information',
+            builder: (_, __) => const KycPersonalInfoScreen(),
+          ),
+          GoRoute(
+            path: '/kyc/document-selection',
+            builder: (_, __) => const KycDocumentSelectionScreen(),
+          ),
+          GoRoute(
+            path: '/kyc/document-front',
+            builder: (_, state) => KycDocumentCaptureScreen(
+              mode: state.uri.queryParameters['mode'] ?? 'front',
+            ),
+          ),
+          GoRoute(
+            path: '/kyc/document-back',
+            builder: (_, __) => const KycDocumentCaptureScreen(mode: 'back'),
+          ),
+          GoRoute(
+            path: '/kyc/selfie',
+            builder: (_, __) => const KycSelfieScreen(),
+          ),
+          GoRoute(
+            path: '/kyc/address',
+            builder: (_, __) => const KycAddressScreen(),
+          ),
+          GoRoute(
+            path: '/kyc/review',
+            builder: (_, __) => const KycReviewSubmitScreen(),
+          ),
+          GoRoute(
+            path: '/kyc/pending',
+            builder: (_, __) => const KycPendingScreen(),
+          ),
+          GoRoute(
+            path: '/kyc/approved',
+            builder: (_, __) => const KycApprovedScreen(),
+          ),
+          GoRoute(
+            path: '/kyc/rejected',
+            builder: (_, __) => const KycRejectedScreen(),
+          ),
+        ],
       ),
 
       // 5-Tab Floating Claymorphic Shell (Home | Cards | Contacts | Activity | Profile)
@@ -236,7 +255,18 @@ class AppRouter {
         ],
       ),
 
-      // Wallet & Funding
+      // Banking, Wallet, Card Actions, Transfers, Activity, Profile & Support
+      // Also wrapped in unified Desktop Sidebar Shell (>= 900px) so ZERO screens lack a sidebar.
+      ShellRoute(
+        navigatorKey: _bankingSubShellKey,
+        builder: (context, state, child) {
+          return DesktopAppShell(
+            currentPath: state.uri.path,
+            child: child,
+          );
+        },
+        routes: [
+          // Wallet & Funding
       GoRoute(path: '/wallet', builder: (_, __) => const WalletOverviewScreen()),
       GoRoute(path: '/funding', builder: (_, __) => const FundingMethodScreen()),
       GoRoute(path: '/funding/method', builder: (_, __) => const FundingMethodScreen()),
@@ -406,6 +436,8 @@ class AppRouter {
       GoRoute(
         path: '/support/ticket',
         builder: (_, __) => const SupportTicketScreen(),
+      ),
+        ],
       ),
     ],
   );

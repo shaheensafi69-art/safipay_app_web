@@ -14,6 +14,7 @@ import '../../../core/api/supabase_service.dart';
 import '../../../core/errors/app_exception.dart';
 import '../../../core/security/app_security.dart';
 import '../../../shared/services/app_providers.dart';
+import '../../../shared/widgets/desktop_auth_shell.dart';
 import '../../../shared/widgets/safipay_components.dart';
 import '../../../shared/widgets/safipay_illustrations.dart';
 
@@ -383,6 +384,207 @@ class _VerifyEmailScreenState extends ConsumerState<VerifyEmailScreen> {
   @override
   Widget build(BuildContext context) {
     final targetEmail = widget.email.isNotEmpty ? widget.email : 'your email address';
+    final isDesktop = isDesktopViewport(context);
+
+    final verifyBody = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (!isDesktop) ...[
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              IconButton(
+                icon: const Icon(Icons.arrow_back_rounded),
+                onPressed: () => context.go('/welcome'),
+              ),
+              const Row(
+                children: [
+                  SafiPayBrandMark(size: 24, showContainer: false),
+                  SizedBox(width: 6),
+                  Text(
+                    'SafiPay',
+                    style: TextStyle(
+                      fontWeight: FontWeight.w800,
+                      fontSize: 16,
+                      color: AppColors.textPrimary,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(width: 48),
+            ],
+          ),
+          const SizedBox(height: 16),
+          Center(
+            child: SafiFloatingMotion(
+              distance: 6,
+              child: SafiClayContainer(
+                padding: const EdgeInsets.all(16),
+                radius: 34,
+                child: const SafiIllustration(
+                  type: SafiIllustrationType.emailVerification,
+                  size: 124,
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 22),
+        ],
+
+        Text(
+          'Verify Your Email',
+          textAlign: isDesktop ? TextAlign.left : TextAlign.center,
+          style: const TextStyle(
+            fontSize: 27,
+            fontWeight: FontWeight.w800,
+            color: AppColors.textPrimary,
+            letterSpacing: -0.6,
+          ),
+        ),
+        const SizedBox(height: 10),
+
+        SafiClayContainer(
+          padding: const EdgeInsets.all(18),
+          radius: 22,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                'We sent a verification code & confirmation link to your email:',
+                textAlign: isDesktop ? TextAlign.left : TextAlign.center,
+                style: const TextStyle(
+                  fontSize: 13,
+                  color: AppColors.textSecondary,
+                  height: 1.45,
+                ),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                targetEmail,
+                textAlign: isDesktop ? TextAlign.left : TextAlign.center,
+                style: const TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w800,
+                  color: AppColors.primary,
+                ),
+              ),
+              const SizedBox(height: 18),
+              Text(
+                'Enter 6-Digit Verification Code',
+                textAlign: isDesktop ? TextAlign.left : TextAlign.center,
+                style: const TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.textSecondary,
+                ),
+              ),
+              const SizedBox(height: 10),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: List.generate(6, (i) {
+                  return SizedBox(
+                    width: 44,
+                    height: 54,
+                    child: TextField(
+                      controller: _otpCtrls[i],
+                      focusNode: _otpNodes[i],
+                      textAlign: TextAlign.center,
+                      maxLength: 1,
+                      keyboardType: TextInputType.number,
+                      style: const TextStyle(
+                        fontSize: 19,
+                        fontWeight: FontWeight.w800,
+                      ),
+                      decoration: const InputDecoration(
+                        counterText: '',
+                        contentPadding: EdgeInsets.zero,
+                      ),
+                      onChanged: (v) {
+                        if (v.isNotEmpty && i < 5) {
+                          _otpNodes[i + 1].requestFocus();
+                        } else if (v.isEmpty && i > 0) {
+                          _otpNodes[i - 1].requestFocus();
+                        }
+                      },
+                    ),
+                  );
+                }),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 16),
+
+        if (_error != null) ...[
+          SafiErrorBanner(message: _error!),
+          const SizedBox(height: 14),
+        ],
+
+        SafiClayButton(
+          label: 'Verify 6-Digit Code',
+          icon: Icons.verified_outlined,
+          isLoading: _verifying,
+          onPressed: _verify6DigitCode,
+        ),
+        const SizedBox(height: 10),
+
+        SafiClayButton(
+          label: 'Open Email App',
+          icon: Icons.mark_email_read_outlined,
+          isSecondary: true,
+          isLoading: _checkingApps,
+          onPressed: _openEmailAppChooser,
+        ),
+        const SizedBox(height: 10),
+
+        SafiClayButton(
+          label: 'Go to Login',
+          icon: Icons.login_rounded,
+          isSecondary: true,
+          onPressed: () => context.go('/auth/login'),
+        ),
+        const SizedBox(height: 14),
+
+        Center(
+          child: TextButton(
+            onPressed: _resendSeconds == 0 ? _resendCode : null,
+            child: Text(
+              _resendSeconds > 0
+                  ? 'Resend code in ${_resendSeconds}s'
+                  : 'Resend Verification Code',
+              style: TextStyle(
+                color: _resendSeconds == 0 ? AppColors.primary : AppColors.textMuted,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+
+    if (isDesktop) {
+      return DesktopAuthSplitShell(
+        badge: 'EMAIL VERIFICATION',
+        headline: 'Confirm your\nidentity email.',
+        subtitle:
+            'Enter the 6-digit verification code sent from no-reply@safipay.net or click your confirmation link to activate your account.',
+        highlights: const [
+          DesktopTrustItem(
+            icon: Icons.verified_user_outlined,
+            title: 'Zero-Trust Protection',
+            subtitle: 'Mandatory email ownership check before issuing wallets or cards.',
+          ),
+          DesktopTrustItem(
+            icon: Icons.flash_on_rounded,
+            title: 'Instant Activation',
+            subtitle: 'Proceed directly to your 6-digit PIN setup once verified.',
+          ),
+        ],
+        backLabel: 'Back to Overview',
+        onBack: () => context.go('/welcome'),
+        child: verifyBody,
+      );
+    }
 
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -391,180 +593,7 @@ class _VerifyEmailScreenState extends ConsumerState<VerifyEmailScreen> {
         child: SafeArea(
           child: SingleChildScrollView(
             padding: const EdgeInsets.all(24),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    IconButton(
-                      icon: const Icon(Icons.arrow_back_rounded),
-                      onPressed: () => context.go('/welcome'),
-                    ),
-                    const Row(
-                      children: [
-                        SafiPayBrandMark(size: 24, showContainer: false),
-                        SizedBox(width: 6),
-                        Text(
-                          'SafiPay',
-                          style: TextStyle(
-                            fontWeight: FontWeight.w800,
-                            fontSize: 16,
-                            color: AppColors.textPrimary,
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(width: 48),
-                  ],
-                ),
-                const SizedBox(height: 16),
-
-                Center(
-                  child: SafiFloatingMotion(
-                    distance: 6,
-                    child: SafiClayContainer(
-                      padding: const EdgeInsets.all(16),
-                      radius: 34,
-                      child: const SafiIllustration(
-                        type: SafiIllustrationType.emailVerification,
-                        size: 124,
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 22),
-
-                const Text(
-                  'Verify Your Email',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: 27,
-                    fontWeight: FontWeight.w800,
-                    color: AppColors.textPrimary,
-                    letterSpacing: -0.6,
-                  ),
-                ),
-                const SizedBox(height: 10),
-
-                SafiClayContainer(
-                  padding: const EdgeInsets.all(18),
-                  radius: 22,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      const Text(
-                        'We sent a verification code & confirmation link to your email:',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          fontSize: 13,
-                          color: AppColors.textSecondary,
-                          height: 1.45,
-                        ),
-                      ),
-                      const SizedBox(height: 6),
-                      Text(
-                        targetEmail,
-                        textAlign: TextAlign.center,
-                        style: const TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w800,
-                          color: AppColors.primary,
-                        ),
-                      ),
-                      const SizedBox(height: 18),
-                      const Text(
-                        'Enter 6-Digit Verification Code',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w700,
-                          color: AppColors.textSecondary,
-                        ),
-                      ),
-                      const SizedBox(height: 10),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: List.generate(6, (i) {
-                          return SizedBox(
-                            width: 44,
-                            height: 54,
-                            child: TextField(
-                              controller: _otpCtrls[i],
-                              focusNode: _otpNodes[i],
-                              textAlign: TextAlign.center,
-                              maxLength: 1,
-                              keyboardType: TextInputType.number,
-                              style: const TextStyle(
-                                fontSize: 19,
-                                fontWeight: FontWeight.w800,
-                              ),
-                              decoration: const InputDecoration(
-                                counterText: '',
-                                contentPadding: EdgeInsets.zero,
-                              ),
-                              onChanged: (v) {
-                                if (v.isNotEmpty && i < 5) {
-                                  _otpNodes[i + 1].requestFocus();
-                                } else if (v.isEmpty && i > 0) {
-                                  _otpNodes[i - 1].requestFocus();
-                                }
-                              },
-                            ),
-                          );
-                        }),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 16),
-
-                if (_error != null) ...[
-                  SafiErrorBanner(message: _error!),
-                  const SizedBox(height: 14),
-                ],
-
-                SafiClayButton(
-                  label: 'Verify 6-Digit Code',
-                  icon: Icons.verified_outlined,
-                  isLoading: _verifying,
-                  onPressed: _verify6DigitCode,
-                ),
-                const SizedBox(height: 10),
-
-                SafiClayButton(
-                  label: 'Open Email App',
-                  icon: Icons.mark_email_read_outlined,
-                  isSecondary: true,
-                  isLoading: _checkingApps,
-                  onPressed: _openEmailAppChooser,
-                ),
-                const SizedBox(height: 10),
-
-                SafiClayButton(
-                  label: 'Go to Login',
-                  icon: Icons.login_rounded,
-                  isSecondary: true,
-                  onPressed: () => context.go('/auth/login'),
-                ),
-                const SizedBox(height: 14),
-
-                Center(
-                  child: TextButton(
-                    onPressed: _resendSeconds == 0 ? _resendCode : null,
-                    child: Text(
-                      _resendSeconds > 0
-                          ? 'Resend code in ${_resendSeconds}s'
-                          : 'Resend Verification Code',
-                      style: TextStyle(
-                        color: _resendSeconds == 0 ? AppColors.primary : AppColors.textMuted,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            ),
+            child: verifyBody,
           ),
         ),
       ),

@@ -15,6 +15,7 @@ import '../../../core/routing/deep_link_parser.dart';
 import '../../../core/security/app_security.dart';
 import '../../../core/validators/app_validators.dart';
 import '../../../shared/services/app_providers.dart';
+import '../../../shared/widgets/desktop_auth_shell.dart';
 import '../../../shared/widgets/safipay_components.dart';
 import '../../../shared/widgets/safipay_illustrations.dart';
 
@@ -244,103 +245,111 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final isDesktop = isDesktopViewport(context);
+
     if (_showPinUnlock) {
+      final pinBody = Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Column(
+              children: [
+                const SizedBox(height: 12),
+                const SafiFloatingMotion(
+                  distance: 4,
+                  child: SafiPayAppIcon(size: 64),
+                ),
+                const SizedBox(height: 18),
+                const Text(
+                  'Welcome Back',
+                  style: TextStyle(
+                    fontSize: 25,
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.textPrimary,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                const Text(
+                  'Enter your 6-digit security PIN to unlock SafiPay',
+                  style: TextStyle(fontSize: 13, color: AppColors.textSecondary),
+                ),
+                if (_error != null) ...[
+                  const SizedBox(height: 16),
+                  SafiErrorBanner(message: _error!),
+                ],
+              ],
+            ),
+            SafiPinPad(
+              pin: _pin,
+              onDigit: _onPinDigit,
+              onDelete: () {
+                if (_pin.isNotEmpty) {
+                  setState(() => _pin = _pin.substring(0, _pin.length - 1));
+                }
+              },
+              onBiometric: _tryBiometricUnlock,
+            ),
+            TextButton(
+              onPressed: () async {
+                AppSecurity.lockSession();
+                await SupabaseService().client.auth.signOut();
+                if (!mounted) return;
+                setState(() => _showPinUnlock = false);
+              },
+              child: const Text(
+                'Sign In with Another Account',
+                style: TextStyle(
+                  color: AppColors.primary,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+
+      if (isDesktop) {
+        return DesktopAuthSplitShell(
+          badge: 'PIN VAULT VERIFICATION',
+          headline: 'Unlock Your\nSafiPay Vault.',
+          subtitle:
+              'Your account is protected by a persistent 6-digit security PIN synced across trusted sessions.',
+          leftShowcase: const DesktopEmeraldVisaPreview(),
+          highlights: const [
+            DesktopTrustItem(
+              icon: Icons.fingerprint_rounded,
+              title: 'Hardware-Verified Unlock',
+              subtitle: 'Instant PIN & biometric authorization before card/fund actions.',
+            ),
+            DesktopTrustItem(
+              icon: Icons.security_outlined,
+              title: 'Session IP & Device Audit',
+              subtitle: 'Every unlock records timestamp, browser/device model, and origin.',
+            ),
+          ],
+          maxFormWidth: 460,
+          onBack: () => context.go('/welcome'),
+          child: SingleChildScrollView(child: pinBody),
+        );
+      }
+
       return Scaffold(
         backgroundColor: AppColors.background,
         body: DedicatedLightSceneBackground(
           tintColor: AppColors.secondarySurface,
-          child: SafeArea(
-            child: Padding(
-              padding: const EdgeInsets.all(24),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Column(
-                    children: [
-                      const SizedBox(height: 20),
-                      const SafiFloatingMotion(
-                        distance: 4,
-                        child: SafiPayAppIcon(size: 64),
-                      ),
-                      const SizedBox(height: 18),
-                      const Text(
-                        'Welcome Back',
-                        style: TextStyle(
-                          fontSize: 25,
-                          fontWeight: FontWeight.w800,
-                          color: AppColors.textPrimary,
-                        ),
-                      ),
-                      const SizedBox(height: 6),
-                      const Text(
-                        'Enter your 6-digit security PIN to unlock SafiPay',
-                        style: TextStyle(fontSize: 13, color: AppColors.textSecondary),
-                      ),
-                      if (_error != null) ...[
-                        const SizedBox(height: 16),
-                        SafiErrorBanner(message: _error!),
-                      ],
-                    ],
-                  ),
-                  SafiPinPad(
-                    pin: _pin,
-                    onDigit: _onPinDigit,
-                    onDelete: () {
-                      if (_pin.isNotEmpty) {
-                        setState(() => _pin = _pin.substring(0, _pin.length - 1));
-                      }
-                    },
-                    onBiometric: _tryBiometricUnlock,
-                  ),
-                  TextButton(
-                    onPressed: () async {
-                      AppSecurity.lockSession();
-                      await SupabaseService().client.auth.signOut();
-                      if (!mounted) return;
-                      setState(() => _showPinUnlock = false);
-                    },
-                    child: const Text(
-                      'Sign In with Another Account',
-                      style: TextStyle(
-                        color: AppColors.primary,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
+          child: SafeArea(child: pinBody),
         ),
       );
     }
 
-    return Scaffold(
-      backgroundColor: AppColors.background,
-      appBar: AppBar(
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back_rounded),
-          onPressed: () => context.go('/welcome'),
-        ),
-        title: const Row(
-          mainAxisSize: MainAxisSize.min,
+    final loginFormContent = SingleChildScrollView(
+      padding: const EdgeInsets.all(24),
+      child: Form(
+        key: _formKey,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            SafiPayBrandMark(size: 24, showContainer: false),
-            SizedBox(width: 8),
-            Text('Sign In'),
-          ],
-        ),
-      ),
-      body: DedicatedLightSceneBackground(
-        tintColor: AppColors.secondarySurface,
-        child: SafeArea(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(24),
-            child: Form(
-              key: _formKey,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
                   const SizedBox(height: 6),
                   Center(
                     child: SafiFloatingMotion(
@@ -484,10 +493,13 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                             ),
                           ),
                           const SizedBox(height: 10),
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          Wrap(
+                            alignment: WrapAlignment.spaceBetween,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            runSpacing: 4,
                             children: [
                               Row(
+                                mainAxisSize: MainAxisSize.min,
                                 children: [
                                   Checkbox(
                                     value: _rememberDevice,
@@ -629,17 +641,75 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     children: [
                       Icon(Icons.lock_outline_rounded, size: 13, color: AppColors.textMuted),
                       SizedBox(width: 5),
-                      Text(
-                        'Protected by 256-bit encryption & SafiPay PIN Vault',
-                        style: TextStyle(fontSize: 11, color: AppColors.textMuted),
+                      Flexible(
+                        child: Text(
+                          'Protected by 256-bit encryption & SafiPay PIN Vault',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(fontSize: 11, color: AppColors.textMuted),
+                        ),
                       ),
                     ],
                   ),
                 ],
               ),
             ),
+          );
+
+    if (isDesktop) {
+      return DesktopAuthSplitShell(
+        badge: 'SECURE WEB BANKING ACCESS',
+        headline: 'Sign In to Your\nSafiPay Account.',
+        subtitle:
+            'Access your USD ledger, permanent USDT & USDC vault addresses, and virtual Visa cards seamlessly from desktop or mobile.',
+        leftShowcase: const DesktopEmeraldVisaPreview(),
+        highlights: const [
+          DesktopTrustItem(
+            icon: Icons.mark_email_read_outlined,
+            title: 'Password or 6-Digit Email OTP',
+            subtitle: 'Flexible email-verified authentication powered by SafiPay Security.',
+          ),
+          DesktopTrustItem(
+            icon: Icons.shield_outlined,
+            title: 'Zero-Float Ledger & R2 Compliance',
+            subtitle: 'Every financial movement is protected by server-side cryptographic checks.',
+          ),
+        ],
+        maxFormWidth: 500,
+        onBack: () => context.go('/welcome'),
+        topRightAction: TextButton(
+          onPressed: () => context.go('/auth/register'),
+          child: const Text(
+            'New here? Create Account',
+            style: TextStyle(
+              color: AppColors.primary,
+              fontWeight: FontWeight.w800,
+              fontSize: 13,
+            ),
           ),
         ),
+        child: loginFormContent,
+      );
+    }
+
+    return Scaffold(
+      backgroundColor: AppColors.background,
+      appBar: AppBar(
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back_rounded),
+          onPressed: () => context.go('/welcome'),
+        ),
+        title: const Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            SafiPayBrandMark(size: 24, showContainer: false),
+            SizedBox(width: 8),
+            Text('Sign In'),
+          ],
+        ),
+      ),
+      body: DedicatedLightSceneBackground(
+        tintColor: AppColors.secondarySurface,
+        child: SafeArea(child: loginFormContent),
       ),
     );
   }

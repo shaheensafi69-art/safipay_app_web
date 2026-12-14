@@ -17,6 +17,7 @@ import '../../../core/validators/app_validators.dart';
 import '../../../shared/models/models.dart';
 import '../../../shared/services/app_providers.dart';
 import '../../../shared/widgets/country_picker.dart';
+import '../../../shared/widgets/desktop_app_shell.dart';
 import '../../../shared/widgets/qr_scanner_sheet.dart';
 import '../../../shared/widgets/safipay_components.dart';
 import '../../../shared/widgets/safipay_illustrations.dart';
@@ -375,66 +376,78 @@ class _SendToSafiUserScreenState extends ConsumerState<SendToSafiUserScreen> {
       ),
       body: SafeArea(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(20, 12, 20, 32),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              // 3-Mode Claymorphic Switcher (SafiPay P2P | Crypto | To Visa Card)
-              SafiClayContainer(
-                radius: 22,
-                padding: const EdgeInsets.all(6),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: _SendModeTabButton(
-                        label: 'SafiPay',
-                        icon: Icons.bolt_rounded,
-                        selected: _activeTab == 0,
-                        onTap: () => setState(() {
-                          _activeTab = 0;
-                          _error = null;
-                        }),
-                      ),
-                    ),
-                    const SizedBox(width: 5),
-                    Expanded(
-                      child: _SendModeTabButton(
-                        label: 'Crypto',
-                        icon: Icons.currency_bitcoin_rounded,
-                        selected: _activeTab == 1,
-                        onTap: () => setState(() {
-                          _activeTab = 1;
-                          _error = null;
-                        }),
-                      ),
-                    ),
-                    const SizedBox(width: 5),
-                    Expanded(
-                      child: _SendModeTabButton(
-                        label: 'To Visa Card',
-                        icon: Icons.credit_card_rounded,
-                        selected: _activeTab == 2,
-                        onTap: () => setState(() {
-                          _activeTab = 2;
-                          _error = null;
-                        }),
-                      ),
-                    ),
-                  ],
-                ),
+          padding: EdgeInsets.fromLTRB(
+            isDesktopAppViewport(context) ? 28 : 20,
+            isDesktopAppViewport(context) ? 22 : 12,
+            isDesktopAppViewport(context) ? 28 : 20,
+            32,
+          ),
+          child: Center(
+            child: ConstrainedBox(
+              constraints: BoxConstraints(
+                maxWidth: isDesktopAppViewport(context) ? 760 : double.infinity,
               ),
-              const SizedBox(height: 18),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  // 3-Mode Claymorphic Switcher (SafiPay P2P | Crypto | To Visa Card)
+                  SafiClayContainer(
+                    radius: 22,
+                    padding: const EdgeInsets.all(6),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: _SendModeTabButton(
+                            label: 'SafiPay',
+                            icon: Icons.bolt_rounded,
+                            selected: _activeTab == 0,
+                            onTap: () => setState(() {
+                              _activeTab = 0;
+                              _error = null;
+                            }),
+                          ),
+                        ),
+                        const SizedBox(width: 5),
+                        Expanded(
+                          child: _SendModeTabButton(
+                            label: 'Crypto',
+                            icon: Icons.currency_bitcoin_rounded,
+                            selected: _activeTab == 1,
+                            onTap: () => setState(() {
+                              _activeTab = 1;
+                              _error = null;
+                            }),
+                          ),
+                        ),
+                        const SizedBox(width: 5),
+                        Expanded(
+                          child: _SendModeTabButton(
+                            label: 'To Visa Card',
+                            icon: Icons.credit_card_rounded,
+                            selected: _activeTab == 2,
+                            onTap: () => setState(() {
+                              _activeTab = 2;
+                              _error = null;
+                            }),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 18),
 
-              AnimatedSwitcher(
-                duration: const Duration(milliseconds: 240),
-                switchInCurve: Curves.easeOutCubic,
-                child: _activeTab == 0
-                    ? _buildP2pTab(recipientsAsync)
-                    : (_activeTab == 1
-                        ? _buildCryptoTab(settings, withdrawalsAsync)
-                        : _buildVisaCardTab(settings)),
+                  AnimatedSwitcher(
+                    duration: const Duration(milliseconds: 240),
+                    switchInCurve: Curves.easeOutCubic,
+                    child: _activeTab == 0
+                        ? _buildP2pTab(recipientsAsync)
+                        : (_activeTab == 1
+                            ? _buildCryptoTab(settings, withdrawalsAsync)
+                            : _buildVisaCardTab(settings)),
+                  ),
+                ],
               ),
-            ],
+            ),
           ),
         ),
       ),

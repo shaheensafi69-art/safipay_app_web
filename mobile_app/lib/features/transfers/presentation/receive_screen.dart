@@ -16,6 +16,7 @@ import '../../../core/routing/deep_link_parser.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../shared/models/models.dart';
 import '../../../shared/services/app_providers.dart';
+import '../../../shared/widgets/desktop_app_shell.dart';
 import '../../../shared/widgets/safipay_components.dart';
 
 class ReceiveMoneyScreen extends ConsumerStatefulWidget {
@@ -217,8 +218,21 @@ class _ReceiveMoneyScreenState extends ConsumerState<ReceiveMoneyScreen> {
           ref.invalidate(recipientsProvider);
         },
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(20, 12, 20, 36),
+          padding: EdgeInsets.fromLTRB(
+            isDesktopAppViewport(context) ? 28 : 20,
+            isDesktopAppViewport(context) ? 22 : 12,
+            isDesktopAppViewport(context) ? 28 : 20,
+            36,
+          ),
           children: [
+            Center(
+              child: ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxWidth: isDesktopAppViewport(context) ? 760 : double.infinity,
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
             // 1. Personal Camera-Ready QR Code with Centered Profile Avatar
             profileAsync.when(
               loading: () => const SafiClayContainer(
@@ -1169,6 +1183,10 @@ class _ReceiveMoneyScreenState extends ConsumerState<ReceiveMoneyScreen> {
                   }).toList(),
                 );
               },
+            ),
+                  ],
+                ),
+              ),
             ),
           ],
         ),

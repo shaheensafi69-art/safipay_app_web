@@ -21,6 +21,7 @@ import '../../../shared/models/country_data.dart';
 import '../../../shared/models/models.dart';
 import '../../../shared/services/app_providers.dart';
 import '../../../shared/widgets/country_picker.dart';
+import '../../../shared/widgets/desktop_app_shell.dart';
 import '../../../shared/widgets/safipay_components.dart';
 import '../../../shared/widgets/safipay_illustrations.dart';
 
@@ -89,6 +90,307 @@ class ProfileOverviewScreen extends ConsumerWidget {
         : (metaTag?.isNotEmpty == true ? metaTag! : 'safi_user');
     final kycStatus = profile?.kycStatus ?? 'UNVERIFIED';
     final countryIso = profile?.countryCode ?? 'AF';
+    final isDesktop = isDesktopAppViewport(context);
+
+    final identityCard = SafiClayContainer(
+      radius: 28,
+      padding: const EdgeInsets.all(20),
+      child: Column(
+        children: [
+          Row(
+            children: [
+              Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  Container(
+                    width: 64,
+                    height: 64,
+                    decoration: BoxDecoration(
+                      gradient: const LinearGradient(
+                        colors: [
+                          Color(0xFF2EA08A),
+                          Color(0xFF173C37),
+                        ],
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                      ),
+                      shape: BoxShape.circle,
+                      border: Border.all(
+                        color: Colors.white,
+                        width: 2.2,
+                      ),
+                      boxShadow: AppShadows.clayPrimaryButton,
+                    ),
+                    child: ClipOval(
+                      child: (profile?.imageUrl != null &&
+                              profile!.imageUrl!.trim().isNotEmpty)
+                          ? Image.network(
+                              profile.imageUrl!,
+                              fit: BoxFit.cover,
+                              errorBuilder: (_, __, ___) => Center(
+                                child: Text(
+                                  fullName.isNotEmpty
+                                      ? fullName[0].toUpperCase()
+                                      : 'S',
+                                  style: const TextStyle(
+                                    fontSize: 24,
+                                    fontWeight: FontWeight.w800,
+                                    color: Colors.white,
+                                  ),
+                                ),
+                              ),
+                            )
+                          : Center(
+                              child: Text(
+                                fullName.isNotEmpty
+                                    ? fullName[0].toUpperCase()
+                                    : 'S',
+                                style: const TextStyle(
+                                  fontSize: 24,
+                                  fontWeight: FontWeight.w800,
+                                  color: Colors.white,
+                                ),
+                              ),
+                            ),
+                    ),
+                  ),
+                  Positioned(
+                    right: -2,
+                    bottom: -2,
+                    child: CircularCountryFlag(
+                      isoCode: countryIso,
+                      size: 22,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(width: 16),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      fullName,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.textPrimary,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    GestureDetector(
+                      onTap: () {
+                        Clipboard.setData(
+                          ClipboardData(text: '@$tag'),
+                        );
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text(
+                              '@$tag copied to clipboard.',
+                            ),
+                          ),
+                        );
+                      },
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            '@$tag',
+                            style: const TextStyle(
+                              fontSize: 13.5,
+                              color: AppColors.primary,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                          const SizedBox(width: 4),
+                          const Icon(
+                            Icons.copy_rounded,
+                            size: 13,
+                            color: AppColors.primary,
+                          ),
+                        ],
+                      ),
+                    ),
+                    if (email.isNotEmpty) ...[
+                      const SizedBox(height: 3),
+                      Text(
+                        email,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: AppColors.textSecondary,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              SafiStatusBadge.fromStatus(kycStatus),
+            ],
+          ),
+          if (profile?.phone != null && profile!.phone!.trim().isNotEmpty) ...[
+            const SizedBox(height: 14),
+            Container(
+              padding: const EdgeInsets.symmetric(
+                horizontal: 12,
+                vertical: 8,
+              ),
+              decoration: BoxDecoration(
+                color: AppColors.secondarySurface,
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: Row(
+                children: [
+                  const Icon(
+                    Icons.phone_outlined,
+                    size: 15,
+                    color: AppColors.primaryDark,
+                  ),
+                  const SizedBox(width: 8),
+                  Text(
+                    profile.phone!,
+                    style: const TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.primaryDark,
+                    ),
+                  ),
+                  const Spacer(),
+                  Text(
+                    countryIso.toUpperCase(),
+                    style: const TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w800,
+                      color: AppColors.textSecondary,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+
+    final logoutCard = SafiClayContainer(
+      radius: 20,
+      color: AppColors.errorSoft,
+      padding: const EdgeInsets.symmetric(vertical: 16),
+      onTap: () => _confirmLogout(context, ref),
+      child: const Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(Icons.logout_rounded, color: AppColors.error, size: 20),
+          SizedBox(width: 8),
+          Text(
+            'Log Out',
+            style: TextStyle(
+              color: AppColors.error,
+              fontWeight: FontWeight.w800,
+              fontSize: 15,
+            ),
+          ),
+        ],
+      ),
+    );
+
+    final settingsSections = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const _SectionHeader('ACCOUNT'),
+        SafiClayContainer(
+          radius: 24,
+          padding: const EdgeInsets.symmetric(vertical: 4),
+          child: Column(
+            children: [
+              _SettingsTile(
+                icon: Icons.person_outline_rounded,
+                title: 'Personal Information',
+                subtitle: 'Edit phone, address & identity details',
+                onTap: () => context.push('/profile/personal-information'),
+              ),
+              const Divider(height: 1),
+              _SettingsTile(
+                icon: Icons.verified_user_outlined,
+                title: 'Identity Verification (KYC)',
+                trailing: SafiStatusBadge.fromStatus(kycStatus),
+                onTap: () {
+                  if (kycStatus == 'PENDING') {
+                    context.push('/kyc/pending');
+                  } else if (kycStatus == 'APPROVED') {
+                    context.push('/kyc/approved');
+                  } else if (kycStatus == 'REJECTED') {
+                    context.push('/kyc/rejected');
+                  } else {
+                    context.push('/kyc/introduction');
+                  }
+                },
+              ),
+              const Divider(height: 1),
+              _SettingsTile(
+                icon: Icons.shield_outlined,
+                title: 'Security Center',
+                subtitle: 'PIN, Biometrics, Password & Email',
+                onTap: () => context.push('/profile/security'),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 18),
+        const _SectionHeader('PREFERENCES'),
+        SafiClayContainer(
+          radius: 24,
+          padding: const EdgeInsets.symmetric(vertical: 4),
+          child: Column(
+            children: [
+              _SettingsTile(
+                icon: Icons.language_rounded,
+                title: 'Language',
+                subtitle: 'English (US)',
+                onTap: () => context.push('/profile/language'),
+              ),
+              const Divider(height: 1),
+              _SettingsTile(
+                icon: Icons.notifications_none_rounded,
+                title: 'Notification Settings',
+                onTap: () => context.push('/profile/notifications'),
+              ),
+              const Divider(height: 1),
+              _SettingsTile(
+                icon: Icons.privacy_tip_outlined,
+                title: 'Privacy Settings',
+                onTap: () => context.push('/profile/privacy'),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 18),
+        const _SectionHeader('SUPPORT & COMPLIANCE'),
+        SafiClayContainer(
+          radius: 24,
+          padding: const EdgeInsets.symmetric(vertical: 4),
+          child: Column(
+            children: [
+              _SettingsTile(
+                icon: Icons.support_agent_rounded,
+                title: 'Help Center & Support Tickets',
+                onTap: () => context.push('/support'),
+              ),
+              const Divider(height: 1),
+              _SettingsTile(
+                icon: Icons.gavel_rounded,
+                title: 'Legal Center & Fees',
+                subtitle: 'Terms, Privacy, Cardholder Terms & Risk',
+                onTap: () => context.push('/profile/legal'),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
 
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -102,7 +404,12 @@ class ProfileOverviewScreen extends ConsumerWidget {
           },
           child: SingleChildScrollView(
             physics: const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsets.fromLTRB(20, 14, 20, 124),
+            padding: EdgeInsets.fromLTRB(
+              isDesktop ? 28 : 20,
+              isDesktop ? 22 : 14,
+              isDesktop ? 28 : 20,
+              isDesktop ? 36 : 124,
+            ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -147,313 +454,30 @@ class ProfileOverviewScreen extends ConsumerWidget {
                     ),
                   ],
                 ),
-                const SizedBox(height: 18),
-
-                // Claymorphic Account Header Card
-                SafiClayContainer(
-                  radius: 28,
-                  padding: const EdgeInsets.all(20),
-                  child: Column(
-                    children: [
-                      Row(
-                        children: [
-                          Stack(
-                            clipBehavior: Clip.none,
-                            children: [
-                              Container(
-                                width: 64,
-                                height: 64,
-                                decoration: BoxDecoration(
-                                  gradient: const LinearGradient(
-                                    colors: [
-                                      Color(0xFF2EA08A),
-                                      Color(0xFF173C37),
-                                    ],
-                                    begin: Alignment.topLeft,
-                                    end: Alignment.bottomRight,
-                                  ),
-                                  shape: BoxShape.circle,
-                                  border: Border.all(
-                                    color: Colors.white,
-                                    width: 2.2,
-                                  ),
-                                  boxShadow: AppShadows.clayPrimaryButton,
-                                ),
-                                child: ClipOval(
-                                  child: (profile?.imageUrl != null &&
-                                          profile!.imageUrl!.trim().isNotEmpty)
-                                      ? Image.network(
-                                          profile.imageUrl!,
-                                          fit: BoxFit.cover,
-                                          errorBuilder: (_, __, ___) => Center(
-                                            child: Text(
-                                              fullName.isNotEmpty
-                                                  ? fullName[0].toUpperCase()
-                                                  : 'S',
-                                              style: const TextStyle(
-                                                fontSize: 24,
-                                                fontWeight: FontWeight.w800,
-                                                color: Colors.white,
-                                              ),
-                                            ),
-                                          ),
-                                        )
-                                      : Center(
-                                          child: Text(
-                                            fullName.isNotEmpty
-                                                ? fullName[0].toUpperCase()
-                                                : 'S',
-                                            style: const TextStyle(
-                                              fontSize: 24,
-                                              fontWeight: FontWeight.w800,
-                                              color: Colors.white,
-                                            ),
-                                          ),
-                                        ),
-                                ),
-                              ),
-                              Positioned(
-                                right: -2,
-                                bottom: -2,
-                                child: CircularCountryFlag(
-                                  isoCode: countryIso,
-                                  size: 22,
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(width: 16),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  fullName,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
-                                    fontSize: 18,
-                                    fontWeight: FontWeight.w800,
-                                    color: AppColors.textPrimary,
-                                  ),
-                                ),
-                                const SizedBox(height: 4),
-                                GestureDetector(
-                                  onTap: () {
-                                    Clipboard.setData(
-                                      ClipboardData(text: '@$tag'),
-                                    );
-                                    ScaffoldMessenger.of(context).showSnackBar(
-                                      SnackBar(
-                                        content: Text(
-                                          '@$tag copied to clipboard.',
-                                        ),
-                                      ),
-                                    );
-                                  },
-                                  child: Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      Text(
-                                        '@$tag',
-                                        style: const TextStyle(
-                                          fontSize: 13.5,
-                                          color: AppColors.primary,
-                                          fontWeight: FontWeight.w800,
-                                        ),
-                                      ),
-                                      const SizedBox(width: 4),
-                                      const Icon(
-                                        Icons.copy_rounded,
-                                        size: 13,
-                                        color: AppColors.primary,
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                                if (email.isNotEmpty) ...[
-                                  const SizedBox(height: 3),
-                                  Text(
-                                    email,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(
-                                      fontSize: 12,
-                                      color: AppColors.textSecondary,
-                                    ),
-                                  ),
-                                ],
-                              ],
-                            ),
-                          ),
-                          SafiStatusBadge.fromStatus(kycStatus),
-                        ],
-                      ),
-                      if (profile?.phone != null &&
-                          profile!.phone!.trim().isNotEmpty) ...[
-                        const SizedBox(height: 14),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 12,
-                            vertical: 8,
-                          ),
-                          decoration: BoxDecoration(
-                            color: AppColors.secondarySurface,
-                            borderRadius: BorderRadius.circular(14),
-                          ),
-                          child: Row(
-                            children: [
-                              const Icon(
-                                Icons.phone_outlined,
-                                size: 15,
-                                color: AppColors.primaryDark,
-                              ),
-                              const SizedBox(width: 8),
-                              Text(
-                                profile.phone!,
-                                style: const TextStyle(
-                                  fontSize: 12.5,
-                                  fontWeight: FontWeight.w700,
-                                  color: AppColors.primaryDark,
-                                ),
-                              ),
-                              const Spacer(),
-                              Text(
-                                countryIso.toUpperCase(),
-                                style: const TextStyle(
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w800,
-                                  color: AppColors.textSecondary,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ],
-                  ),
-                ),
                 const SizedBox(height: 20),
 
-                // Account Section
-                const _SectionHeader('ACCOUNT'),
-                SafiClayContainer(
-                  radius: 24,
-                  padding: const EdgeInsets.symmetric(vertical: 4),
-                  child: Column(
-                    children: [
-                      _SettingsTile(
-                        icon: Icons.person_outline_rounded,
-                        title: 'Personal Information',
-                        subtitle: 'Edit phone, address & identity details',
-                        onTap: () =>
-                            context.push('/profile/personal-information'),
-                      ),
-                      const Divider(height: 1),
-                      _SettingsTile(
-                        icon: Icons.verified_user_outlined,
-                        title: 'Identity Verification (KYC)',
-                        trailing: SafiStatusBadge.fromStatus(kycStatus),
-                        onTap: () {
-                          if (kycStatus == 'PENDING') {
-                            context.push('/kyc/pending');
-                          } else if (kycStatus == 'APPROVED') {
-                            context.push('/kyc/approved');
-                          } else if (kycStatus == 'REJECTED') {
-                            context.push('/kyc/rejected');
-                          } else {
-                            context.push('/kyc/introduction');
-                          }
-                        },
-                      ),
-                      const Divider(height: 1),
-                      _SettingsTile(
-                        icon: Icons.shield_outlined,
-                        title: 'Security Center',
-                        subtitle: 'PIN, Biometrics, Password & Email',
-                        onTap: () => context.push('/profile/security'),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 18),
-
-                // Preferences Section
-                const _SectionHeader('PREFERENCES'),
-                SafiClayContainer(
-                  radius: 24,
-                  padding: const EdgeInsets.symmetric(vertical: 4),
-                  child: Column(
-                    children: [
-                      _SettingsTile(
-                        icon: Icons.language_rounded,
-                        title: 'Language',
-                        subtitle: 'English (US)',
-                        onTap: () => context.push('/profile/language'),
-                      ),
-                      const Divider(height: 1),
-                      _SettingsTile(
-                        icon: Icons.notifications_none_rounded,
-                        title: 'Notification Settings',
-                        onTap: () => context.push('/profile/notifications'),
-                      ),
-                      const Divider(height: 1),
-                      _SettingsTile(
-                        icon: Icons.privacy_tip_outlined,
-                        title: 'Privacy Settings',
-                        onTap: () => context.push('/profile/privacy'),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 18),
-
-                // Support & Legal Section
-                const _SectionHeader('SUPPORT & COMPLIANCE'),
-                SafiClayContainer(
-                  radius: 24,
-                  padding: const EdgeInsets.symmetric(vertical: 4),
-                  child: Column(
-                    children: [
-                      _SettingsTile(
-                        icon: Icons.support_agent_rounded,
-                        title: 'Help Center & Support Tickets',
-                        onTap: () => context.push('/support'),
-                      ),
-                      const Divider(height: 1),
-                      _SettingsTile(
-                        icon: Icons.gavel_rounded,
-                        title: 'Legal Center & Fees',
-                        subtitle: 'Terms, Privacy, Cardholder Terms & Risk',
-                        onTap: () => context.push('/profile/legal'),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 22),
-
-                SafiClayContainer(
-                  radius: 20,
-                  color: AppColors.errorSoft,
-                  padding: const EdgeInsets.symmetric(vertical: 16),
-                  onTap: () => _confirmLogout(context, ref),
-                  child: const Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Icon(Icons.logout_rounded,
-                          color: AppColors.error, size: 20),
-                      SizedBox(width: 8),
-                      Text(
-                        'Log Out',
-                        style: TextStyle(
-                          color: AppColors.error,
-                          fontWeight: FontWeight.w800,
-                          fontSize: 15,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
+                if (isDesktop)
+                  DesktopResponsiveColumns(
+                    primaryFlex: 5,
+                    secondaryFlex: 7,
+                    columnGap: 24,
+                    primary: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        identityCard,
+                        const SizedBox(height: 18),
+                        logoutCard,
+                      ],
+                    ),
+                    secondary: settingsSections,
+                  )
+                else ...[
+                  identityCard,
+                  const SizedBox(height: 20),
+                  settingsSections,
+                  const SizedBox(height: 22),
+                  logoutCard,
+                ],
               ],
             ),
           ),
