@@ -3,6 +3,7 @@
 // File: lib/app/app.dart
 // ==============================================================================
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'router/app_router.dart';
@@ -14,7 +15,7 @@ class SafiPayApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp.router(
-      title: 'SafiPay',
+      title: 'SafiPay — Digital Wallet & Virtual Visa Cards',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.lightTheme(),
       locale: const Locale('en', 'US'),
@@ -26,6 +27,30 @@ class SafiPayApp extends StatelessWidget {
         GlobalWidgetsLocalizations.delegate,
         GlobalCupertinoLocalizations.delegate,
       ],
+      builder: (context, child) {
+        if (!kIsWeb || child == null) return child ?? const SizedBox.shrink();
+        final width = MediaQuery.sizeOf(context).width;
+        if (width < 1280) return child;
+        return ColoredBox(
+          color: const Color(0xFFEDF4F1),
+          child: Center(
+            child: Container(
+              constraints: const BoxConstraints(maxWidth: 1280),
+              decoration: BoxDecoration(
+                color: AppColors.background,
+                boxShadow: [
+                  BoxShadow(
+                    color: AppColors.primaryDark.withValues(alpha: 0.08),
+                    blurRadius: 48,
+                    spreadRadius: 4,
+                  ),
+                ],
+              ),
+              child: child,
+            ),
+          ),
+        );
+      },
       routerConfig: AppRouter.router,
     );
   }

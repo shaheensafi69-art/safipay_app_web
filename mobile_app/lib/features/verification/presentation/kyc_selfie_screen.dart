@@ -4,6 +4,7 @@
 // ==============================================================================
 
 import 'dart:io';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -115,7 +116,9 @@ class _KycSelfieScreenState extends ConsumerState<KycSelfieScreen> {
                       ),
                       clipBehavior: Clip.antiAlias,
                       child: selfiePath != null
-                          ? Image.file(File(selfiePath), fit: BoxFit.cover)
+                          ? (kIsWeb
+                              ? Image.network(selfiePath, fit: BoxFit.cover)
+                              : Image.file(File(selfiePath), fit: BoxFit.cover))
                           : const Column(
                               mainAxisAlignment: MainAxisAlignment.center,
                               children: [

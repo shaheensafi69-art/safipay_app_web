@@ -4,6 +4,7 @@
 // ==============================================================================
 
 import 'dart:io';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -149,7 +150,9 @@ class _KycDocumentCaptureScreenState
                   ),
                   clipBehavior: Clip.antiAlias,
                   child: imagePath != null
-                      ? Image.file(File(imagePath), fit: BoxFit.cover, width: double.infinity)
+                      ? (kIsWeb
+                          ? Image.network(imagePath, fit: BoxFit.cover, width: double.infinity)
+                          : Image.file(File(imagePath), fit: BoxFit.cover, width: double.infinity))
                       : Column(
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [

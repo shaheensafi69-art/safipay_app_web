@@ -32,7 +32,7 @@ class AppConfig {
 
   // Ktap B2B Card Issuing (All authenticated KTAP calls go through SafiPay backend)
   static String get backendApiBaseUrl =>
-      dotenv.env['SAFIPAY_API_BASE_URL'] ?? 'https://bustling-pink-squid-88.hostingersite.com';
+      dotenv.env['SAFIPAY_API_BASE_URL'] ?? 'https://adminpanelmanage.safipay.net';
 
   static String get ktapBaseUrl =>
       dotenv.env['KTAP_API_BASE_URL'] ??
