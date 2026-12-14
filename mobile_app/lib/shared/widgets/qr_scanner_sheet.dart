@@ -76,7 +76,7 @@ class SafiScannedQrResult {
             kind: ScannedQrKind.cryptoAddress,
             rawValue: cleaned,
             cryptoAddress: addr,
-            cryptoNetwork: 'TRC20',
+            cryptoNetwork: 'TRON',
             cryptoAsset: 'USDT',
             amount: SafiDeepLink.sanitizeAmount(
               uri.queryParameters['amount'] ?? uri.queryParameters['value'],
@@ -84,8 +84,8 @@ class SafiScannedQrResult {
           );
         }
       }
-      if (sch == 'ethereum' || sch == 'eth' || sch == 'bnb' || sch == 'bsc') {
-        // Handle ethereum:0x1234...@56?value=...
+      if (sch == 'ethereum' || sch == 'eth' || sch == 'polygon' || sch == 'matic') {
+        // Handle ethereum:0x1234...@137?value=...
         final pathPart = uri.path.split('@').first.trim();
         final addr = pathPart.isNotEmpty ? pathPart : uri.host.trim();
         if (_evmRegex.hasMatch(addr)) {
@@ -93,8 +93,8 @@ class SafiScannedQrResult {
             kind: ScannedQrKind.cryptoAddress,
             rawValue: cleaned,
             cryptoAddress: addr,
-            cryptoNetwork: (sch == 'bnb' || sch == 'bsc') ? 'BEP20' : 'ERC20',
-            cryptoAsset: 'USDT',
+            cryptoNetwork: 'POLYGON',
+            cryptoAsset: 'USDC',
             amount: SafiDeepLink.sanitizeAmount(
               uri.queryParameters['amount'],
             ),
@@ -109,7 +109,7 @@ class SafiScannedQrResult {
         kind: ScannedQrKind.cryptoAddress,
         rawValue: cleaned,
         cryptoAddress: cleaned,
-        cryptoNetwork: 'TRC20',
+        cryptoNetwork: 'TRON',
         cryptoAsset: 'USDT',
       );
     }
@@ -118,8 +118,8 @@ class SafiScannedQrResult {
         kind: ScannedQrKind.cryptoAddress,
         rawValue: cleaned,
         cryptoAddress: cleaned,
-        cryptoNetwork: 'BEP20',
-        cryptoAsset: 'USDT',
+        cryptoNetwork: 'POLYGON',
+        cryptoAsset: 'USDC',
       );
     }
 

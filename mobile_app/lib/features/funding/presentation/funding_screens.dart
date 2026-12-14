@@ -303,8 +303,10 @@ class CryptoNetworkScreen extends ConsumerStatefulWidget {
 }
 
 class _CryptoNetworkScreenState extends ConsumerState<CryptoNetworkScreen> {
-  String _network = 'TRC20';
   final _amountCtrl = TextEditingController(text: '100');
+
+  String get _fixedNetwork =>
+      widget.asset.toUpperCase() == 'USDC' ? 'POLYGON' : 'TRON';
 
   @override
   void dispose() {
@@ -314,6 +316,10 @@ class _CryptoNetworkScreenState extends ConsumerState<CryptoNetworkScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final upperAsset = widget.asset.toUpperCase() == 'USDC' ? 'USDC' : 'USDT';
+    final overview = ref.watch(stablecoinWalletProvider).valueOrNull;
+    final routeMeta =
+        overview?.forAsset(upperAsset) ?? StablecoinAssetModel.defaults(upperAsset);
     final settings =
         ref.watch(platformSettingsProvider).valueOrNull ?? const PlatformSettingsModel();
     final feePct = settings.cryptoTopupFeePercent;
@@ -323,7 +329,7 @@ class _CryptoNetworkScreenState extends ConsumerState<CryptoNetworkScreen> {
 
     return Scaffold(
       backgroundColor: AppColors.background,
-      appBar: AppBar(title: Text('Deposit ${widget.asset}')),
+      appBar: AppBar(title: Text('Deposit $upperAsset')),
       body: SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(20),
@@ -331,38 +337,64 @@ class _CryptoNetworkScreenState extends ConsumerState<CryptoNetworkScreen> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               const Text(
-                'Select Blockchain Network',
+                'Dedicated Custodial Network',
                 style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
               ),
               const SizedBox(height: 6),
               Text(
-                'Choose the exact network matching your sending wallet for ${widget.asset}.',
+                upperAsset == 'USDT'
+                    ? 'SafiPay supports USDT exclusively via TRON (TRC-20) to guarantee fast finality and zero cross-chain confusion.'
+                    : 'SafiPay supports Circle Native USDC exclusively on Polygon PoS. Legacy bridged USDC.e is rejected.',
                 style: const TextStyle(fontSize: 13, color: AppColors.textSecondary),
               ),
               const SizedBox(height: 16),
 
               _NetworkTile(
-                selected: _network == 'TRC20',
-                name: 'TRON (TRC20)',
-                minDeposit: '\$10.00 ${widget.asset}',
-                confirmations: '1 confirmation • ~1 min',
-                onTap: () => setState(() => _network = 'TRC20'),
+                selected: true,
+                name: routeMeta.networkDisplayName,
+                minDeposit: '\$${routeMeta.minDeposit} $upperAsset',
+                confirmations:
+                    '${routeMeta.requiredConfirmations} confirmations • ${routeMeta.standard}',
+                onTap: () {},
               ),
               const SizedBox(height: 10),
-              _NetworkTile(
-                selected: _network == 'BEP20',
-                name: 'BNB Smart Chain (BEP20)',
-                minDeposit: '\$10.00 ${widget.asset}',
-                confirmations: '15 confirmations • ~1 min',
-                onTap: () => setState(() => _network = 'BEP20'),
-              ),
-              const SizedBox(height: 10),
-              _NetworkTile(
-                selected: _network == 'ERC20',
-                name: 'Ethereum (ERC20)',
-                minDeposit: '\$25.00 ${widget.asset}',
-                confirmations: '12 confirmations • ~3 min',
-                onTap: () => setState(() => _network = 'ERC20'),
+              SafiClayContainer(
+                radius: 20,
+                padding: const EdgeInsets.all(14),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Verified Token Contract (${routeMeta.standard})',
+                      style: const TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.textMuted,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    SelectableText(
+                      routeMeta.contractAddress,
+                      style: const TextStyle(
+                        fontFamily: 'monospace',
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.primaryDark,
+                      ),
+                    ),
+                    if (upperAsset == 'USDC') ...[
+                      const SizedBox(height: 6),
+                      const Text(
+                        'Warning: Send ONLY Circle Native USDC. Bridged USDC.e (0x2791...) is automatically blocked.',
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.warning,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
               ),
               const SizedBox(height: 22),
 
@@ -382,7 +414,7 @@ class _CryptoNetworkScreenState extends ConsumerState<CryptoNetworkScreen> {
                       keyboardType: const TextInputType.numberWithOptions(decimal: true),
                       onChanged: (_) => setState(() {}),
                       decoration: InputDecoration(
-                        labelText: 'Planned Deposit Amount (${widget.asset})',
+                        labelText: 'Planned Deposit Amount ($upperAsset)',
                         prefixText: '\$ ',
                       ),
                     ),
@@ -391,7 +423,7 @@ class _CryptoNetworkScreenState extends ConsumerState<CryptoNetworkScreen> {
                     const SizedBox(height: 8),
                     _FeeRow('SafiPay Fee (${feePct.toStringAsFixed(2)}%)', '-${AppFormatters.usd(safipayFee)}', isNegative: true),
                     const SizedBox(height: 8),
-                    _FeeRow('Conversion Rate', '1 ${widget.asset} = \$1.00 USD'),
+                    _FeeRow('Conversion Rate', '1 $upperAsset = \$1.00 USD'),
                     const Divider(height: 22),
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -417,10 +449,10 @@ class _CryptoNetworkScreenState extends ConsumerState<CryptoNetworkScreen> {
               const SizedBox(height: 24),
 
               SafiClayButton(
-                label: 'Show Deposit Address',
+                label: 'Show Permanent Address',
                 icon: Icons.qr_code_2_rounded,
                 onPressed: () => context.push(
-                  '/funding/address?asset=${widget.asset}&network=$_network',
+                  '/funding/address?asset=$upperAsset&network=$_fixedNetwork',
                 ),
               ),
             ],
@@ -517,153 +549,258 @@ class DepositAddressScreen extends ConsumerWidget {
     required this.network,
   });
 
-  static const _addresses = {
-    'TRC20': 'TYDjs83kWxL92kPz81mN90q1aVb4sQwErT',
-    'BEP20': '0x71C0A842E278B3d348a203f7e53f19119B912345',
-    'ERC20': '0x71C0A842E278B3d348a203f7e53f19119B912345',
-  };
-
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final address = _addresses[network] ?? _addresses['TRC20']!;
-    final minAmount = network == 'ERC20' ? '25.00' : '10.00';
+    final upperAsset = asset.toUpperCase() == 'USDC' ? 'USDC' : 'USDT';
+    final walletAsync = ref.watch(stablecoinWalletProvider);
+    final overview = walletAsync.valueOrNull;
+    final assetInfo =
+        overview?.forAsset(upperAsset) ?? StablecoinAssetModel.defaults(upperAsset);
+    final address = assetInfo.depositAddress;
+    final isLoading = walletAsync.isLoading && overview == null;
 
     return Scaffold(
       backgroundColor: AppColors.background,
-      appBar: AppBar(title: Text('$asset ($network) Deposit')),
+      appBar: AppBar(
+        title: Text('$upperAsset (${assetInfo.networkKey}) Deposit'),
+        actions: [
+          IconButton(
+            tooltip: 'Refresh Address',
+            onPressed: () => ref.invalidate(stablecoinWalletProvider),
+            icon: const Icon(Icons.refresh_rounded),
+          ),
+        ],
+      ),
       body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(20),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              SafiClayContainer(
-                radius: 28,
-                padding: const EdgeInsets.all(24),
-                child: Column(
-                  children: [
-                    SafiStatusBadge(
-                      label: '$asset • $network NETWORK',
-                      textColor: AppColors.primary,
-                      bgColor: AppColors.secondarySurface,
-                    ),
-                    const SizedBox(height: 20),
-                    SafiFloatingMotion(
-                      distance: 4,
-                      child: Container(
-                        padding: const EdgeInsets.all(14),
-                        decoration: BoxDecoration(
-                          color: AppColors.white,
-                          borderRadius: BorderRadius.circular(22),
-                          border: Border.all(color: AppColors.secondarySurface, width: 2),
-                          boxShadow: AppShadows.claySurface,
-                        ),
-                        child: QrImageView(
-                          data: address,
-                          size: 184,
-                          backgroundColor: Colors.white,
-                        ),
+        child: RefreshIndicator(
+          color: AppColors.primary,
+          onRefresh: () async {
+            ref.invalidate(stablecoinWalletProvider);
+            await ref.read(stablecoinWalletProvider.future);
+          },
+          child: SingleChildScrollView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: const EdgeInsets.all(20),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                SafiClayContainer(
+                  radius: 28,
+                  padding: const EdgeInsets.all(24),
+                  child: Column(
+                    children: [
+                      SafiStatusBadge(
+                        label: '$upperAsset • ${assetInfo.networkDisplayName.toUpperCase()}',
+                        textColor: AppColors.primary,
+                        bgColor: AppColors.secondarySurface,
                       ),
-                    ),
-                    const SizedBox(height: 20),
-                    const Text(
-                      'Wallet Deposit Address',
-                      style: TextStyle(fontSize: 12, color: AppColors.textMuted),
-                    ),
-                    const SizedBox(height: 6),
-                    Container(
-                      padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(
-                        color: AppColors.background,
-                        borderRadius: BorderRadius.circular(14),
-                        border: Border.all(color: AppColors.border),
-                      ),
-                      child: SelectableText(
-                        address,
-                        textAlign: TextAlign.center,
-                        style: const TextStyle(
-                          fontFamily: 'monospace',
-                          fontSize: 13,
-                          fontWeight: FontWeight.w700,
-                          color: AppColors.textPrimary,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                    SafiClayButton(
-                      onPressed: () {
-                        Clipboard.setData(ClipboardData(text: address));
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(
-                            content: Text('Deposit address copied to clipboard'),
-                            backgroundColor: AppColors.success,
+                      const SizedBox(height: 10),
+                      if (overview != null)
+                        Text(
+                          overview.environment == 'mainnet'
+                              ? 'Production Permanent Address • ${assetInfo.standard}'
+                              : 'Testnet Verification Mode • ${assetInfo.standard}',
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w700,
+                            color: overview.environment == 'mainnet'
+                                ? AppColors.success
+                                : AppColors.warning,
                           ),
-                        );
-                      },
-                      icon: Icons.copy_rounded,
-                      label: 'Copy Deposit Address',
-                    ),
-                  ],
+                        ),
+                      const SizedBox(height: 18),
+                      if (isLoading) ...[
+                        const Padding(
+                          padding: EdgeInsets.symmetric(vertical: 42),
+                          child: CircularProgressIndicator(color: AppColors.primary),
+                        ),
+                        const Text(
+                          'Loading your permanent custodial deposit address...',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(fontSize: 13, color: AppColors.textSecondary),
+                        ),
+                      ] else if (address == null || address.isEmpty) ...[
+                        Container(
+                          width: 68,
+                          height: 68,
+                          decoration: BoxDecoration(
+                            color: AppColors.warningSoft,
+                            borderRadius: BorderRadius.circular(22),
+                          ),
+                          child: const Icon(
+                            Icons.hourglass_top_rounded,
+                            color: AppColors.warning,
+                            size: 34,
+                          ),
+                        ),
+                        const SizedBox(height: 16),
+                        const Text(
+                          'Address Provisioning Pending',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontSize: 17,
+                            fontWeight: FontWeight.w800,
+                            color: AppColors.textPrimary,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          overview?.provisioningNote?.isNotEmpty == true
+                              ? overview!.provisioningNote!
+                              : 'Your dedicated MPC deposit address is waiting to be provisioned by SafiPay Treasury Engine. Never send funds until a verified permanent address appears below.',
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                            fontSize: 12.5,
+                            color: AppColors.textSecondary,
+                            height: 1.45,
+                          ),
+                        ),
+                        const SizedBox(height: 18),
+                        SafiClayButton(
+                          label: 'Provision / Retry Address',
+                          icon: Icons.sync_rounded,
+                          onPressed: () => ref.invalidate(stablecoinWalletProvider),
+                        ),
+                      ] else ...[
+                        SafiFloatingMotion(
+                          distance: 4,
+                          child: Container(
+                            padding: const EdgeInsets.all(14),
+                            decoration: BoxDecoration(
+                              color: AppColors.white,
+                              borderRadius: BorderRadius.circular(22),
+                              border: Border.all(color: AppColors.secondarySurface, width: 2),
+                              boxShadow: AppShadows.claySurface,
+                            ),
+                            child: QrImageView(
+                              data: address,
+                              size: 184,
+                              backgroundColor: Colors.white,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 20),
+                        Text(
+                          'Permanent Personal $upperAsset Address',
+                          style: const TextStyle(fontSize: 12, color: AppColors.textMuted),
+                        ),
+                        const SizedBox(height: 6),
+                        Container(
+                          padding: const EdgeInsets.all(12),
+                          decoration: BoxDecoration(
+                            color: AppColors.background,
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(color: AppColors.border),
+                          ),
+                          child: SelectableText(
+                            address,
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(
+                              fontFamily: 'monospace',
+                              fontSize: 13,
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.textPrimary,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 14),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                          decoration: BoxDecoration(
+                            color: AppColors.secondarySurface,
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: Text(
+                            'Token Contract: ${assetInfo.contractAddress}',
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(
+                              fontFamily: 'monospace',
+                              fontSize: 10.5,
+                              fontWeight: FontWeight.w600,
+                              color: AppColors.primaryDark,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 16),
+                        SafiClayButton(
+                          onPressed: () {
+                            Clipboard.setData(ClipboardData(text: address));
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(
+                                content: Text('Permanent deposit address copied to clipboard'),
+                                backgroundColor: AppColors.success,
+                              ),
+                            );
+                          },
+                          icon: Icons.copy_rounded,
+                          label: 'Copy Deposit Address',
+                        ),
+                      ],
+                    ],
+                  ),
                 ),
-              ),
-              const SizedBox(height: 16),
+                const SizedBox(height: 16),
 
-              // Warning Banner
-              Container(
-                padding: const EdgeInsets.all(14),
-                decoration: BoxDecoration(
-                  color: AppColors.warningSoft,
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: AppColors.warning.withValues(alpha: 0.4)),
-                ),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Icon(Icons.warning_amber_rounded, color: AppColors.warning, size: 20),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Text(
-                        'Only send $asset via the $network network. Minimum deposit is $minAmount $asset. Sending unsupported tokens or using another network may result in permanent loss.',
-                        style: const TextStyle(
-                          fontSize: 12,
-                          color: AppColors.textPrimary,
-                          height: 1.4,
+                // Warning Banner
+                Container(
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    color: AppColors.warningSoft,
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: AppColors.warning.withValues(alpha: 0.4)),
+                  ),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Icon(Icons.warning_amber_rounded, color: AppColors.warning, size: 20),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          upperAsset == 'USDC'
+                              ? 'Send ONLY Circle Native USDC on Polygon PoS (min \$${assetInfo.minDeposit}, ${assetInfo.requiredConfirmations} confirmations). Bridged USDC.e and other networks will not be credited.'
+                              : 'Send ONLY USDT on TRON (${assetInfo.standard}, min \$${assetInfo.minDeposit}, ${assetInfo.requiredConfirmations} confirmations). Sending other tokens or networks may result in permanent loss.',
+                          style: const TextStyle(
+                            fontSize: 12,
+                            color: AppColors.textPrimary,
+                            height: 1.4,
+                          ),
                         ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
-              ),
-              const SizedBox(height: 16),
+                const SizedBox(height: 16),
 
-              // Screen 33: Deposit Processing Pipeline Status
-              SafiCardContainer(
-                padding: const EdgeInsets.all(18),
-                child: const Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Automatic Deposit Confirmation Pipeline',
-                      style: TextStyle(fontWeight: FontWeight.w800, fontSize: 14),
-                    ),
-                    SizedBox(height: 14),
-                    _PipelineStep('1. Pending', 'Blockchain transfer detected by deposit listener.', true),
-                    _PipelineStep('2. Confirming', 'Waiting for required network confirmations.', false),
-                    _PipelineStep('3. Processing', 'Applying fee schedule & posting double-entry credit.', false),
-                    _PipelineStep('4. Completed', 'Net USD credited directly to your SafiPay wallet.', false),
-                  ],
+                // Screen 33: Deposit Processing Pipeline Status
+                SafiCardContainer(
+                  padding: const EdgeInsets.all(18),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'Automatic Deposit Confirmation Pipeline',
+                        style: TextStyle(fontWeight: FontWeight.w800, fontSize: 14),
+                      ),
+                      const SizedBox(height: 14),
+                      const _PipelineStep('1. Detected & Pending', 'Tatum webhook detects transfer and verifies on-chain.', true),
+                      _PipelineStep('2. Finality (${assetInfo.requiredConfirmations} Blocks)', 'Waiting for irreversible blockchain confirmations.', false),
+                      const _PipelineStep('3. Double-Entry Credit', 'Available USDT/USDC ledger credited atomically.', false),
+                      const _PipelineStep('4. Ready for Withdraw or Card', 'Use balance for external send or instant KTAP Visa top-up.', false),
+                    ],
+                  ),
                 ),
-              ),
-              const SizedBox(height: 18),
+                const SizedBox(height: 18),
 
-              OutlinedButton(
-                onPressed: () {
-                  ref.invalidate(depositsProvider);
-                  context.push('/funding/history');
-                },
-                child: const Text('View Deposit History'),
-              ),
-            ],
+                OutlinedButton(
+                  onPressed: () {
+                    ref.invalidate(depositsProvider);
+                    ref.invalidate(stablecoinWalletProvider);
+                    context.push('/funding/history');
+                  },
+                  child: const Text('View Deposit History'),
+                ),
+              ],
+            ),
           ),
         ),
       ),

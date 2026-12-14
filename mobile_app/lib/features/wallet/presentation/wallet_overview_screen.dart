@@ -7,6 +7,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../app/theme/app_theme.dart';
+import '../../../core/api/supabase_service.dart';
+import '../../../core/errors/app_exception.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../shared/models/models.dart';
 import '../../../shared/services/app_providers.dart';
@@ -118,7 +120,9 @@ class WalletOverviewScreen extends ConsumerWidget {
                   balance: '${wallet.usdcAvailable.toStringAsFixed(2)} USDC',
                   icon: Icons.monetization_on_outlined,
                 ),
-                const SizedBox(height: 24),
+                const SizedBox(height: 18),
+                _CustodialStablecoinSection(),
+                const SizedBox(height: 22),
 
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -265,6 +269,283 @@ class _AssetRowCard extends StatelessWidget {
               fontSize: 15,
               fontFeatures: [FontFeature.tabularFigures()],
             ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _CustodialStablecoinSection extends ConsumerWidget {
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final stableAsync = ref.watch(stablecoinWalletProvider);
+    final stable = stableAsync.valueOrNull ??
+        StablecoinWalletOverviewModel.pendingFallback();
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            const Text(
+              'Custodial Stablecoin Vault',
+              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+            ),
+            TextButton.icon(
+              onPressed: () => _openKtapStablecoinBridge(context, ref, stable),
+              icon: const Icon(Icons.credit_card_rounded, size: 16),
+              label: const Text('Fund Visa'),
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        _StablecoinVaultTile(
+          asset: stable.usdt,
+          accentColor: const Color(0xFF10B981),
+          onDeposit: () => context.push('/funding/address?asset=USDT&network=TRON'),
+          onWithdraw: () => context.push('/transfers?tab=crypto'),
+        ),
+        const SizedBox(height: 10),
+        _StablecoinVaultTile(
+          asset: stable.usdc,
+          accentColor: const Color(0xFF2563EB),
+          onDeposit: () => context.push('/funding/address?asset=USDC&network=POLYGON'),
+          onWithdraw: () => context.push('/transfers?tab=crypto'),
+        ),
+      ],
+    );
+  }
+
+  Future<void> _openKtapStablecoinBridge(
+    BuildContext context,
+    WidgetRef ref,
+    StablecoinWalletOverviewModel overview,
+  ) async {
+    String selectedAsset = 'USDT';
+    final amtCtrl = TextEditingController(text: '25.00');
+    bool submitting = false;
+    String? errMsg;
+
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: AppColors.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+      ),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setModalState) {
+          final info = overview.forAsset(selectedAsset);
+          return Padding(
+            padding: EdgeInsets.fromLTRB(
+              20,
+              20,
+              20,
+              MediaQuery.of(ctx).viewInsets.bottom + 24,
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const Text(
+                  'Convert & Fund Visa Card',
+                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  'Transfer available $selectedAsset to your virtual Visa card via backend treasury float.',
+                  style: const TextStyle(fontSize: 12.5, color: AppColors.textSecondary),
+                ),
+                const SizedBox(height: 14),
+                Row(
+                  children: ['USDT', 'USDC'].map((sym) {
+                    final active = selectedAsset == sym;
+                    return Expanded(
+                      child: Padding(
+                        padding: EdgeInsets.only(right: sym == 'USDT' ? 8 : 0),
+                        child: OutlinedButton(
+                          style: OutlinedButton.styleFrom(
+                            backgroundColor: active
+                                ? AppColors.secondarySurface
+                                : Colors.transparent,
+                            side: BorderSide(
+                              color: active ? AppColors.primary : AppColors.border,
+                            ),
+                          ),
+                          onPressed: () => setModalState(() => selectedAsset = sym),
+                          child: Text(
+                            '$sym (${overview.forAsset(sym).availableBalance})',
+                            style: const TextStyle(
+                              fontWeight: FontWeight.w700,
+                              fontSize: 12.5,
+                            ),
+                          ),
+                        ),
+                      ),
+                    );
+                  }).toList(),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: amtCtrl,
+                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                  decoration: InputDecoration(
+                    labelText: 'Amount ($selectedAsset • Available: ${info.availableBalance})',
+                    prefixText: '\$ ',
+                  ),
+                ),
+                if (errMsg != null) ...[
+                  const SizedBox(height: 10),
+                  Text(
+                    errMsg!,
+                    style: const TextStyle(fontSize: 12, color: AppColors.error),
+                  ),
+                ],
+                const SizedBox(height: 16),
+                ElevatedButton(
+                  onPressed: submitting
+                      ? null
+                      : () async {
+                          setModalState(() {
+                            submitting = true;
+                            errMsg = null;
+                          });
+                          try {
+                            await SupabaseService().fundKtapCardFromStablecoin(
+                              sourceAsset: selectedAsset,
+                              sourceAmount: amtCtrl.text.trim(),
+                            );
+                            refreshAllFinancialData(ref);
+                            if (ctx.mounted) Navigator.pop(ctx);
+                            if (context.mounted) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(
+                                  content: Text('Visa card funded from stablecoin balance.'),
+                                  backgroundColor: AppColors.success,
+                                ),
+                              );
+                            }
+                          } catch (e) {
+                            setModalState(() {
+                              submitting = false;
+                              errMsg = AppException.readable(e);
+                            });
+                          }
+                        },
+                  child: Text(submitting ? 'Converting & Loading...' : 'Fund Visa Card Now'),
+                ),
+              ],
+            ),
+          );
+        },
+      ),
+    );
+    amtCtrl.dispose();
+  }
+}
+
+class _StablecoinVaultTile extends StatelessWidget {
+  final StablecoinAssetModel asset;
+  final Color accentColor;
+  final VoidCallback onDeposit;
+  final VoidCallback onWithdraw;
+
+  const _StablecoinVaultTile({
+    required this.asset,
+    required this.accentColor,
+    required this.onDeposit,
+    required this.onWithdraw,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return SafiCardContainer(
+      padding: const EdgeInsets.all(15),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  color: accentColor.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Center(
+                  child: Text(
+                    asset.symbol,
+                    style: TextStyle(
+                      fontWeight: FontWeight.w900,
+                      fontSize: 11,
+                      color: accentColor,
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      '${asset.symbol} • ${asset.networkDisplayName}',
+                      style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14),
+                    ),
+                    Text(
+                      'Pending: ${asset.pendingBalance} • Reserved: ${asset.reservedBalance}',
+                      style: const TextStyle(fontSize: 11, color: AppColors.textSecondary),
+                    ),
+                  ],
+                ),
+              ),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Text(
+                    asset.availableBalance,
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w900,
+                      fontSize: 15,
+                      fontFeatures: [FontFeature.tabularFigures()],
+                    ),
+                  ),
+                  Text(
+                    asset.hasPermanentAddress ? asset.standard : 'Pending MPC',
+                    style: TextStyle(
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.w700,
+                      color: asset.hasPermanentAddress
+                          ? AppColors.success
+                          : AppColors.warning,
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: onDeposit,
+                  icon: const Icon(Icons.qr_code_rounded, size: 16),
+                  label: const Text('Deposit'),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: onWithdraw,
+                  icon: const Icon(Icons.north_east_rounded, size: 16),
+                  label: const Text('Withdraw'),
+                ),
+              ),
+            ],
           ),
         ],
       ),

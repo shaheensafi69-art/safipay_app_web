@@ -1700,4 +1700,169 @@ class SupabaseService {
       }),
     );
   }
+
+  // ===========================================================================
+  // TATUM SMART WALLETS (FIXED: USDT -> TRON TRC-20, USDC -> POLYGON NATIVE)
+  // ===========================================================================
+
+  Future<StablecoinWalletOverviewModel> getStablecoinWalletOverview() async {
+    final user = currentUser;
+    final token = client.auth.currentSession?.accessToken;
+    if (user == null || token == null || token.isEmpty) {
+      return StablecoinWalletOverviewModel.pendingFallback();
+    }
+
+    final uri = Uri.parse('${AppConfig.backendApiBaseUrl}/api/wallet/overview');
+    if (uri.scheme == 'https' || uri.scheme == 'http') {
+      try {
+        final res = await http.get(
+          uri,
+          headers: {
+            'Authorization': 'Bearer $token',
+            'Accept': 'application/json',
+          },
+        ).timeout(const Duration(seconds: 12));
+        if (res.statusCode >= 200 && res.statusCode < 300) {
+          final parsed = jsonDecode(res.body) as Map<String, dynamic>;
+          return StablecoinWalletOverviewModel.fromJson(parsed);
+        }
+      } catch (_) {
+        // Fall through to Supabase permanent address read below
+      }
+    }
+
+    // Fallback direct authenticated read from Supabase tables (read-only, never fabricates addresses)
+    try {
+      final addrs = await client
+          .from('wallet_deposit_addresses')
+          .select('asset_symbol, network_key, contract_address, address, environment')
+          .eq('user_id', user.id);
+      final balances = await client
+          .from('wallet_assets')
+          .select('asset_symbol, network_key, available_balance, pending_balance, reserved_balance, environment')
+          .eq('user_id', user.id);
+      final deposits = await client
+          .from('wallet_deposits')
+          .select()
+          .eq('user_id', user.id)
+          .order('detected_at', ascending: false)
+          .limit(30);
+
+      Map<String, dynamic> buildAsset(String sym) {
+        final def = StablecoinAssetModel.defaults(sym);
+        final a = (addrs as List).whereType<Map>().firstWhere(
+              (r) => r['asset_symbol']?.toString().toUpperCase() == sym,
+              orElse: () => const {},
+            );
+        final b = (balances as List).whereType<Map>().firstWhere(
+              (r) => r['asset_symbol']?.toString().toUpperCase() == sym,
+              orElse: () => const {},
+            );
+        final addrStr = a['address']?.toString().trim();
+        return {
+          'symbol': sym,
+          'networkKey': def.networkKey,
+          'networkDisplayName': def.networkDisplayName,
+          'standard': def.standard,
+          'contractAddress': a['contract_address']?.toString() ?? def.contractAddress,
+          'decimals': 6,
+          'requiredConfirmations': def.requiredConfirmations,
+          'depositAddress': (addrStr != null && addrStr.isNotEmpty) ? addrStr : null,
+          'availableBalance': b['available_balance']?.toString() ?? '0.000000',
+          'pendingBalance': b['pending_balance']?.toString() ?? '0.000000',
+          'reservedBalance': b['reserved_balance']?.toString() ?? '0.000000',
+        };
+      }
+
+      final hasAll = (addrs as List).length >= 2;
+      return StablecoinWalletOverviewModel.fromJson({
+        'environment': addrs.isNotEmpty
+            ? (addrs.first['environment']?.toString() ?? 'testnet')
+            : 'testnet',
+        'provisioningStatus': hasAll ? 'ACTIVE' : 'PENDING',
+        'provisioningNote': hasAll
+            ? null
+            : 'Connect backend MPC provisioning service to activate permanent deposit addresses.',
+        'assets': {
+          'USDT': buildAsset('USDT'),
+          'USDC': buildAsset('USDC'),
+        },
+        'deposits': deposits,
+      });
+    } catch (e) {
+      return StablecoinWalletOverviewModel.pendingFallback(
+        note: AppException.readable(e),
+      );
+    }
+  }
+
+  Future<Map<String, dynamic>> submitStablecoinWithdrawal({
+    required String asset, // USDT | USDC
+    required String destinationAddress,
+    required String amount,
+    String mode = 'submit', // quote | submit
+    String? idempotencyKey,
+  }) async {
+    final token = client.auth.currentSession?.accessToken;
+    if (token == null || token.isEmpty) {
+      throw const AppException('Not authenticated');
+    }
+    final uri = Uri.parse('${AppConfig.backendApiBaseUrl}/api/wallet/withdraw');
+    final res = await http
+        .post(
+          uri,
+          headers: {
+            'Authorization': 'Bearer $token',
+            'Content-Type': 'application/json',
+          },
+          body: jsonEncode({
+            'mode': mode,
+            'asset': asset.toUpperCase(),
+            'destinationAddress': destinationAddress.trim(),
+            'amount': amount.trim(),
+            if (idempotencyKey != null) 'idempotencyKey': idempotencyKey,
+          }),
+        )
+        .timeout(const Duration(seconds: 20));
+    final data = jsonDecode(res.body) as Map<String, dynamic>;
+    if (res.statusCode >= 400) {
+      throw AppException(data['error']?.toString() ?? 'Withdrawal failed');
+    }
+    return data;
+  }
+
+  Future<Map<String, dynamic>> fundKtapCardFromStablecoin({
+    required String sourceAsset, // USDT | USDC
+    required String sourceAmount,
+    String? cardId,
+    String mode = 'execute', // quote | execute
+    String? idempotencyKey,
+  }) async {
+    final token = client.auth.currentSession?.accessToken;
+    if (token == null || token.isEmpty) {
+      throw const AppException('Not authenticated');
+    }
+    final uri = Uri.parse('${AppConfig.backendApiBaseUrl}/api/wallet/ktap-fund');
+    final res = await http
+        .post(
+          uri,
+          headers: {
+            'Authorization': 'Bearer $token',
+            'Content-Type': 'application/json',
+          },
+          body: jsonEncode({
+            'mode': mode,
+            'sourceAsset': sourceAsset.toUpperCase(),
+            'sourceAmount': sourceAmount.trim(),
+            if (cardId != null) 'cardId': cardId,
+            if (idempotencyKey != null) 'idempotencyKey': idempotencyKey,
+          }),
+        )
+        .timeout(const Duration(seconds: 20));
+    final data = jsonDecode(res.body) as Map<String, dynamic>;
+    if (res.statusCode >= 400) {
+      throw AppException(data['error']?.toString() ?? 'Card funding failed');
+    }
+    return data;
+  }
 }

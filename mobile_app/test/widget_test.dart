@@ -30,6 +30,7 @@ import 'package:safipay_app/features/transfers/presentation/receive_screen.dart'
 import 'package:safipay_app/features/transfers/presentation/transfer_screens.dart';
 import 'package:safipay_app/features/verification/presentation/kyc_status_screens.dart';
 import 'package:safipay_app/features/visa_direct/presentation/visa_direct_screens.dart';
+import 'package:safipay_app/features/wallet/presentation/wallet_overview_screen.dart';
 import 'package:safipay_app/shared/models/country_data.dart';
 import 'package:safipay_app/shared/models/models.dart';
 import 'package:safipay_app/shared/services/app_providers.dart';
@@ -1104,12 +1105,12 @@ TELEGRAM_ADMIN_CHAT_IDS=5195615040, 123456789
     expect(find.text('Dinner'), findsOneWidget);
     expect(find.byIcon(Icons.qr_code_scanner_rounded), findsAtLeastNWidgets(1));
 
-    // Switch to Crypto Send tab & verify USDT/USDC + TRC20/BEP20/ERC20 + QR Scan UI
+    // Switch to Crypto Send tab & verify fixed USDT TRON / USDC Polygon + QR Scan UI
     await tester.tap(find.text('Crypto'));
     await tester.pumpAndSettle();
     expect(find.text('Send Crypto On-Chain'), findsOneWidget);
     expect(find.text('USDT • Tether'), findsOneWidget);
-    expect(find.text('TRON (TRC20)'), findsOneWidget);
+    expect(find.text('TRON Mainnet (TRC-20)'), findsOneWidget);
     expect(find.text('Scan Address QR'), findsOneWidget);
     await tester.scrollUntilVisible(
       find.text('Authorize & Send USDT'),
@@ -1132,7 +1133,8 @@ TELEGRAM_ADMIN_CHAT_IDS=5195615040, 123456789
       'tron:TQn9Y2khEsLJW1ChVWFMSMeRDow5KcbLSE?amount=75',
     );
     expect(tronRes.kind, ScannedQrKind.cryptoAddress);
-    expect(tronRes.cryptoNetwork, 'TRC20');
+    expect(tronRes.cryptoNetwork, 'TRON');
+    expect(tronRes.cryptoAsset, 'USDT');
     expect(tronRes.cryptoAddress, 'TQn9Y2khEsLJW1ChVWFMSMeRDow5KcbLSE');
     expect(tronRes.amount, '75');
 
@@ -1140,7 +1142,8 @@ TELEGRAM_ADMIN_CHAT_IDS=5195615040, 123456789
       '0x71C7656EC7ab88b098defB751B7401B5f6d8976F',
     );
     expect(evmRes.kind, ScannedQrKind.cryptoAddress);
-    expect(evmRes.cryptoNetwork, 'BEP20');
+    expect(evmRes.cryptoNetwork, 'POLYGON');
+    expect(evmRes.cryptoAsset, 'USDC');
     expect(evmRes.cryptoAddress, '0x71C7656EC7ab88b098defB751B7401B5f6d8976F');
 
     // Verify VirtualCardModel parses legacy public.cards schema cleanly
@@ -1237,5 +1240,116 @@ TELEGRAM_ADMIN_CHAT_IDS=5195615040, 123456789
     await tester.pump();
     expect(find.text('Done'), findsOneWidget);
     expect(find.text('Approve'), findsNothing);
+  });
+
+  testWidgets('Fixed TRON/Polygon deposit screens, pending state & Custodial Stablecoin Vault render cleanly', (tester) async {
+    final activeOverview = StablecoinWalletOverviewModel.fromJson({
+      'environment': 'testnet',
+      'provisioningStatus': 'ACTIVE',
+      'assets': {
+        'USDT': {
+          'symbol': 'USDT',
+          'networkKey': 'TRON',
+          'networkDisplayName': 'TRON Nile Testnet (TRC-20)',
+          'standard': 'TRC-20',
+          'contractAddress': 'TXYZopYRdj2D9XRtbG411XZZ3kM5VkAeBf',
+          'requiredConfirmations': 10,
+          'minDeposit': '5.000000',
+          'depositAddress': 'TQn9Y2khEsLJW1ChVWFMSMeRDow5KcbLSE',
+          'availableBalance': '142.500000',
+          'pendingBalance': '10.000000',
+          'reservedBalance': '0.000000',
+        },
+        'USDC': {
+          'symbol': 'USDC',
+          'networkKey': 'POLYGON',
+          'networkDisplayName': 'Polygon Amoy Testnet (USDC)',
+          'standard': 'ERC-20',
+          'contractAddress': '0x41E94Eb019C0762f9Bfcf9Fb1E58725BfB0e7582',
+          'requiredConfirmations': 12,
+          'minDeposit': '5.000000',
+          'depositAddress': null,
+          'availableBalance': '88.000000',
+          'pendingBalance': '0.000000',
+          'reservedBalance': '5.000000',
+        },
+      },
+    });
+
+    // 1. USDT fixed network screen shows TRON only (no BEP20/ERC20)
+    await tester.pumpWidget(
+      ProviderScope(
+        key: UniqueKey(),
+        overrides: [
+          stablecoinWalletProvider.overrideWith((ref) async => activeOverview),
+          platformSettingsProvider.overrideWith((ref) async => const PlatformSettingsModel()),
+        ],
+        child: MaterialApp(
+          theme: AppTheme.lightTheme(useGoogleFonts: false),
+          home: const CryptoNetworkScreen(asset: 'USDT'),
+        ),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 250));
+    expect(find.text('TRON Nile Testnet (TRC-20)'), findsOneWidget);
+    expect(find.textContaining('BEP20'), findsNothing);
+    expect(find.text('Show Permanent Address'), findsOneWidget);
+
+    // 2. Provisioned USDT deposit screen shows permanent address (no hardcoded dummy)
+    await tester.pumpWidget(
+      ProviderScope(
+        key: UniqueKey(),
+        overrides: [
+          stablecoinWalletProvider.overrideWith((ref) async => activeOverview),
+        ],
+        child: MaterialApp(
+          theme: AppTheme.lightTheme(useGoogleFonts: false),
+          home: const DepositAddressScreen(asset: 'USDT', network: 'TRON'),
+        ),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 250));
+    expect(find.text('TQn9Y2khEsLJW1ChVWFMSMeRDow5KcbLSE'), findsOneWidget);
+    expect(find.text('Copy Deposit Address'), findsOneWidget);
+
+    // 3. Unprovisioned USDC deposit screen shows explicit pending state (never fabricates address)
+    await tester.pumpWidget(
+      ProviderScope(
+        key: UniqueKey(),
+        overrides: [
+          stablecoinWalletProvider.overrideWith((ref) async => activeOverview),
+        ],
+        child: MaterialApp(
+          theme: AppTheme.lightTheme(useGoogleFonts: false),
+          home: const DepositAddressScreen(asset: 'USDC', network: 'POLYGON'),
+        ),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 250));
+    expect(find.text('Address Provisioning Pending'), findsOneWidget);
+    expect(find.text('Provision / Retry Address'), findsOneWidget);
+
+    // 4. WalletOverviewScreen shows Custodial Stablecoin Vault balances & Fund Visa CTA
+    await tester.pumpWidget(
+      ProviderScope(
+        key: UniqueKey(),
+        overrides: [
+          walletSummaryProvider.overrideWith(
+            (ref) async => const WalletSummary(usdAvailable: 500.0),
+          ),
+          depositsProvider.overrideWith((ref) async => const []),
+          stablecoinWalletProvider.overrideWith((ref) async => activeOverview),
+        ],
+        child: MaterialApp(
+          theme: AppTheme.lightTheme(useGoogleFonts: false),
+          home: const WalletOverviewScreen(),
+        ),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 250));
+    expect(find.text('Custodial Stablecoin Vault'), findsOneWidget);
+    expect(find.text('Fund Visa'), findsOneWidget);
+    expect(find.text('142.500000'), findsOneWidget);
+    expect(find.text('88.000000'), findsOneWidget);
   });
 }

@@ -989,3 +989,158 @@ class ThreeDsChallengeModel {
 
   bool get isPendingAction => decision == 'PENDING' && !autoApproved && !isExpired;
 }
+
+class StablecoinAssetModel {
+  final String symbol; // USDT | USDC
+  final String networkKey; // TRON | POLYGON
+  final String networkDisplayName;
+  final String standard; // TRC-20 | ERC-20
+  final String contractAddress;
+  final int decimals;
+  final int requiredConfirmations;
+  final String minDeposit;
+  final String minWithdrawal;
+  final String? depositAddress;
+  final String availableBalance;
+  final String pendingBalance;
+  final String reservedBalance;
+  final String? explorerAddressUrl;
+
+  const StablecoinAssetModel({
+    required this.symbol,
+    required this.networkKey,
+    required this.networkDisplayName,
+    required this.standard,
+    required this.contractAddress,
+    this.decimals = 6,
+    required this.requiredConfirmations,
+    this.minDeposit = '5.000000',
+    this.minWithdrawal = '10.000000',
+    this.depositAddress,
+    this.availableBalance = '0.000000',
+    this.pendingBalance = '0.000000',
+    this.reservedBalance = '0.000000',
+    this.explorerAddressUrl,
+  });
+
+  factory StablecoinAssetModel.defaults(String symbol) {
+    final upper = symbol.toUpperCase() == 'USDC' ? 'USDC' : 'USDT';
+    if (upper == 'USDC') {
+      return const StablecoinAssetModel(
+        symbol: 'USDC',
+        networkKey: 'POLYGON',
+        networkDisplayName: 'Polygon PoS (Native USDC)',
+        standard: 'ERC-20',
+        contractAddress: '0x3c499c542cef5e3811e1192ce70d8cc03d5c3359',
+        requiredConfirmations: 64,
+      );
+    }
+    return const StablecoinAssetModel(
+      symbol: 'USDT',
+      networkKey: 'TRON',
+      networkDisplayName: 'TRON (TRC-20)',
+      standard: 'TRC-20',
+      contractAddress: 'TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t',
+      requiredConfirmations: 19,
+    );
+  }
+
+  factory StablecoinAssetModel.fromJson(Map<String, dynamic> json) {
+    final symbol = json['symbol']?.toString().toUpperCase() ?? 'USDT';
+    final fallback = StablecoinAssetModel.defaults(symbol);
+    final rawAddr = json['depositAddress']?.toString().trim();
+    return StablecoinAssetModel(
+      symbol: symbol,
+      networkKey: json['networkKey']?.toString().toUpperCase() ?? fallback.networkKey,
+      networkDisplayName:
+          json['networkDisplayName']?.toString() ?? fallback.networkDisplayName,
+      standard: json['standard']?.toString() ?? fallback.standard,
+      contractAddress: json['contractAddress']?.toString() ?? fallback.contractAddress,
+      decimals: (json['decimals'] as num?)?.toInt() ?? 6,
+      requiredConfirmations:
+          (json['requiredConfirmations'] as num?)?.toInt() ??
+              fallback.requiredConfirmations,
+      minDeposit: json['minDeposit']?.toString() ?? fallback.minDeposit,
+      minWithdrawal: json['minWithdrawal']?.toString() ?? fallback.minWithdrawal,
+      depositAddress: (rawAddr != null && rawAddr.isNotEmpty) ? rawAddr : null,
+      availableBalance: json['availableBalance']?.toString() ?? '0.000000',
+      pendingBalance: json['pendingBalance']?.toString() ?? '0.000000',
+      reservedBalance: json['reservedBalance']?.toString() ?? '0.000000',
+      explorerAddressUrl: json['explorerAddressUrl']?.toString(),
+    );
+  }
+
+  double get availableDouble => double.tryParse(availableBalance) ?? 0.0;
+  double get pendingDouble => double.tryParse(pendingBalance) ?? 0.0;
+  double get reservedDouble => double.tryParse(reservedBalance) ?? 0.0;
+  bool get hasPermanentAddress => depositAddress != null && depositAddress!.isNotEmpty;
+}
+
+class StablecoinWalletOverviewModel {
+  final String environment; // testnet | mainnet
+  final String provisioningStatus; // ACTIVE | PENDING
+  final String? provisioningNote;
+  final StablecoinAssetModel usdt;
+  final StablecoinAssetModel usdc;
+  final List<Map<String, dynamic>> deposits;
+  final List<Map<String, dynamic>> withdrawals;
+  final List<Map<String, dynamic>> transactions;
+
+  const StablecoinWalletOverviewModel({
+    required this.environment,
+    required this.provisioningStatus,
+    this.provisioningNote,
+    required this.usdt,
+    required this.usdc,
+    this.deposits = const [],
+    this.withdrawals = const [],
+    this.transactions = const [],
+  });
+
+  factory StablecoinWalletOverviewModel.pendingFallback({String? note}) {
+    return StablecoinWalletOverviewModel(
+      environment: 'testnet',
+      provisioningStatus: 'PENDING',
+      provisioningNote: note,
+      usdt: StablecoinAssetModel.defaults('USDT'),
+      usdc: StablecoinAssetModel.defaults('USDC'),
+    );
+  }
+
+  factory StablecoinWalletOverviewModel.fromJson(Map<String, dynamic> json) {
+    final assets = (json['assets'] as Map?)?.cast<String, dynamic>() ?? {};
+    final usdtMap = (assets['USDT'] as Map?)?.cast<String, dynamic>();
+    final usdcMap = (assets['USDC'] as Map?)?.cast<String, dynamic>();
+    return StablecoinWalletOverviewModel(
+      environment: json['environment']?.toString() ?? 'testnet',
+      provisioningStatus:
+          json['provisioningStatus']?.toString().toUpperCase() ?? 'PENDING',
+      provisioningNote: json['provisioningNote']?.toString(),
+      usdt: usdtMap != null
+          ? StablecoinAssetModel.fromJson(usdtMap)
+          : StablecoinAssetModel.defaults('USDT'),
+      usdc: usdcMap != null
+          ? StablecoinAssetModel.fromJson(usdcMap)
+          : StablecoinAssetModel.defaults('USDC'),
+      deposits: ((json['deposits'] as List?) ?? const [])
+          .whereType<Map>()
+          .map((e) => Map<String, dynamic>.from(e))
+          .toList(),
+      withdrawals: ((json['withdrawals'] as List?) ?? const [])
+          .whereType<Map>()
+          .map((e) => Map<String, dynamic>.from(e))
+          .toList(),
+      transactions: ((json['transactions'] as List?) ?? const [])
+          .whereType<Map>()
+          .map((e) => Map<String, dynamic>.from(e))
+          .toList(),
+    );
+  }
+
+  StablecoinAssetModel forAsset(String assetSymbol) {
+    return assetSymbol.toUpperCase() == 'USDC' ? usdc : usdt;
+  }
+
+  double get totalAvailable => usdt.availableDouble + usdc.availableDouble;
+  double get totalPending => usdt.pendingDouble + usdc.pendingDouble;
+}

@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import '../../../app/constants/app_config.dart';
 import '../../../app/theme/app_theme.dart';
 import '../../../core/api/supabase_service.dart';
 import '../../../core/errors/app_exception.dart';
@@ -62,7 +63,7 @@ class _SendToSafiUserScreenState extends ConsumerState<SendToSafiUserScreen> {
   final _cryptoAmountCtrl = TextEditingController(text: '50');
   final _cryptoNoteCtrl = TextEditingController();
   String _cryptoAsset = 'USDT';
-  String _cryptoNetwork = 'TRC20';
+  String _cryptoNetwork = 'TRON';
   bool _cryptoSending = false;
   Map<String, dynamic>? _cryptoReceipt;
 
@@ -209,12 +210,10 @@ class _SendToSafiUserScreenState extends ConsumerState<SendToSafiUserScreen> {
         if (result.cryptoAddress != null) {
           _cryptoAddrCtrl.text = result.cryptoAddress!;
         }
-        if (result.cryptoNetwork != null) {
-          _cryptoNetwork = result.cryptoNetwork!;
-        }
         if (result.cryptoAsset != null) {
           _cryptoAsset = result.cryptoAsset!;
         }
+        _cryptoNetwork = _cryptoAsset == 'USDC' ? 'POLYGON' : 'TRON';
         if (result.amount != null && result.amount!.isNotEmpty) {
           _cryptoAmountCtrl.text = result.amount!;
         }
@@ -224,7 +223,7 @@ class _SendToSafiUserScreenState extends ConsumerState<SendToSafiUserScreen> {
 
   bool _isValidCryptoAddress(String addr, String network) {
     final v = addr.trim();
-    if (network == 'TRC20') {
+    if (network == 'TRON' || network == 'TRC20') {
       return RegExp(r'^T[1-9A-HJ-NP-Za-km-z]{33}$').hasMatch(v);
     }
     return RegExp(r'^0x[a-fA-F0-9]{40}$').hasMatch(v);
@@ -291,7 +290,7 @@ class _SendToSafiUserScreenState extends ConsumerState<SendToSafiUserScreen> {
     if (!(_cryptoFormKey.currentState?.validate() ?? false)) return;
 
     final amount = double.tryParse(_cryptoAmountCtrl.text.trim()) ?? 0.0;
-    final minAmt = _cryptoNetwork == 'ERC20' ? 25.0 : 10.0;
+    const minAmt = 10.0;
     if (amount < minAmt) {
       setState(
         () => _error =
@@ -308,13 +307,30 @@ class _SendToSafiUserScreenState extends ConsumerState<SendToSafiUserScreen> {
 
     setState(() => _cryptoSending = true);
     try {
-      final res = await SupabaseService().sendCryptoWithdrawal(
-        assetCode: _cryptoAsset,
-        network: _cryptoNetwork,
-        destinationAddress: _cryptoAddrCtrl.text.trim(),
-        grossAmountUsd: amount,
-        note: _cryptoNoteCtrl.text.trim(),
-      );
+      Map<String, dynamic> res;
+      if (AppConfig.backendApiBaseUrl.startsWith('https://')) {
+        final submitted = await SupabaseService().submitStablecoinWithdrawal(
+          asset: _cryptoAsset,
+          destinationAddress: _cryptoAddrCtrl.text.trim(),
+          amount: amount.toStringAsFixed(6),
+        );
+        final wd = (submitted['withdrawal'] as Map?)?.cast<String, dynamic>() ?? submitted;
+        res = {
+          'reference_code': wd['idempotency_key'] ?? wd['id'] ?? 'WD-${DateTime.now().millisecondsSinceEpoch}',
+          'net_crypto_sent': wd['net_amount'] ?? amount.toStringAsFixed(2),
+          'asset_code': _cryptoAsset,
+          'network': _cryptoNetwork,
+          'destination_address': _cryptoAddrCtrl.text.trim(),
+        };
+      } else {
+        res = await SupabaseService().sendCryptoWithdrawal(
+          assetCode: _cryptoAsset,
+          network: _cryptoNetwork,
+          destinationAddress: _cryptoAddrCtrl.text.trim(),
+          grossAmountUsd: amount,
+          note: _cryptoNoteCtrl.text.trim(),
+        );
+      }
       refreshAllFinancialData(ref);
       if (!mounted) return;
       setState(() {
@@ -1199,14 +1215,10 @@ class _SendToSafiUserScreenState extends ConsumerState<SendToSafiUserScreen> {
     AsyncValue<List<CryptoWithdrawalModel>> withdrawalsAsync,
   ) {
     final amount = double.tryParse(_cryptoAmountCtrl.text.trim()) ?? 0.0;
-    final netFee = _cryptoNetwork == 'TRC20'
-        ? settings.cryptoWithdrawalFeeTrc20
-        : (_cryptoNetwork == 'BEP20'
-            ? settings.cryptoWithdrawalFeeBep20
-            : settings.cryptoWithdrawalFeeErc20);
-    final minAmt = _cryptoNetwork == 'ERC20' ? 25.0 : 10.0;
-    final safipayFee = amount * (settings.cryptoWithdrawalFeePercent / 100.0);
-    final netCrypto = (amount - netFee - safipayFee).clamp(0.0, double.infinity);
+    final netFee = _cryptoAsset == 'USDT' ? 1.50 : 0.80;
+    const minAmt = 10.0;
+    final safipayFee = 0.0;
+    final netCrypto = (amount - netFee).clamp(0.0, double.infinity);
     final addrText = _cryptoAddrCtrl.text.trim();
     final addrValid =
         addrText.isNotEmpty && _isValidCryptoAddress(addrText, _cryptoNetwork);
@@ -1223,7 +1235,7 @@ class _SendToSafiUserScreenState extends ConsumerState<SendToSafiUserScreen> {
           ),
           const SizedBox(height: 4),
           const Text(
-            'Withdraw USD directly as USDT or USDC to external TRON, BNB, or Ethereum wallets.',
+            'Withdraw USDT (TRON TRC-20) or Native USDC (Polygon PoS) directly to external wallets.',
             style: TextStyle(fontSize: 13, color: AppColors.textSecondary),
           ),
           const SizedBox(height: 16),
@@ -1305,7 +1317,10 @@ class _SendToSafiUserScreenState extends ConsumerState<SendToSafiUserScreen> {
                       child: Padding(
                         padding: EdgeInsets.only(right: asset == 'USDT' ? 8 : 0),
                         child: GestureDetector(
-                          onTap: () => setState(() => _cryptoAsset = asset),
+                          onTap: () => setState(() {
+                            _cryptoAsset = asset;
+                            _cryptoNetwork = asset == 'USDC' ? 'POLYGON' : 'TRON';
+                          }),
                           child: AnimatedContainer(
                             duration: const Duration(milliseconds: 160),
                             padding: const EdgeInsets.symmetric(vertical: 12),
@@ -1361,30 +1376,15 @@ class _SendToSafiUserScreenState extends ConsumerState<SendToSafiUserScreen> {
                 Column(
                   children: [
                     _CryptoNetworkOptionTile(
-                      code: 'TRC20',
-                      label: 'TRON (TRC20)',
-                      meta:
-                          'Fee \$${settings.cryptoWithdrawalFeeTrc20.toStringAsFixed(2)} • Min \$10 • ~1 min',
-                      selected: _cryptoNetwork == 'TRC20',
-                      onTap: () => setState(() => _cryptoNetwork = 'TRC20'),
-                    ),
-                    const SizedBox(height: 8),
-                    _CryptoNetworkOptionTile(
-                      code: 'BEP20',
-                      label: 'BNB Smart Chain (BEP20)',
-                      meta:
-                          'Fee \$${settings.cryptoWithdrawalFeeBep20.toStringAsFixed(2)} • Min \$10 • ~1 min',
-                      selected: _cryptoNetwork == 'BEP20',
-                      onTap: () => setState(() => _cryptoNetwork = 'BEP20'),
-                    ),
-                    const SizedBox(height: 8),
-                    _CryptoNetworkOptionTile(
-                      code: 'ERC20',
-                      label: 'Ethereum (ERC20)',
-                      meta:
-                          'Fee \$${settings.cryptoWithdrawalFeeErc20.toStringAsFixed(2)} • Min \$25 • ~3 min',
-                      selected: _cryptoNetwork == 'ERC20',
-                      onTap: () => setState(() => _cryptoNetwork = 'ERC20'),
+                      code: _cryptoAsset == 'USDT' ? 'TRON' : 'POLYGON',
+                      label: _cryptoAsset == 'USDT'
+                          ? 'TRON Mainnet (TRC-20)'
+                          : 'Polygon PoS (Native USDC)',
+                      meta: _cryptoAsset == 'USDT'
+                          ? 'Fee 1.50 USDT • Min 10.00 USDT • Fixed official route'
+                          : 'Fee 0.80 USDC • Min 10.00 USDC • Native USDC only (no USDC.e)',
+                      selected: true,
+                      onTap: () {},
                     ),
                   ],
                 ),
@@ -1445,9 +1445,9 @@ class _SendToSafiUserScreenState extends ConsumerState<SendToSafiUserScreen> {
                               return 'Wallet address is required.';
                             }
                             if (!_isValidCryptoAddress(text, _cryptoNetwork)) {
-                              return _cryptoNetwork == 'TRC20'
-                                  ? 'Invalid TRC20 address (starts with T, 34 chars).'
-                                  : 'Invalid $_cryptoNetwork address (starts with 0x, 42 chars).';
+                              return _cryptoNetwork == 'TRON'
+                                  ? 'Invalid TRON address (starts with T, 34 chars).'
+                                  : 'Invalid Polygon address (starts with 0x, 42 chars).';
                             }
                             return null;
                           },

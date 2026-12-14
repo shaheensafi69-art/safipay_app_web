@@ -248,10 +248,14 @@ class AppRouter {
       ),
       GoRoute(
         path: '/funding/address',
-        builder: (_, state) => DepositAddressScreen(
-          asset: state.uri.queryParameters['asset'] ?? 'USDT',
-          network: state.uri.queryParameters['network'] ?? 'TRC20',
-        ),
+        builder: (_, state) {
+          final asset = (state.uri.queryParameters['asset'] ?? 'USDT').toUpperCase();
+          final defaultNet = asset == 'USDC' ? 'POLYGON' : 'TRON';
+          return DepositAddressScreen(
+            asset: asset,
+            network: state.uri.queryParameters['network'] ?? defaultNet,
+          );
+        },
       ),
       GoRoute(
         path: '/funding/history',

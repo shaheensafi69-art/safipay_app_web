@@ -22,6 +22,11 @@ final walletSummaryProvider = FutureProvider<WalletSummary>((ref) async {
   return ref.read(supabaseServiceProvider).getWalletSummary();
 });
 
+final stablecoinWalletProvider =
+    FutureProvider<StablecoinWalletOverviewModel>((ref) async {
+  return ref.read(supabaseServiceProvider).getStablecoinWalletOverview();
+});
+
 final virtualCardsProvider = FutureProvider<List<VirtualCardModel>>((ref) async {
   return ref.read(supabaseServiceProvider).getVirtualCards();
 });
@@ -273,6 +278,7 @@ final transferDraftProvider = StateProvider<TransferDraft>((ref) => const Transf
 void refreshAllFinancialData(WidgetRef ref) {
   ref.invalidate(userProfileProvider);
   ref.invalidate(walletSummaryProvider);
+  ref.invalidate(stablecoinWalletProvider);
   ref.invalidate(virtualCardsProvider);
   ref.invalidate(pendingThreeDsChallengesProvider);
   ref.invalidate(transactionsProvider);
