@@ -1,0 +1,25 @@
+Options -Indexes
+RewriteEngine On
+
+# Protect repository internals, backend source, and mobile source from direct HTTP access
+RewriteRule ^\.git(/|$) - [F,L]
+RewriteRule ^backend(/|$) - [F,L]
+RewriteRule ^mobile_app(/|$) - [F,L]
+RewriteRule ^apps(/|$) - [F,L]
+RewriteRule \.(md|sql|dart|ts|yaml|yml|lock|sh|env)$ - [F,L,NC]
+
+# Serve Apple Universal Links file without extension as JSON
+<Files "apple-app-site-association">
+  ForceType application/json
+  Header set Cache-Control "public, max-age=300"
+</Files>
+
+<IfModule mod_headers.c>
+  Header set X-Content-Type-Options "nosniff"
+  Header set X-Frame-Options "SAMEORIGIN"
+</IfModule>
+
+# Route clean SafiPay Universal/App Link paths to index.html
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteCond %{REQUEST_FILENAME} !-d
+RewriteRule ^ index.html [L,QSA]
