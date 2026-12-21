@@ -10,6 +10,7 @@
 //   - safipay://cards | wallet | funding | activity | support | login-callback
 // ==============================================================================
 
+import 'package:safipay_app/core/utils/payment_amount.dart';
 class SafiDeepLink {
   SafiDeepLink._();
 
@@ -51,9 +52,9 @@ class SafiDeepLink {
   /// Validates and formats a positive USD amount query value.
   static String? sanitizeAmount(String? raw) {
     if (raw == null) return null;
-    final cleaned = raw.trim().replaceAll(',', '');
+    final cleaned = raw.trim().replaceAll('٫', '.');
     if (cleaned.isEmpty) return null;
-    final val = double.tryParse(cleaned);
+    final val = parsePaymentAmount(cleaned);
     if (val == null || !val.isFinite || val <= 0 || val > 1000000) {
       return null;
     }

@@ -3,6 +3,14 @@
 // File: lib/shared/models/models.dart
 // ==============================================================================
 
+double balanceValue(Object? raw) {
+  final value = raw is num ? raw.toDouble() : double.tryParse(raw.toString());
+  return value != null && value.isFinite ? value : 0.0;
+}
+
+double _parseNum(dynamic v) =>
+    v is num ? v.toDouble() : double.tryParse(v?.toString() ?? '') ?? 0.0;
+
 class UserProfile {
   final String id;
   final String safipayTag;
@@ -27,7 +35,8 @@ class UserProfile {
   final String? idIssueDate;
   final String? idExpiryDate;
   final String? referralCode;
-  final String kycStatus; // NOT_SUBMITTED, UNVERIFIED, PENDING, APPROVED, REJECTED
+  final String
+      kycStatus; // NOT_SUBMITTED, UNVERIFIED, PENDING, APPROVED, REJECTED
   final String? kycRejectionReason;
   final bool isAccountFrozen;
   final bool emailVerified;
@@ -73,9 +82,8 @@ class UserProfile {
   factory UserProfile.fromJson(Map<String, dynamic> json) {
     final first = json['first_name']?.toString();
     final last = json['last_name']?.toString();
-    final composedName = [first, last]
-        .where((e) => e != null && e.isNotEmpty)
-        .join(' ');
+    final composedName =
+        [first, last].where((e) => e != null && e.isNotEmpty).join(' ');
     final resAddrRaw = json['residential_address'];
     final billAddrRaw = json['billing_address'];
 
@@ -91,7 +99,8 @@ class UserProfile {
       formattedAddress = resAddrRaw;
     }
 
-    final rawTag = (json['safi_tag'] ?? json['safipay_tag'])?.toString() ?? 'safi_user';
+    final rawTag =
+        (json['safi_tag'] ?? json['safipay_tag'])?.toString() ?? 'safi_user';
     final normalizedTag = rawTag.startsWith('@') ? rawTag.substring(1) : rawTag;
 
     return UserProfile(
@@ -104,13 +113,23 @@ class UserProfile {
       email: json['email']?.toString() ?? '',
       phone: (json['phone_number'] ?? json['phone'])?.toString(),
       dateOfBirth: json['date_of_birth']?.toString(),
-      countryCode: (json['country_residence'] ?? json['country_code'])?.toString() ?? 'AF',
+      countryCode:
+          (json['country_residence'] ?? json['country_code'])?.toString() ??
+              'AF',
       nationality: json['nationality']?.toString(),
       residentialAddress: formattedAddress,
-      residentialAddressJson: resAddrRaw is Map<String, dynamic> ? resAddrRaw : null,
-      billingAddressJson: billAddrRaw is Map<String, dynamic> ? billAddrRaw : null,
-      city: (resAddrRaw is Map<String, dynamic> ? resAddrRaw['city'] : json['city'])?.toString(),
-      postalCode: (resAddrRaw is Map<String, dynamic> ? resAddrRaw['postal_code'] : json['postal_code'])?.toString(),
+      residentialAddressJson:
+          resAddrRaw is Map<String, dynamic> ? resAddrRaw : null,
+      billingAddressJson:
+          billAddrRaw is Map<String, dynamic> ? billAddrRaw : null,
+      city: (resAddrRaw is Map<String, dynamic>
+              ? resAddrRaw['city']
+              : json['city'])
+          ?.toString(),
+      postalCode: (resAddrRaw is Map<String, dynamic>
+              ? resAddrRaw['postal_code']
+              : json['postal_code'])
+          ?.toString(),
       occupation: json['occupation']?.toString(),
       incomeRange: json['income_range']?.toString(),
       idType: json['id_type']?.toString(),
@@ -121,7 +140,8 @@ class UserProfile {
       referralCode: json['referral_code']?.toString(),
       kycStatus: json['kyc_status']?.toString() ?? 'NOT_SUBMITTED',
       kycRejectionReason: json['kyc_rejection_reason']?.toString(),
-      isAccountFrozen: json['is_blacklisted'] == true || json['is_account_frozen'] == true,
+      isAccountFrozen:
+          json['is_blacklisted'] == true || json['is_account_frozen'] == true,
       emailVerified: json['email_verified'] == true,
       phoneVerified: json['phone_verified'] == true,
       twoFactorEnabled: json['two_factor_enabled'] == true,
@@ -181,17 +201,27 @@ class VirtualCardModel {
   });
 
   factory VirtualCardModel.fromJson(Map<String, dynamic> json) {
-    final rawLast4 =
-        json['card_last4']?.toString() ?? json['last_four']?.toString() ?? '0000';
-    final cleanLast4 =
-        rawLast4.length > 4 ? rawLast4.substring(rawLast4.length - 4) : rawLast4;
+    final rawLast4 = json['card_last4']?.toString() ??
+        json['last_four']?.toString() ??
+        '0000';
+    final cleanLast4 = rawLast4.length > 4
+        ? rawLast4.substring(rawLast4.length - 4)
+        : rawLast4;
     final rawMonth = json['expiry_month']?.toString() ?? '12';
     final cleanMonth = rawMonth.padLeft(2, '0');
     final rawYear = json['expiry_year']?.toString() ?? '2029';
     final cleanYear = rawYear.length == 2 ? '20$rawYear' : rawYear;
     final rawStatus =
-        (json['provider_status'] ?? json['status'])?.toString().toUpperCase() ?? 'ACTIVE';
-    const known = {'ACTIVE', 'FROZEN', 'BLOCKED', 'EXPIRED', 'DELETED', 'CLOSED'};
+        (json['provider_status'] ?? json['status'])?.toString().toUpperCase() ??
+            'UNKNOWN';
+    const known = {
+      'ACTIVE',
+      'FROZEN',
+      'BLOCKED',
+      'EXPIRED',
+      'DELETED',
+      'CLOSED'
+    };
     final normalizedStatus = known.contains(rawStatus) ? rawStatus : 'UNKNOWN';
 
     return VirtualCardModel(
@@ -212,18 +242,38 @@ class VirtualCardModel {
       cardHolderName: json['card_holder_name']?.toString() ??
           json['cardholder_name']?.toString() ??
           'SAFIPAY MEMBER',
-      cardBalanceUsd: (json['card_balance_usd'] as num?)?.toDouble() ?? 0.0,
-      cumulative60dVolume:
-          (json['cumulative_60d_volume'] as num?)?.toDouble() ??
-              (json['monthly_spent'] as num?)?.toDouble() ??
-              0.0,
+      cardBalanceUsd: _parseNum(json['card_balance_usd']),
+      cumulative60dVolume: json['cumulative_60d_volume'] != null
+          ? _parseNum(json['cumulative_60d_volume'])
+          : _parseNum(json['monthly_spent']),
       lastActivityAt: json['last_activity_at']?.toString() ??
           json['updated_at']?.toString() ??
           json['created_at']?.toString() ??
           '',
-      issuedAt: json['issued_at']?.toString() ??
-          json['created_at']?.toString() ??
-          '',
+      issuedAt:
+          json['issued_at']?.toString() ?? json['created_at']?.toString() ?? '',
+    );
+  }
+
+  VirtualCardModel copyWith({
+    double? cardBalanceUsd,
+    String? status,
+    String? lastActivityAt,
+  }) {
+    return VirtualCardModel(
+      id: id,
+      ktapCardId: ktapCardId,
+      last4: last4,
+      expiryMonth: expiryMonth,
+      expiryYear: expiryYear,
+      label: label,
+      status: status ?? this.status,
+      partnerRef: partnerRef,
+      cardHolderName: cardHolderName,
+      cardBalanceUsd: cardBalanceUsd ?? this.cardBalanceUsd,
+      cumulative60dVolume: cumulative60dVolume,
+      lastActivityAt: lastActivityAt ?? this.lastActivityAt,
+      issuedAt: issuedAt,
     );
   }
 
@@ -239,9 +289,12 @@ class VirtualCardModel {
 
 class TransactionModel {
   final String id;
+  final String source;
+  String get reviewKey => '$source:$id';
   final String referenceId;
   final String title;
-  final String category; // CARD_PURCHASE, DEPOSIT, TRANSFER, VISA_DIRECT, REFUND, FEE
+  final String
+      category; // CARD_PURCHASE, DEPOSIT, TRANSFER, VISA_DIRECT, REFUND, FEE
   final double amountUsd;
   final double feeUsd;
   final bool isCredit;
@@ -252,6 +305,7 @@ class TransactionModel {
 
   const TransactionModel({
     required this.id,
+    this.source = '',
     required this.referenceId,
     required this.title,
     required this.category,
@@ -270,8 +324,8 @@ class TransactionModel {
   ) {
     final txType = json['transaction_type']?.toString() ?? 'P2P_TRANSFER';
     final counterpartyId = json['counterparty_user_id']?.toString();
-    final isIncoming =
-        counterpartyId != null && counterpartyId == currentUserId &&
+    final isIncoming = counterpartyId != null &&
+        counterpartyId == currentUserId &&
         json['user_id']?.toString() != currentUserId;
 
     final isCredit = isIncoming ||
@@ -280,7 +334,8 @@ class TransactionModel {
         txType == 'REVERSAL';
 
     final srcAmount = (json['source_amount'] as num?)?.toDouble() ?? 0.0;
-    final dstAmount = (json['destination_amount'] as num?)?.toDouble() ?? srcAmount;
+    final dstAmount =
+        (json['destination_amount'] as num?)?.toDouble() ?? srcAmount;
     final fee = (json['fee_amount'] as num?)?.toDouble() ?? 0.0;
     final counterpartyTag = json['counterparty_tag']?.toString();
 
@@ -300,17 +355,20 @@ class TransactionModel {
       case 'CARD_FEE':
       case 'FEE_CHARGE':
         normalizedCat = 'FEE';
-        defaultTitle = txType == 'CARD_FEE' ? 'Virtual Card Fee' : 'Platform Fee';
+        defaultTitle =
+            txType == 'CARD_FEE' ? 'Virtual Card Fee' : 'Platform Fee';
         break;
       case 'DEPOSIT':
       case 'REMITTANCE_PAYOUT':
         normalizedCat = 'DEPOSIT';
-        defaultTitle = txType == 'DEPOSIT' ? 'Wallet Deposit' : 'Remittance Payout';
+        defaultTitle =
+            txType == 'DEPOSIT' ? 'Wallet Deposit' : 'Remittance Payout';
         break;
       case 'WITHDRAWAL':
       case 'REMITTANCE_SEND':
         normalizedCat = 'TRANSFER';
-        defaultTitle = txType == 'REMITTANCE_SEND' ? 'Remittance Transfer' : 'Withdrawal';
+        defaultTitle =
+            txType == 'REMITTANCE_SEND' ? 'Remittance Transfer' : 'Withdrawal';
         break;
       case 'FX_EXCHANGE':
         normalizedCat = 'EXCHANGE';
@@ -326,12 +384,12 @@ class TransactionModel {
     }
 
     final rawTitle = json['title']?.toString().trim();
-    final title = (rawTitle != null && rawTitle.isNotEmpty)
-        ? rawTitle
-        : defaultTitle;
+    final title =
+        (rawTitle != null && rawTitle.isNotEmpty) ? rawTitle : defaultTitle;
 
     return TransactionModel(
       id: json['id']?.toString() ?? '',
+      source: 'transactions',
       referenceId: json['idempotency_key']?.toString() ??
           'TX-${(json['id']?.toString() ?? '').split('-').first.toUpperCase()}',
       title: title,
@@ -346,22 +404,112 @@ class TransactionModel {
   }
 
   factory TransactionModel.fromCardTx(Map<String, dynamic> json) {
-    final txType = json['tx_type']?.toString() ?? 'SETTLEMENT';
-    final isCredit = txType == 'REFUND' || txType == 'VISA_DIRECT_DEPOSIT';
+    final txType = (json['tx_type'] ?? json['type'] ?? json['event'])
+            ?.toString()
+            .toUpperCase() ??
+        'SETTLEMENT';
+    final isDeposit = txType == 'DEPOSIT' ||
+        txType == 'CARD_DIRECT_DEPOSIT' ||
+        txType == 'CRYPTO_DEPOSIT' ||
+        txType == 'TOPUP' ||
+        txType == 'CARD_TOPUP' ||
+        txType == 'CREDIT';
+    final isVisaDirect = txType == 'VISA_DIRECT_DEPOSIT';
+    final isRefund = txType == 'REFUND' || txType == 'REVERSAL';
+    final isCredit = isDeposit || isVisaDirect || isRefund;
+
+    final rawTitle = (json['merchant_name'] ??
+            json['merchant'] ??
+            json['description'] ??
+            json['title'])
+        ?.toString()
+        .trim();
+    final title = (rawTitle != null && rawTitle.isNotEmpty)
+        ? rawTitle
+        : (isDeposit
+            ? 'Direct Crypto Deposit to Card'
+            : 'Card Transaction');
+
+    final amt = json['billing_amount_usd'] != null
+        ? _parseNum(json['billing_amount_usd'])
+        : (json['amount_usd'] != null
+            ? _parseNum(json['amount_usd'])
+            : _parseNum(json['amount']));
+    final fee = json['safipay_fee_usd'] != null
+        ? _parseNum(json['safipay_fee_usd'])
+        : _parseNum(json['fee_usd'] ?? json['provider_fee_usd']);
+
+    return TransactionModel(
+      id: json['id']?.toString() ?? json['ktap_tx_id']?.toString() ?? '',
+      source: 'card_transactions',
+      referenceId: json['ktap_tx_id']?.toString() ??
+          json['transaction_id']?.toString() ??
+          'TX-${json['id']}',
+      title: title,
+      category: isDeposit
+          ? 'CARD_DEPOSIT'
+          : (isVisaDirect
+              ? 'VISA_DIRECT'
+              : (isRefund ? 'REFUND' : 'CARD_PURCHASE')),
+      amountUsd: amt.abs(),
+      feeUsd: fee.abs(),
+      isCredit: isCredit,
+      status: json['status']?.toString().toUpperCase() ?? 'COMPLETED',
+      declineReason: json['decline_reason']?.toString(),
+      createdAt: (json['occurred_at_utc'] ??
+              json['occurred_at'] ??
+              json['created_at'] ??
+              json['datetime'])
+          ?.toString() ??
+          '',
+      merchantMcc: json['mcc']?.toString(),
+    );
+  }
+
+  factory TransactionModel.fromKtapLedgerEntry(Map<String, dynamic> json) {
+    final kind = json['kind']?.toString().toLowerCase() ?? '';
+    final accountCode = json['account_code']?.toString().toUpperCase() ?? '';
+    final entryType = json['entry_type']?.toString().toUpperCase() ?? 'CREDIT';
+    final isDirectDeposit =
+        kind == 'funding' || accountCode == 'CARD_DIRECT_DEPOSIT';
+    final rawAmt = _parseNum(json['amount_usd']).abs();
+    final desc = json['description']?.toString().trim();
+    final meta = json['metadata'] is Map
+        ? Map<String, dynamic>.from(json['metadata'] as Map)
+        : const <String, dynamic>{};
+    final token = meta['token']?.toString().toUpperCase();
+    final network = meta['network']?.toString().toUpperCase();
+
+    String title;
+    if (isDirectDeposit) {
+      title = (token != null && network != null)
+          ? 'Direct Crypto Deposit ($token • $network)'
+          : 'Direct Crypto Deposit to Card';
+    } else if (kind == 'card_topup') {
+      title = 'Card Top-Up';
+    } else if (kind == 'unload') {
+      title = 'Card Unload to Wallet';
+    } else {
+      title = (desc != null && desc.isNotEmpty) ? desc : 'Card Ledger Activity';
+    }
+
     return TransactionModel(
       id: json['id']?.toString() ?? '',
-      referenceId: json['ktap_tx_id']?.toString() ?? 'TX-${json['id']}',
-      title: json['merchant_name']?.toString() ?? 'Card Transaction',
-      category: txType == 'VISA_DIRECT_DEPOSIT'
-          ? 'VISA_DIRECT'
-          : (txType == 'REFUND' ? 'REFUND' : 'CARD_PURCHASE'),
-      amountUsd: (json['billing_amount_usd'] as num?)?.toDouble() ?? 0.0,
-      feeUsd: (json['safipay_fee_usd'] as num?)?.toDouble() ?? 0.0,
-      isCredit: isCredit,
-      status: json['status']?.toString() ?? 'COMPLETED',
-      declineReason: json['decline_reason']?.toString(),
-      createdAt: json['created_at']?.toString() ?? '',
-      merchantMcc: json['mcc']?.toString(),
+      source: 'ktap_ledger_entries',
+      referenceId: json['ktap_reference']?.toString() ??
+          json['idempotency_key']?.toString() ??
+          'KTAP-${json['id']}',
+      title: title,
+      category: isDirectDeposit || kind == 'card_topup'
+          ? 'CARD_DEPOSIT'
+          : (kind == 'refund' ? 'REFUND' : 'CARD_PURCHASE'),
+      amountUsd: rawAmt,
+      feeUsd: 0.0,
+      isCredit: isDirectDeposit || entryType == 'CREDIT' || kind == 'refund',
+      status: 'COMPLETED',
+      createdAt: (json['provider_created_at'] ?? json['created_at'])
+              ?.toString() ??
+          '',
     );
   }
 
@@ -374,7 +522,8 @@ class TransactionModel {
     String normalizedCat;
     switch (cat) {
       case 'CRYPTO_DEPOSIT':
-        title = '${meta['token'] ?? 'USDT'} Deposit (${meta['network'] ?? 'TRC20'})';
+        title =
+            '${meta['token'] ?? 'USDT'} Deposit (${meta['network'] ?? 'TRC20'})';
         normalizedCat = 'DEPOSIT';
         break;
       case 'P2P_SEND':
@@ -407,7 +556,7 @@ class TransactionModel {
       referenceId: json['tx_group_id']?.toString() ?? '',
       title: title,
       category: normalizedCat,
-      amountUsd: (json['amount'] as num?)?.toDouble() ?? 0.0,
+      amountUsd: balanceValue(json['amount']),
       isCredit: entryType == 'CREDIT',
       status: 'COMPLETED',
       createdAt: json['created_at']?.toString() ?? '',
@@ -444,21 +593,29 @@ class PlatformSettingsModel {
 
   factory PlatformSettingsModel.fromJson(Map<String, dynamic> json) {
     return PlatformSettingsModel(
-      cardIssuanceFeeUsd: (json['card_issuance_fee_usd'] as num?)?.toDouble() ?? 8.00,
-      minInitialCardLoadUsd: (json['min_initial_card_load_usd'] as num?)?.toDouble() ?? 10.00,
-      cryptoTopupFeePercent: (json['crypto_topup_fee_percent'] as num?)?.toDouble() ?? 3.25,
-      visaDirectFeePercent: (json['visa_direct_deposit_fee_percent'] as num?)?.toDouble() ?? 3.50,
+      cardIssuanceFeeUsd:
+          (json['card_issuance_fee_usd'] as num?)?.toDouble() ?? 8.00,
+      minInitialCardLoadUsd:
+          (json['min_initial_card_load_usd'] as num?)?.toDouble() ?? 10.00,
+      cryptoTopupFeePercent:
+          (json['crypto_topup_fee_percent'] as num?)?.toDouble() ?? 3.25,
+      visaDirectFeePercent:
+          (json['visa_direct_deposit_fee_percent'] as num?)?.toDouble() ?? 3.50,
       fxMarkupPercent: (json['fx_markup_percent'] as num?)?.toDouble() ?? 0.75,
       inactivityMaxDays: (json['inactivity_max_days'] as num?)?.toInt() ?? 60,
-      inactivityMinVolumeUsd: (json['inactivity_min_volume_usd'] as num?)?.toDouble() ?? 200.00,
+      inactivityMinVolumeUsd:
+          (json['inactivity_min_volume_usd'] as num?)?.toDouble() ?? 200.00,
       cryptoWithdrawalFeePercent:
           (json['crypto_withdrawal_fee_percent'] as num?)?.toDouble() ?? 0.50,
       cryptoWithdrawalFeeTrc20:
-          (json['crypto_withdrawal_network_fee_trc20'] as num?)?.toDouble() ?? 1.00,
+          (json['crypto_withdrawal_network_fee_trc20'] as num?)?.toDouble() ??
+              1.00,
       cryptoWithdrawalFeeBep20:
-          (json['crypto_withdrawal_network_fee_bep20'] as num?)?.toDouble() ?? 0.50,
+          (json['crypto_withdrawal_network_fee_bep20'] as num?)?.toDouble() ??
+              0.50,
       cryptoWithdrawalFeeErc20:
-          (json['crypto_withdrawal_network_fee_erc20'] as num?)?.toDouble() ?? 5.00,
+          (json['crypto_withdrawal_network_fee_erc20'] as num?)?.toDouble() ??
+              5.00,
     );
   }
 }
@@ -601,7 +758,7 @@ class PaymentRequestModel {
       payerId: json['payer_id']?.toString(),
       payerSafiTag: json['payer_safi_tag']?.toString() ?? '',
       payerEmail: json['payer_email']?.toString(),
-      amount: (json['amount'] as num?)?.toDouble() ?? 0.0,
+      amount: balanceValue(json['amount']),
       currency: json['currency']?.toString() ?? 'USD',
       note: json['note']?.toString(),
       status: json['status']?.toString() ?? 'PENDING',
@@ -796,10 +953,13 @@ class SecurityAuditLogModel {
       id: json['id']?.toString() ?? '',
       eventType: json['event_type']?.toString() ?? 'SESSION_ACTIVE',
       severity: json['severity']?.toString() ?? 'INFO',
-      deviceName: json['device_name']?.toString() ?? meta['device_name']?.toString(),
-      deviceModel: meta['device_model']?.toString() ?? json['device_name']?.toString(),
+      deviceName:
+          json['device_name']?.toString() ?? meta['device_name']?.toString(),
+      deviceModel:
+          meta['device_model']?.toString() ?? json['device_name']?.toString(),
       osVersion: meta['os_version']?.toString(),
-      ipAddress: json['ip_address']?.toString() ?? meta['ip_address']?.toString(),
+      ipAddress:
+          json['ip_address']?.toString() ?? meta['ip_address']?.toString(),
       countryCode: meta['country_code']?.toString(),
       countryName: meta['country_name']?.toString(),
       city: meta['city']?.toString(),
@@ -972,11 +1132,13 @@ class ThreeDsChallengeModel {
       ktapCardId: json['ktap_card_id']?.toString() ?? '',
       merchant: json['merchant']?.toString() ?? 'Online Merchant',
       merchantCountry: json['merchant_country']?.toString(),
-      amount: (json['amount'] as num?)?.toDouble() ?? 0.0,
+      amount: balanceValue(json['amount']),
       currency: json['currency']?.toString() ?? 'USD',
       autoApproved: json['auto_approved'] as bool? ?? false,
       decision: json['decision']?.toString().toUpperCase() ?? 'PENDING',
-      occurredAt: json['occurred_at']?.toString() ?? json['created_at']?.toString() ?? '',
+      occurredAt: json['occurred_at']?.toString() ??
+          json['created_at']?.toString() ??
+          '',
       expiresAt: json['expires_at']?.toString() ?? '',
     );
   }
@@ -987,7 +1149,8 @@ class ThreeDsChallengeModel {
     return decision == 'EXPIRED' || DateTime.now().toUtc().isAfter(dt.toUtc());
   }
 
-  bool get isPendingAction => decision == 'PENDING' && !autoApproved && !isExpired;
+  bool get isPendingAction =>
+      decision == 'PENDING' && !autoApproved && !isExpired;
 }
 
 class StablecoinAssetModel {
@@ -1051,17 +1214,19 @@ class StablecoinAssetModel {
     final rawAddr = json['depositAddress']?.toString().trim();
     return StablecoinAssetModel(
       symbol: symbol,
-      networkKey: json['networkKey']?.toString().toUpperCase() ?? fallback.networkKey,
+      networkKey:
+          json['networkKey']?.toString().toUpperCase() ?? fallback.networkKey,
       networkDisplayName:
           json['networkDisplayName']?.toString() ?? fallback.networkDisplayName,
       standard: json['standard']?.toString() ?? fallback.standard,
-      contractAddress: json['contractAddress']?.toString() ?? fallback.contractAddress,
+      contractAddress:
+          json['contractAddress']?.toString() ?? fallback.contractAddress,
       decimals: (json['decimals'] as num?)?.toInt() ?? 6,
-      requiredConfirmations:
-          (json['requiredConfirmations'] as num?)?.toInt() ??
-              fallback.requiredConfirmations,
+      requiredConfirmations: (json['requiredConfirmations'] as num?)?.toInt() ??
+          fallback.requiredConfirmations,
       minDeposit: json['minDeposit']?.toString() ?? fallback.minDeposit,
-      minWithdrawal: json['minWithdrawal']?.toString() ?? fallback.minWithdrawal,
+      minWithdrawal:
+          json['minWithdrawal']?.toString() ?? fallback.minWithdrawal,
       depositAddress: (rawAddr != null && rawAddr.isNotEmpty) ? rawAddr : null,
       availableBalance: json['availableBalance']?.toString() ?? '0.000000',
       pendingBalance: json['pendingBalance']?.toString() ?? '0.000000',
@@ -1070,10 +1235,11 @@ class StablecoinAssetModel {
     );
   }
 
-  double get availableDouble => double.tryParse(availableBalance) ?? 0.0;
-  double get pendingDouble => double.tryParse(pendingBalance) ?? 0.0;
-  double get reservedDouble => double.tryParse(reservedBalance) ?? 0.0;
-  bool get hasPermanentAddress => depositAddress != null && depositAddress!.isNotEmpty;
+  double get availableDouble => balanceValue(availableBalance);
+  double get pendingDouble => balanceValue(pendingBalance);
+  double get reservedDouble => balanceValue(reservedBalance);
+  bool get hasPermanentAddress =>
+      depositAddress != null && depositAddress!.isNotEmpty;
 }
 
 class StablecoinWalletOverviewModel {

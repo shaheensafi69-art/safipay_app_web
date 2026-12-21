@@ -2,6 +2,8 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+	<key>FirebaseMessagingInstallationIdEnabled</key>
+	<true/>
 	<key>FlutterDeepLinkingEnabled</key>
 	<true/>
 	<key>CADisableMinimumFrameDurationOnPhone</key>
@@ -75,10 +77,19 @@
 	</dict>
 	<key>NSCameraUsageDescription</key>
 	<string>SafiPay uses your camera to scan SafiPay Pay QR codes, crypto wallet addresses, and KYC verification documents.</string>
+	<key>NSFaceIDUsageDescription</key>
+	<string>SafiPay uses Face ID to securely unlock your wallet, reveal virtual Visa card details, and authorize transfers.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>SafiPay uses your photo library to upload KYC verification documents and support attachments.</string>
 	<key>UIApplicationSupportsIndirectInputEvents</key>
 	<true/>
 	<key>UILaunchStoryboardName</key>
 	<string>LaunchScreen</string>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>fetch</string>
+		<string>remote-notification</string>
+	</array>
 	<key>UIMainStoryboardFile</key>
 	<string>Main</string>
 	<key>UISupportedInterfaceOrientations</key>

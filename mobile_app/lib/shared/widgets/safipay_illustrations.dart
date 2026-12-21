@@ -57,7 +57,9 @@ class SafiPayBrandMark extends StatelessWidget {
       width: size,
       height: size,
       decoration: BoxDecoration(
-        color: inverted ? AppColors.primaryDark : AppColors.surface,
+        color: inverted
+            ? (AppColors.isDark ? AppColors.darkSecondarySurface : AppColors.primaryDark)
+            : AppColors.surface,
         borderRadius: BorderRadius.circular(size * 0.28),
         border: Border.all(
           color: inverted ? AppColors.primary : AppColors.border,
@@ -65,7 +67,8 @@ class SafiPayBrandMark extends StatelessWidget {
         ),
         boxShadow: [
           BoxShadow(
-            color: AppColors.primaryDark.withValues(alpha: 0.08),
+            color: (AppColors.isDark ? Colors.black : AppColors.primaryDark)
+                .withValues(alpha: AppColors.isDark ? 0.35 : 0.08),
             blurRadius: 16,
             offset: const Offset(0, 6),
           ),
@@ -152,8 +155,8 @@ class SafiIllustration extends StatelessWidget {
             ),
           ),
           if (style.badgeIcon != null)
-            Positioned(
-              right: size * 0.17,
+            PositionedDirectional(
+              end: size * 0.17,
               bottom: size * 0.17,
               child: Container(
                 width: size * 0.20,
@@ -166,7 +169,12 @@ class SafiIllustration extends StatelessWidget {
                 child: Icon(
                   style.badgeIcon,
                   size: size * 0.11,
-                  color: AppColors.white,
+                  color: AppColors.isDark &&
+                          (style.badgeColor == AppColors.primaryDark ||
+                              style.badgeColor == AppColors.primary ||
+                              style.badgeColor == AppColors.accentMint)
+                      ? AppColors.darkTextOnAccent
+                      : AppColors.white,
                 ),
               ),
             ),
@@ -218,7 +226,7 @@ class SafiIllustration extends StatelessWidget {
           icon: Icons.mark_email_read_outlined,
           accent: AppColors.info,
           bgCircle: AppColors.softBlueSurface,
-          border: const Color(0xFFD6E6F4),
+          border: AppColors.info.withValues(alpha: 0.26),
           badgeIcon: Icons.pin_outlined,
           badgeColor: AppColors.primary,
         );
@@ -227,7 +235,7 @@ class SafiIllustration extends StatelessWidget {
           icon: Icons.phonelink_lock_outlined,
           accent: AppColors.primary,
           bgCircle: AppColors.softBlueSurface,
-          border: const Color(0xFFD6E6F4),
+          border: AppColors.info.withValues(alpha: 0.26),
           badgeIcon: Icons.sms_outlined,
           badgeColor: AppColors.info,
         );
@@ -236,7 +244,7 @@ class SafiIllustration extends StatelessWidget {
           icon: Icons.badge_outlined,
           accent: AppColors.primary,
           bgCircle: AppColors.softBlueSurface,
-          border: const Color(0xFFD6E6F4),
+          border: AppColors.info.withValues(alpha: 0.26),
           badgeIcon: Icons.verified_user_outlined,
           badgeColor: AppColors.success,
         );
@@ -245,7 +253,7 @@ class SafiIllustration extends StatelessWidget {
           icon: Icons.document_scanner_outlined,
           accent: AppColors.primaryDark,
           bgCircle: AppColors.softBlueSurface,
-          border: const Color(0xFFD6E6F4),
+          border: AppColors.info.withValues(alpha: 0.26),
           badgeIcon: Icons.camera_alt_outlined,
           badgeColor: AppColors.primary,
         );
@@ -263,7 +271,7 @@ class SafiIllustration extends StatelessWidget {
           icon: Icons.location_on_outlined,
           accent: AppColors.info,
           bgCircle: AppColors.softBlueSurface,
-          border: const Color(0xFFD6E6F4),
+          border: AppColors.info.withValues(alpha: 0.26),
           badgeIcon: Icons.home_outlined,
           badgeColor: AppColors.primary,
         );
@@ -272,7 +280,7 @@ class SafiIllustration extends StatelessWidget {
           icon: Icons.hourglass_top_rounded,
           accent: AppColors.info,
           bgCircle: AppColors.softBlueSurface,
-          border: const Color(0xFFD6E6F4),
+          border: AppColors.info.withValues(alpha: 0.26),
           badgeIcon: Icons.schedule_rounded,
           badgeColor: AppColors.warning,
         );
@@ -281,7 +289,7 @@ class SafiIllustration extends StatelessWidget {
           icon: Icons.verified_rounded,
           accent: AppColors.success,
           bgCircle: AppColors.successSoft,
-          border: const Color(0xFFC8EBD9),
+          border: AppColors.success.withValues(alpha: 0.30),
           badgeIcon: Icons.check_rounded,
           badgeColor: AppColors.primaryDark,
         );
@@ -290,7 +298,7 @@ class SafiIllustration extends StatelessWidget {
           icon: Icons.gpp_bad_outlined,
           accent: AppColors.error,
           bgCircle: AppColors.errorSoft,
-          border: const Color(0xFFF6CACA),
+          border: AppColors.error.withValues(alpha: 0.30),
           badgeIcon: Icons.refresh_rounded,
           badgeColor: AppColors.error,
         );
@@ -299,7 +307,7 @@ class SafiIllustration extends StatelessWidget {
           icon: Icons.credit_score_rounded,
           accent: AppColors.success,
           bgCircle: AppColors.successSoft,
-          border: const Color(0xFFC8EBD9),
+          border: AppColors.success.withValues(alpha: 0.30),
           badgeIcon: Icons.check_rounded,
           badgeColor: AppColors.primary,
         );
@@ -308,7 +316,7 @@ class SafiIllustration extends StatelessWidget {
           icon: Icons.account_balance_wallet_rounded,
           accent: AppColors.success,
           bgCircle: AppColors.successSoft,
-          border: const Color(0xFFC8EBD9),
+          border: AppColors.success.withValues(alpha: 0.30),
           badgeIcon: Icons.arrow_downward_rounded,
           badgeColor: AppColors.primary,
         );
@@ -317,7 +325,7 @@ class SafiIllustration extends StatelessWidget {
           icon: Icons.send_rounded,
           accent: AppColors.success,
           bgCircle: AppColors.successSoft,
-          border: const Color(0xFFC8EBD9),
+          border: AppColors.success.withValues(alpha: 0.30),
           badgeIcon: Icons.check_rounded,
           badgeColor: AppColors.primaryDark,
         );
@@ -333,7 +341,7 @@ class SafiIllustration extends StatelessWidget {
           icon: Icons.error_outline_rounded,
           accent: AppColors.error,
           bgCircle: AppColors.errorSoft,
-          border: const Color(0xFFF6CACA),
+          border: AppColors.error.withValues(alpha: 0.30),
         );
       case SafiIllustrationType.supportHelp:
         return _IllustrationStyle(
@@ -404,40 +412,45 @@ class _BackdropCirclesPainter extends CustomPainter {
 /// Dedicated light-blue & mint geometric background wrapper for Auth & KYC Verification pages
 class DedicatedLightSceneBackground extends StatelessWidget {
   final Widget child;
-  final Color tintColor;
+  final Color? tintColor;
 
   const DedicatedLightSceneBackground({
     super.key,
     required this.child,
-    this.tintColor = AppColors.softBlueSurface,
+    this.tintColor,
   });
 
   @override
   Widget build(BuildContext context) {
+    final effectiveTint = tintColor ??
+        (AppColors.isDark
+            ? AppColors.darkAccentPrimary.withValues(alpha: 0.08)
+            : AppColors.softBlueSurface);
     return Stack(
       children: [
         Container(color: AppColors.background),
-        Positioned(
+        PositionedDirectional(
           top: -90,
-          right: -70,
+          end: -70,
           child: Container(
             width: 260,
             height: 260,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
-              color: tintColor.withValues(alpha: 0.85),
+              color: effectiveTint.withValues(alpha: AppColors.isDark ? 0.5 : 0.85),
             ),
           ),
         ),
-        Positioned(
+        PositionedDirectional(
           top: 90,
-          left: -100,
+          start: -100,
           child: Container(
             width: 220,
             height: 220,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
-              color: AppColors.secondarySurface.withValues(alpha: 0.70),
+              color: AppColors.secondarySurface
+                  .withValues(alpha: AppColors.isDark ? 0.35 : 0.70),
             ),
           ),
         ),

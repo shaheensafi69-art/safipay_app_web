@@ -18,6 +18,7 @@ import '../../../shared/widgets/desktop_auth_shell.dart';
 import '../../../shared/widgets/safipay_components.dart';
 import '../../../shared/widgets/safipay_illustrations.dart';
 
+import '../../../app/localization/app_localizations.dart';
 class VerifyEmailScreen extends ConsumerStatefulWidget {
   final String email;
   final String phone;
@@ -43,52 +44,52 @@ class _VerifyEmailScreenState extends ConsumerState<VerifyEmailScreen> {
   bool _checkingApps = false;
   String? _error;
 
-  static const List<_EmailClientOption> _knownEmailApps = [
+  static List<_EmailClientOption> _knownEmailApps = [
     _EmailClientOption(
       name: 'Apple Mail',
-      subtitle: 'Open default iOS Mail inbox',
+      subtitle: AppLocalizations.tr('Open default iOS Mail inbox'),
       scheme: 'message://',
       icon: Icons.mail_rounded,
       accentColor: Color(0xFF2B7DE9),
     ),
     _EmailClientOption(
       name: 'Gmail',
-      subtitle: 'Open Google Gmail app',
+      subtitle: AppLocalizations.tr('Open Google Gmail app'),
       scheme: 'googlegmail://',
       icon: Icons.mark_email_unread_rounded,
       accentColor: Color(0xFFEA4335),
     ),
     _EmailClientOption(
       name: 'Microsoft Outlook',
-      subtitle: 'Open Outlook inbox',
+      subtitle: AppLocalizations.tr('Open Outlook inbox'),
       scheme: 'ms-outlook://',
       icon: Icons.email_outlined,
       accentColor: Color(0xFF0078D4),
     ),
     _EmailClientOption(
       name: 'Yahoo Mail',
-      subtitle: 'Open Yahoo Mail app',
+      subtitle: AppLocalizations.tr('Open Yahoo Mail app'),
       scheme: 'ymail://',
       icon: Icons.inbox_rounded,
       accentColor: Color(0xFF6001D2),
     ),
     _EmailClientOption(
       name: 'Spark Mail',
-      subtitle: 'Open Spark inbox',
+      subtitle: AppLocalizations.tr('Open Spark inbox'),
       scheme: 'readdle-spark://',
       icon: Icons.send_rounded,
       accentColor: Color(0xFF3E6EF5),
     ),
     _EmailClientOption(
       name: 'Proton Mail',
-      subtitle: 'Open encrypted Proton inbox',
+      subtitle: AppLocalizations.tr('Open encrypted Proton inbox'),
       scheme: 'protonmail://',
       icon: Icons.shield_outlined,
       accentColor: Color(0xFF6D4AFF),
     ),
     _EmailClientOption(
       name: 'Airmail',
-      subtitle: 'Open Airmail client',
+      subtitle: AppLocalizations.tr('Open Airmail client'),
       scheme: 'airmail://',
       icon: Icons.flight_takeoff_rounded,
       accentColor: Color(0xFF1E88E5),
@@ -220,8 +221,8 @@ class _VerifyEmailScreenState extends ConsumerState<VerifyEmailScreen> {
                   ),
                 ),
                 const SizedBox(height: 18),
-                const Text(
-                  'Open Email App',
+                Text(
+                  AppLocalizations.tr('Open Email App'),
                   style: TextStyle(
                     fontSize: 20,
                     fontWeight: FontWeight.w800,
@@ -233,7 +234,7 @@ class _VerifyEmailScreenState extends ConsumerState<VerifyEmailScreen> {
                   installedApps.isNotEmpty
                       ? 'Choose one of the email apps installed on your device:'
                       : 'Select your system email client to open your inbox:',
-                  style: const TextStyle(fontSize: 13, color: AppColors.textSecondary),
+                  style: TextStyle(fontSize: 13, color: AppColors.textSecondary),
                 ),
                 const SizedBox(height: 16),
 
@@ -268,7 +269,7 @@ class _VerifyEmailScreenState extends ConsumerState<VerifyEmailScreen> {
                               children: [
                                 Text(
                                   app.name,
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontWeight: FontWeight.w700,
                                     fontSize: 15,
                                     color: AppColors.textPrimary,
@@ -276,7 +277,7 @@ class _VerifyEmailScreenState extends ConsumerState<VerifyEmailScreen> {
                                 ),
                                 Text(
                                   app.subtitle,
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontSize: 12,
                                     color: AppColors.textSecondary,
                                   ),
@@ -284,7 +285,7 @@ class _VerifyEmailScreenState extends ConsumerState<VerifyEmailScreen> {
                               ],
                             ),
                           ),
-                          const Icon(Icons.open_in_new_rounded, size: 18, color: AppColors.primary),
+                          Icon(Icons.open_in_new_rounded, size: 18, color: AppColors.primary),
                         ],
                       ),
                     ),
@@ -313,15 +314,15 @@ class _VerifyEmailScreenState extends ConsumerState<VerifyEmailScreen> {
                           color: AppColors.secondarySurface,
                           borderRadius: BorderRadius.circular(12),
                         ),
-                        child: const Icon(Icons.apps_rounded, color: AppColors.primary, size: 22),
+                        child: Icon(Icons.apps_rounded, color: AppColors.primary, size: 22),
                       ),
                       const SizedBox(width: 14),
-                      const Expanded(
+                      Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              'Default Email Chooser',
+                              AppLocalizations.tr('Default Email Chooser'),
                               style: TextStyle(
                                 fontWeight: FontWeight.w700,
                                 fontSize: 15,
@@ -329,13 +330,13 @@ class _VerifyEmailScreenState extends ConsumerState<VerifyEmailScreen> {
                               ),
                             ),
                             Text(
-                              'Open your phone’s installed mail app list',
+                              AppLocalizations.tr('Open your phone’s installed mail app list'),
                               style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
                             ),
                           ],
                         ),
                       ),
-                      const Icon(Icons.chevron_right_rounded, color: AppColors.primary),
+                      Icon(AppLocalizations.chevronForward(context), color: AppColors.primary),
                     ],
                   ),
                 ),
@@ -359,8 +360,8 @@ class _VerifyEmailScreenState extends ConsumerState<VerifyEmailScreen> {
       _startTimer();
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Verification email & 6-digit code resent.'),
+        SnackBar(
+          content: Text(AppLocalizations.tr('Verification email & 6-digit code resent.')),
           backgroundColor: AppColors.success,
         ),
       );
@@ -383,7 +384,9 @@ class _VerifyEmailScreenState extends ConsumerState<VerifyEmailScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final targetEmail = widget.email.isNotEmpty ? widget.email : 'your email address';
+    final targetEmail = widget.email.isNotEmpty
+        ? widget.email
+        : AppLocalizations.tr('your email address');
     final isDesktop = isDesktopViewport(context);
 
     final verifyBody = Column(
@@ -397,12 +400,12 @@ class _VerifyEmailScreenState extends ConsumerState<VerifyEmailScreen> {
                 icon: const Icon(Icons.arrow_back_rounded),
                 onPressed: () => context.go('/welcome'),
               ),
-              const Row(
+              Row(
                 children: [
                   SafiPayBrandMark(size: 24, showContainer: false),
                   SizedBox(width: 6),
                   Text(
-                    'SafiPay',
+                    AppLocalizations.tr('SafiPay'),
                     style: TextStyle(
                       fontWeight: FontWeight.w800,
                       fontSize: 16,
@@ -432,9 +435,9 @@ class _VerifyEmailScreenState extends ConsumerState<VerifyEmailScreen> {
         ],
 
         Text(
-          'Verify Your Email',
-          textAlign: isDesktop ? TextAlign.left : TextAlign.center,
-          style: const TextStyle(
+          AppLocalizations.tr('Verify Your Email'),
+          textAlign: isDesktop ? TextAlign.start : TextAlign.center,
+          style: TextStyle(
             fontSize: 27,
             fontWeight: FontWeight.w800,
             color: AppColors.textPrimary,
@@ -450,9 +453,9 @@ class _VerifyEmailScreenState extends ConsumerState<VerifyEmailScreen> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Text(
-                'We sent a verification code & confirmation link to your email:',
-                textAlign: isDesktop ? TextAlign.left : TextAlign.center,
-                style: const TextStyle(
+                AppLocalizations.tr('We sent a verification code & confirmation link to your email:'),
+                textAlign: isDesktop ? TextAlign.start : TextAlign.center,
+                style: TextStyle(
                   fontSize: 13,
                   color: AppColors.textSecondary,
                   height: 1.45,
@@ -461,8 +464,8 @@ class _VerifyEmailScreenState extends ConsumerState<VerifyEmailScreen> {
               const SizedBox(height: 6),
               Text(
                 targetEmail,
-                textAlign: isDesktop ? TextAlign.left : TextAlign.center,
-                style: const TextStyle(
+                textAlign: isDesktop ? TextAlign.start : TextAlign.center,
+                style: TextStyle(
                   fontSize: 15,
                   fontWeight: FontWeight.w800,
                   color: AppColors.primary,
@@ -470,9 +473,9 @@ class _VerifyEmailScreenState extends ConsumerState<VerifyEmailScreen> {
               ),
               const SizedBox(height: 18),
               Text(
-                'Enter 6-Digit Verification Code',
-                textAlign: isDesktop ? TextAlign.left : TextAlign.center,
-                style: const TextStyle(
+                AppLocalizations.tr('Enter 6-Digit Verification Code'),
+                textAlign: isDesktop ? TextAlign.start : TextAlign.center,
+                style: TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.w700,
                   color: AppColors.textSecondary,
@@ -482,7 +485,7 @@ class _VerifyEmailScreenState extends ConsumerState<VerifyEmailScreen> {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: List.generate(6, (i) {
-                  return SizedBox(
+                  return Flexible(child: Padding(padding: const EdgeInsets.symmetric(horizontal: 1), child: SizedBox(
                     width: 44,
                     height: 54,
                     child: TextField(
@@ -507,7 +510,7 @@ class _VerifyEmailScreenState extends ConsumerState<VerifyEmailScreen> {
                         }
                       },
                     ),
-                  );
+                  )));
                 }),
               ),
             ],
@@ -521,7 +524,7 @@ class _VerifyEmailScreenState extends ConsumerState<VerifyEmailScreen> {
         ],
 
         SafiClayButton(
-          label: 'Verify 6-Digit Code',
+          label: AppLocalizations.tr('Verify 6-Digit Code'),
           icon: Icons.verified_outlined,
           isLoading: _verifying,
           onPressed: _verify6DigitCode,
@@ -529,7 +532,7 @@ class _VerifyEmailScreenState extends ConsumerState<VerifyEmailScreen> {
         const SizedBox(height: 10),
 
         SafiClayButton(
-          label: 'Open Email App',
+          label: AppLocalizations.tr('Open Email App'),
           icon: Icons.mark_email_read_outlined,
           isSecondary: true,
           isLoading: _checkingApps,
@@ -538,7 +541,7 @@ class _VerifyEmailScreenState extends ConsumerState<VerifyEmailScreen> {
         const SizedBox(height: 10),
 
         SafiClayButton(
-          label: 'Go to Login',
+          label: AppLocalizations.tr('Go to Login'),
           icon: Icons.login_rounded,
           isSecondary: true,
           onPressed: () => context.go('/auth/login'),
@@ -564,23 +567,23 @@ class _VerifyEmailScreenState extends ConsumerState<VerifyEmailScreen> {
 
     if (isDesktop) {
       return DesktopAuthSplitShell(
-        badge: 'EMAIL VERIFICATION',
+        badge: AppLocalizations.tr('EMAIL VERIFICATION'),
         headline: 'Confirm your\nidentity email.',
         subtitle:
-            'Enter the 6-digit verification code sent from no-reply@safipay.net or click your confirmation link to activate your account.',
-        highlights: const [
+            AppLocalizations.tr('Enter the 6-digit verification code sent from no-reply@safipay.net or click your confirmation link to activate your account.'),
+        highlights: [
           DesktopTrustItem(
             icon: Icons.verified_user_outlined,
-            title: 'Zero-Trust Protection',
-            subtitle: 'Mandatory email ownership check before issuing wallets or cards.',
+            title: AppLocalizations.tr('Zero-Trust Protection'),
+            subtitle: AppLocalizations.tr('Mandatory email ownership check before issuing wallets or cards.'),
           ),
           DesktopTrustItem(
             icon: Icons.flash_on_rounded,
-            title: 'Instant Activation',
-            subtitle: 'Proceed directly to your 6-digit PIN setup once verified.',
+            title: AppLocalizations.tr('Instant Activation'),
+            subtitle: AppLocalizations.tr('Proceed directly to your 6-digit PIN setup once verified.'),
           ),
         ],
-        backLabel: 'Back to Overview',
+        backLabel: AppLocalizations.tr('Back to Overview'),
         onBack: () => context.go('/welcome'),
         child: verifyBody,
       );

@@ -1,9 +1,11 @@
+import '../../core/security/account_notice_status.dart';
 // ==============================================================================
 // SAFIPAY CENTRALIZED ROUTER & ROUTE GUARDS
 // File: lib/app/router/app_router.dart
 // ==============================================================================
 
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
 import 'package:go_router/go_router.dart';
 import '../../core/api/supabase_service.dart';
 import '../../core/routing/deep_link_parser.dart';
@@ -40,8 +42,11 @@ import '../../features/transfers/presentation/receive_screen.dart';
 import '../../features/contacts/presentation/contacts_screen.dart';
 import '../../features/transactions/presentation/transactions_screen.dart';
 import '../../features/notifications/presentation/notifications_screen.dart';
+import '../../features/account_notices/account_notices.dart';
 import '../../features/profile/presentation/profile_screens.dart';
 import '../../shared/widgets/desktop_app_shell.dart';
+import '../../shared/widgets/kyc_access_gate.dart';
+import '../../shared/widgets/app_back_navigation_scope.dart';
 import '../../features/support/presentation/support_screens.dart';
 
 final _rootNavigatorKey = GlobalKey<NavigatorState>();
@@ -55,6 +60,8 @@ final _bankingSubShellKey = GlobalKey<NavigatorState>(
 class AppRouter {
   AppRouter._();
 
+  static GlobalKey<NavigatorState> get rootNavigatorKey => _rootNavigatorKey;
+
   static const _publicRoutes = {
     '/splash',
     '/welcome',
@@ -67,9 +74,10 @@ class AppRouter {
   };
 
   static final GoRouter router = GoRouter(
+    refreshListenable: AccountNoticeStatus.instance,
     navigatorKey: _rootNavigatorKey,
     initialLocation: '/welcome',
-    redirect: (context, state) {
+    redirect: (context, state) async {
       final fullUri = state.uri;
       final path = fullUri.path;
       final isAuthed = SupabaseService().isAuthenticated;
@@ -105,6 +113,12 @@ class AppRouter {
       }
 
       final isPublic = _publicRoutes.contains(path);
+      if (isAuthed &&
+          AppSecurity.isSessionUnlocked &&
+          !isPublic &&
+          !AccountNoticeStatus.instance.permits(path)) {
+        return '/account/appeal';
+      }
 
       if (path == '/welcome' && isAuthed) {
         return '/auth/login?unlock=true';
@@ -112,331 +126,407 @@ class AppRouter {
       if (!isPublic && !isAuthed) {
         return '/auth/login';
       }
+      if (kIsWeb && isAuthed && !isPublic && !AppSecurity.isSessionUnlocked) {
+        if (path == '/security/create-pin' && !await AppSecurity.isPinSet()) {
+          return null;
+        }
+        return '/auth/login?unlock=true&redirect=${Uri.encodeComponent(fullUri.toString())}';
+      }
       return null;
     },
     routes: [
-      GoRoute(path: '/splash', builder: (_, __) => const SplashScreen()),
-      GoRoute(path: '/welcome', builder: (_, __) => const WelcomeScreen()),
-      GoRoute(path: '/onboarding', builder: (_, __) => const OnboardingScreen()),
+      GoRoute(
+          path: '/account/appeal',
+          builder: (_, __) => const AccountRestrictionAppealScreen()),
+      GoRoute(
+          path: '/account/requests',
+          builder: (_, __) => const AccountProofRequestsScreen()),
+      GoRoute(
+        path: '/splash',
+        builder: (_, __) => const AppBackNavigationScope(child: SplashScreen()),
+      ),
+      GoRoute(
+        path: '/welcome',
+        builder: (_, __) =>
+            const AppBackNavigationScope(child: WelcomeScreen()),
+      ),
+      GoRoute(
+        path: '/onboarding',
+        builder: (_, __) =>
+            const AppBackNavigationScope(child: OnboardingScreen()),
+      ),
 
       // Authentication & Security
-      GoRoute(path: '/auth/register', builder: (_, __) => const RegisterScreen()),
+      GoRoute(
+          path: '/auth/register',
+          builder: (_, __) =>
+              const AppBackNavigationScope(child: RegisterScreen())),
       GoRoute(
         path: '/auth/login',
-        builder: (_, state) => LoginScreen(
-          unlockMode: state.uri.queryParameters['unlock'] == 'true',
-          redirectTo: state.uri.queryParameters['redirect'],
+        builder: (_, state) => AppBackNavigationScope(
+          child: LoginScreen(
+            unlockMode: state.uri.queryParameters['unlock'] == 'true',
+            redirectTo: state.uri.queryParameters['redirect'],
+          ),
         ),
       ),
       GoRoute(
         path: '/auth/verify-email',
-        builder: (_, state) => VerifyEmailScreen(
-          email: state.uri.queryParameters['email'] ?? '',
-          phone: state.uri.queryParameters['phone'] ?? '',
+        builder: (_, state) => AppBackNavigationScope(
+          child: VerifyEmailScreen(
+            email: state.uri.queryParameters['email'] ?? '',
+            phone: state.uri.queryParameters['phone'] ?? '',
+          ),
         ),
       ),
       GoRoute(
         path: '/auth/verify-phone',
-        builder: (_, state) => VerifyPhoneScreen(
-          phone: state.uri.queryParameters['phone'] ?? '',
+        builder: (_, state) => AppBackNavigationScope(
+          child: VerifyPhoneScreen(
+            phone: state.uri.queryParameters['phone'] ?? '',
+          ),
         ),
       ),
       GoRoute(
         path: '/auth/forgot-password',
-        builder: (_, __) => const ForgotPasswordScreen(),
+        builder: (_, __) => const AppBackNavigationScope(
+          child: ForgotPasswordScreen(),
+        ),
       ),
       // Authenticated Sub-Routes wrapped in unified Desktop Sidebar Shell (>= 900px)
       ShellRoute(
-        navigatorKey: _subShellNavigatorKey,
-        builder: (context, state, child) {
-          return DesktopAppShell(
-            currentPath: state.uri.path,
-            child: child,
-          );
-        },
+        builder: (context, state, child) => DesktopAppShell(
+          currentPath: state.uri.path,
+          child: child,
+        ),
         routes: [
-          GoRoute(
-            path: '/security/create-pin',
-            builder: (_, __) => const CreatePinScreen(),
-          ),
-          GoRoute(
-            path: '/security/biometric',
-            builder: (_, __) => const EnableBiometricsScreen(),
-          ),
-
-          // KYC & Verification Flow
-          GoRoute(
-            path: '/kyc/introduction',
-            builder: (_, __) => const KycIntroScreen(),
-          ),
-          GoRoute(
-            path: '/kyc/personal-information',
-            builder: (_, __) => const KycPersonalInfoScreen(),
-          ),
-          GoRoute(
-            path: '/kyc/document-selection',
-            builder: (_, __) => const KycDocumentSelectionScreen(),
-          ),
-          GoRoute(
-            path: '/kyc/document-front',
-            builder: (_, state) => KycDocumentCaptureScreen(
-              mode: state.uri.queryParameters['mode'] ?? 'front',
-            ),
-          ),
-          GoRoute(
-            path: '/kyc/document-back',
-            builder: (_, __) => const KycDocumentCaptureScreen(mode: 'back'),
-          ),
-          GoRoute(
-            path: '/kyc/selfie',
-            builder: (_, __) => const KycSelfieScreen(),
-          ),
-          GoRoute(
-            path: '/kyc/address',
-            builder: (_, __) => const KycAddressScreen(),
-          ),
-          GoRoute(
-            path: '/kyc/review',
-            builder: (_, __) => const KycReviewSubmitScreen(),
-          ),
-          GoRoute(
-            path: '/kyc/pending',
-            builder: (_, __) => const KycPendingScreen(),
-          ),
-          GoRoute(
-            path: '/kyc/approved',
-            builder: (_, __) => const KycApprovedScreen(),
-          ),
-          GoRoute(
-            path: '/kyc/rejected',
-            builder: (_, __) => const KycRejectedScreen(),
-          ),
-        ],
-      ),
-
-      // 5-Tab Floating Claymorphic Shell (Home | Cards | Contacts | Activity | Profile)
-      StatefulShellRoute.indexedStack(
-        builder: (context, state, navigationShell) {
-          return MainShellScreen(navigationShell: navigationShell);
-        },
-        branches: [
-          StatefulShellBranch(
-            routes: [
-              GoRoute(path: '/home', builder: (_, __) => const HomeScreen()),
-            ],
-          ),
-          StatefulShellBranch(
-            routes: [
-              GoRoute(path: '/cards', builder: (_, __) => const CardsOverviewScreen()),
-            ],
-          ),
-          StatefulShellBranch(
-            routes: [
-              GoRoute(path: '/contacts', builder: (_, __) => const ContactsScreen()),
-            ],
-          ),
-          StatefulShellBranch(
+          ShellRoute(
+            navigatorKey: _subShellNavigatorKey,
+            builder: (_, __, child) => AppBackNavigationScope(child: child),
             routes: [
               GoRoute(
-                path: '/activity',
+                path: '/security/create-pin',
+                builder: (_, __) => const CreatePinScreen(),
+              ),
+              GoRoute(
+                path: '/security/biometric',
+                builder: (_, __) => const EnableBiometricsScreen(),
+              ),
+
+              // KYC & Verification Flow
+              GoRoute(
+                path: '/kyc/introduction',
+                builder: (_, __) => const KycIntroScreen(),
+              ),
+              GoRoute(
+                path: '/kyc/personal-information',
+                builder: (_, __) => const KycPersonalInfoScreen(),
+              ),
+              GoRoute(
+                path: '/kyc/document-selection',
+                builder: (_, __) => const KycDocumentSelectionScreen(),
+              ),
+              GoRoute(
+                path: '/kyc/document-front',
+                builder: (_, state) => KycDocumentCaptureScreen(
+                  mode: state.uri.queryParameters['mode'] ?? 'front',
+                ),
+              ),
+              GoRoute(
+                path: '/kyc/document-back',
+                builder: (_, __) =>
+                    const KycDocumentCaptureScreen(mode: 'back'),
+              ),
+              GoRoute(
+                path: '/kyc/selfie',
+                builder: (_, __) => const KycSelfieScreen(),
+              ),
+              GoRoute(
+                path: '/kyc/address',
+                builder: (_, __) => const KycAddressScreen(),
+              ),
+              GoRoute(
+                path: '/kyc/review',
+                builder: (_, __) => const KycReviewSubmitScreen(),
+              ),
+              GoRoute(
+                path: '/kyc/pending',
+                builder: (_, __) => const KycPendingScreen(),
+              ),
+              GoRoute(
+                path: '/kyc/approved',
+                builder: (_, __) => const KycApprovedScreen(),
+              ),
+              GoRoute(
+                path: '/kyc/rejected',
+                builder: (_, __) => const KycRejectedScreen(),
+              ),
+            ],
+          ),
+
+          // 5-Tab Floating Claymorphic Shell (Home | Cards | Contacts | Activity | Profile)
+          StatefulShellRoute.indexedStack(
+            builder: (context, state, navigationShell) {
+              return AppBackNavigationScope(
+                child: MainShellScreen(navigationShell: navigationShell),
+              );
+            },
+            branches: [
+              StatefulShellBranch(
+                routes: [
+                  GoRoute(
+                      path: '/home', builder: (_, __) => const HomeScreen()),
+                ],
+              ),
+              StatefulShellBranch(
+                routes: [
+                  GoRoute(
+                      path: '/cards',
+                      builder: (_, __) => const CardsOverviewScreen()),
+                ],
+              ),
+              StatefulShellBranch(
+                routes: [
+                  GoRoute(
+                      path: '/contacts',
+                      builder: (_, __) => const ContactsScreen()),
+                ],
+              ),
+              StatefulShellBranch(
+                routes: [
+                  GoRoute(
+                    path: '/activity',
+                    builder: (_, state) => TransactionsScreen(
+                      initialSelected: state.extra is TransactionModel
+                          ? state.extra as TransactionModel
+                          : null,
+                    ),
+                  ),
+                ],
+              ),
+              StatefulShellBranch(
+                routes: [
+                  GoRoute(
+                      path: '/profile',
+                      builder: (_, __) => const ProfileOverviewScreen()),
+                ],
+              ),
+            ],
+          ),
+
+          // Banking, Wallet, Card Actions, Transfers, Activity, Profile & Support
+          // Also wrapped in unified Desktop Sidebar Shell (>= 900px) so ZERO screens lack a sidebar.
+          ShellRoute(
+            navigatorKey: _bankingSubShellKey,
+            builder: (_, __, child) => AppBackNavigationScope(child: child),
+            routes: [
+              // Wallet & Funding
+              GoRoute(
+                  path: '/wallet',
+                  builder: (_, __) => const KycAccessGate(
+                      productName: 'Crypto Wallet',
+                      child: WalletOverviewScreen())),
+              GoRoute(
+                  path: '/funding',
+                  builder: (_, __) => const KycAccessGate(
+                      productName: 'Crypto Funding',
+                      child: FundingMethodScreen())),
+              GoRoute(
+                  path: '/funding/method',
+                  builder: (_, __) => const KycAccessGate(
+                      productName: 'Crypto Funding',
+                      child: FundingMethodScreen())),
+              GoRoute(
+                path: '/funding/network',
+                builder: (_, state) => KycAccessGate(
+                    productName: 'Crypto Funding',
+                    child: CryptoNetworkScreen(
+                      asset: state.uri.queryParameters['asset'] ?? 'USDT',
+                    )),
+              ),
+              GoRoute(
+                path: '/funding/address',
+                builder: (_, state) {
+                  final asset = (state.uri.queryParameters['asset'] ?? 'USDT')
+                      .toUpperCase();
+                  final defaultNet = asset == 'USDC' ? 'POLYGON' : 'TRON';
+                  return KycAccessGate(
+                      productName: 'Crypto Wallet',
+                      child: DepositAddressScreen(
+                        asset: asset,
+                        network:
+                            state.uri.queryParameters['network'] ?? defaultNet,
+                      ));
+                },
+              ),
+              GoRoute(
+                path: '/funding/history',
+                builder: (_, __) => const KycAccessGate(
+                    productName: 'Crypto Wallet',
+                    child: DepositHistoryScreen()),
+              ),
+
+              // Virtual Visa Card Order & Management Sub-routes
+              GoRoute(
+                path: '/cards/order',
+                builder: (_, __) => const KycAccessGate(
+                    productName: 'Virtual Card', child: GetVirtualCardScreen()),
+              ),
+              GoRoute(
+                path: '/cards/activity-notice',
+                builder: (_, __) => const CardActivityNoticeScreen(),
+              ),
+              GoRoute(
+                path: '/cards/order-review',
+                builder: (_, __) => const CardOrderSummaryScreen(),
+              ),
+              GoRoute(
+                path: '/cards/details',
+                builder: (_, __) => const CardsOverviewScreen(),
+              ),
+              GoRoute(
+                path: '/cards/security',
+                builder: (_, __) => const CardsOverviewScreen(),
+              ),
+              GoRoute(
+                path: '/cards/transactions',
+                builder: (_, __) => const CardTransactionsScreen(),
+              ),
+
+              // Visa Direct
+              GoRoute(
+                path: '/visa-direct/receive',
+                builder: (_, __) => const VisaDirectReceiveScreen(),
+              ),
+              GoRoute(
+                path: '/visa-direct/send',
+                builder: (_, __) => const VisaDirectSendScreen(),
+              ),
+              GoRoute(
+                path: '/visa-direct/review',
+                builder: (_, __) => const VisaDirectReviewScreen(),
+              ),
+
+              // Internal P2P Transfers & Receive / Request Money & Deep Link /pay Checkout
+              GoRoute(
+                path: '/pay',
+                builder: (_, state) => SendToSafiUserScreen(
+                  initialTag: state.uri.queryParameters['tag'],
+                  initialAmount: state.uri.queryParameters['amount'],
+                  initialNote: state.uri.queryParameters['note'],
+                  initialTab: state.uri.queryParameters['tab'],
+                  requestId: state.uri.queryParameters['requestId'],
+                  openedFromPayLink: true,
+                ),
+              ),
+              GoRoute(
+                path: '/transfers',
+                builder: (_, state) => SendToSafiUserScreen(
+                  initialTag: state.uri.queryParameters['tag'],
+                  initialAmount: state.uri.queryParameters['amount'],
+                  initialNote: state.uri.queryParameters['note'],
+                  initialTab: state.uri.queryParameters['tab'],
+                  requestId: state.uri.queryParameters['requestId'],
+                ),
+              ),
+              GoRoute(
+                path: '/receive',
+                builder: (_, state) => ReceiveMoneyScreen(
+                  initialTag: state.uri.queryParameters['tag'],
+                  initialAmount: state.uri.queryParameters['amount'],
+                  initialNote: state.uri.queryParameters['note'],
+                ),
+              ),
+              GoRoute(
+                path: '/transfers/recipient',
+                builder: (_, __) => const TransferHistoryScreen(),
+              ),
+              GoRoute(
+                path: '/transfers/review',
+                builder: (_, __) => const TransferReviewScreen(),
+              ),
+
+              // Transactions & Notifications
+              GoRoute(
+                path: '/transactions',
                 builder: (_, state) => TransactionsScreen(
                   initialSelected: state.extra is TransactionModel
                       ? state.extra as TransactionModel
                       : null,
                 ),
               ),
+              GoRoute(
+                path: '/notifications',
+                builder: (_, __) => const NotificationsScreen(),
+                routes: [
+                  GoRoute(
+                    path: ':id',
+                    builder: (_, state) => NotificationDetailScreen(
+                      id: state.pathParameters['id']!,
+                      initial: state.extra is NotificationItemModel
+                          ? state.extra as NotificationItemModel
+                          : null,
+                    ),
+                  ),
+                ],
+              ),
+
+              // Profile Sub-routes
+              GoRoute(
+                path: '/profile/personal-information',
+                builder: (_, __) => const PersonalInfoScreen(),
+              ),
+              GoRoute(
+                path: '/profile/security',
+                builder: (_, __) => const SecurityCenterScreen(),
+              ),
+              GoRoute(
+                path: '/profile/security/login-activity',
+                builder: (_, __) => const LoginActivityScreen(),
+              ),
+              GoRoute(
+                path: '/profile/change-password',
+                builder: (_, __) => const ChangePasswordScreen(),
+              ),
+              GoRoute(
+                path: '/profile/change-email',
+                builder: (_, __) => const ChangeEmailScreen(),
+              ),
+              GoRoute(
+                path: '/profile/language',
+                builder: (_, __) => const LanguageSettingsScreen(),
+              ),
+              GoRoute(
+                path: '/profile/notifications',
+                builder: (_, __) => const NotificationSettingsScreen(),
+              ),
+              GoRoute(
+                path: '/profile/privacy',
+                builder: (_, __) => const PrivacySettingsScreen(),
+              ),
+              GoRoute(
+                path: '/profile/legal',
+                builder: (_, __) => const LegalCenterScreen(),
+              ),
+
+              // Support & Live Chat
+              GoRoute(
+                  path: '/support',
+                  builder: (_, __) => const HelpCenterScreen()),
+              GoRoute(
+                path: '/support/chat',
+                builder: (_, state) => LiveSupportChatScreen(
+                  selectedThread: state.extra is SupportChatThreadModel
+                      ? state.extra as SupportChatThreadModel
+                      : null,
+                ),
+              ),
+              GoRoute(
+                path: '/support/ticket',
+                builder: (_, __) => const SupportTicketScreen(),
+              ),
             ],
           ),
-          StatefulShellBranch(
-            routes: [
-              GoRoute(path: '/profile', builder: (_, __) => const ProfileOverviewScreen()),
-            ],
-          ),
-        ],
-      ),
-
-      // Banking, Wallet, Card Actions, Transfers, Activity, Profile & Support
-      // Also wrapped in unified Desktop Sidebar Shell (>= 900px) so ZERO screens lack a sidebar.
-      ShellRoute(
-        navigatorKey: _bankingSubShellKey,
-        builder: (context, state, child) {
-          return DesktopAppShell(
-            currentPath: state.uri.path,
-            child: child,
-          );
-        },
-        routes: [
-          // Wallet & Funding
-      GoRoute(path: '/wallet', builder: (_, __) => const WalletOverviewScreen()),
-      GoRoute(path: '/funding', builder: (_, __) => const FundingMethodScreen()),
-      GoRoute(path: '/funding/method', builder: (_, __) => const FundingMethodScreen()),
-      GoRoute(
-        path: '/funding/network',
-        builder: (_, state) => CryptoNetworkScreen(
-          asset: state.uri.queryParameters['asset'] ?? 'USDT',
-        ),
-      ),
-      GoRoute(
-        path: '/funding/address',
-        builder: (_, state) {
-          final asset = (state.uri.queryParameters['asset'] ?? 'USDT').toUpperCase();
-          final defaultNet = asset == 'USDC' ? 'POLYGON' : 'TRON';
-          return DepositAddressScreen(
-            asset: asset,
-            network: state.uri.queryParameters['network'] ?? defaultNet,
-          );
-        },
-      ),
-      GoRoute(
-        path: '/funding/history',
-        builder: (_, __) => const DepositHistoryScreen(),
-      ),
-
-      // Virtual Visa Card Order & Management Sub-routes
-      GoRoute(
-        path: '/cards/order',
-        builder: (_, __) => const GetVirtualCardScreen(),
-      ),
-      GoRoute(
-        path: '/cards/activity-notice',
-        builder: (_, __) => const CardActivityNoticeScreen(),
-      ),
-      GoRoute(
-        path: '/cards/order-review',
-        builder: (_, __) => const CardOrderSummaryScreen(),
-      ),
-      GoRoute(
-        path: '/cards/details',
-        builder: (_, __) => const CardsOverviewScreen(),
-      ),
-      GoRoute(
-        path: '/cards/security',
-        builder: (_, __) => const CardsOverviewScreen(),
-      ),
-      GoRoute(
-        path: '/cards/transactions',
-        builder: (_, __) => const CardTransactionsScreen(),
-      ),
-
-      // Visa Direct
-      GoRoute(
-        path: '/visa-direct/receive',
-        builder: (_, __) => const VisaDirectReceiveScreen(),
-      ),
-      GoRoute(
-        path: '/visa-direct/send',
-        builder: (_, __) => const VisaDirectSendScreen(),
-      ),
-      GoRoute(
-        path: '/visa-direct/review',
-        builder: (_, __) => const VisaDirectReviewScreen(),
-      ),
-
-      // Internal P2P Transfers & Receive / Request Money & Deep Link /pay Checkout
-      GoRoute(
-        path: '/pay',
-        builder: (_, state) => SendToSafiUserScreen(
-          initialTag: state.uri.queryParameters['tag'],
-          initialAmount: state.uri.queryParameters['amount'],
-          initialNote: state.uri.queryParameters['note'],
-          initialTab: state.uri.queryParameters['tab'],
-          requestId: state.uri.queryParameters['requestId'],
-          openedFromPayLink: true,
-        ),
-      ),
-      GoRoute(
-        path: '/transfers',
-        builder: (_, state) => SendToSafiUserScreen(
-          initialTag: state.uri.queryParameters['tag'],
-          initialAmount: state.uri.queryParameters['amount'],
-          initialNote: state.uri.queryParameters['note'],
-          initialTab: state.uri.queryParameters['tab'],
-          requestId: state.uri.queryParameters['requestId'],
-        ),
-      ),
-      GoRoute(
-        path: '/receive',
-        builder: (_, state) => ReceiveMoneyScreen(
-          initialTag: state.uri.queryParameters['tag'],
-          initialAmount: state.uri.queryParameters['amount'],
-          initialNote: state.uri.queryParameters['note'],
-        ),
-      ),
-      GoRoute(
-        path: '/transfers/recipient',
-        builder: (_, __) => const TransferHistoryScreen(),
-      ),
-      GoRoute(
-        path: '/transfers/review',
-        builder: (_, __) => const TransferReviewScreen(),
-      ),
-
-      // Transactions & Notifications
-      GoRoute(
-        path: '/transactions',
-        builder: (_, state) => TransactionsScreen(
-          initialSelected: state.extra is TransactionModel
-              ? state.extra as TransactionModel
-              : null,
-        ),
-      ),
-      GoRoute(
-        path: '/notifications',
-        builder: (_, __) => const NotificationsScreen(),
-      ),
-
-      // Profile Sub-routes
-      GoRoute(
-        path: '/profile/personal-information',
-        builder: (_, __) => const PersonalInfoScreen(),
-      ),
-      GoRoute(
-        path: '/profile/security',
-        builder: (_, __) => const SecurityCenterScreen(),
-      ),
-      GoRoute(
-        path: '/profile/security/login-activity',
-        builder: (_, __) => const LoginActivityScreen(),
-      ),
-      GoRoute(
-        path: '/profile/change-password',
-        builder: (_, __) => const ChangePasswordScreen(),
-      ),
-      GoRoute(
-        path: '/profile/change-email',
-        builder: (_, __) => const ChangeEmailScreen(),
-      ),
-      GoRoute(
-        path: '/profile/language',
-        builder: (_, __) => const LanguageSettingsScreen(),
-      ),
-      GoRoute(
-        path: '/profile/notifications',
-        builder: (_, __) => const NotificationSettingsScreen(),
-      ),
-      GoRoute(
-        path: '/profile/privacy',
-        builder: (_, __) => const PrivacySettingsScreen(),
-      ),
-      GoRoute(
-        path: '/profile/legal',
-        builder: (_, __) => const LegalCenterScreen(),
-      ),
-
-      // Support & Live Chat
-      GoRoute(path: '/support', builder: (_, __) => const HelpCenterScreen()),
-      GoRoute(
-        path: '/support/chat',
-        builder: (_, state) => LiveSupportChatScreen(
-          selectedThread: state.extra is SupportChatThreadModel
-              ? state.extra as SupportChatThreadModel
-              : null,
-        ),
-      ),
-      GoRoute(
-        path: '/support/ticket',
-        builder: (_, __) => const SupportTicketScreen(),
-      ),
         ],
       ),
     ],

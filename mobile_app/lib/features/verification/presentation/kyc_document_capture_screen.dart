@@ -14,6 +14,7 @@ import '../../../shared/services/app_providers.dart';
 import '../../../shared/widgets/safipay_components.dart';
 import '../../../shared/widgets/safipay_illustrations.dart';
 
+import '../../../app/localization/app_localizations.dart';
 class KycDocumentCaptureScreen extends ConsumerStatefulWidget {
   final String mode; // 'front', 'back', 'passport'
 
@@ -39,11 +40,15 @@ class _KycDocumentCaptureScreenState
 
       final draft = ref.read(kycDraftProvider);
       if (_isBack) {
-        ref.read(kycDraftProvider.notifier).state =
-            draft.copyWith(backImagePath: picked.path);
+        ref.read(kycDraftProvider.notifier).state = draft.copyWith(
+            backImagePath: picked.path,
+            backImageBytes: await picked.readAsBytes(),
+            clearBackR2Key: true);
       } else {
-        ref.read(kycDraftProvider.notifier).state =
-            draft.copyWith(frontImagePath: picked.path);
+        ref.read(kycDraftProvider.notifier).state = draft.copyWith(
+            frontImagePath: picked.path,
+            frontImageBytes: await picked.readAsBytes(),
+            clearFrontR2Key: true);
       }
       setState(() => _error = null);
     } catch (e) {
@@ -103,7 +108,7 @@ class _KycDocumentCaptureScreenState
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const LinearProgressIndicator(
+                LinearProgressIndicator(
                   value: 0.60,
                   minHeight: 6,
                   backgroundColor: AppColors.border,
@@ -121,13 +126,15 @@ class _KycDocumentCaptureScreenState
                 Text(
                   title,
                   textAlign: TextAlign.center,
-                  style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
+                  style: const TextStyle(
+                      fontSize: 22, fontWeight: FontWeight.w800),
                 ),
                 const SizedBox(height: 8),
                 Text(
                   subtitle,
                   textAlign: TextAlign.center,
-                  style: const TextStyle(fontSize: 13, color: AppColors.textSecondary),
+                  style: TextStyle(
+                      fontSize: 13, color: AppColors.textSecondary),
                 ),
                 const SizedBox(height: 20),
 
@@ -143,7 +150,9 @@ class _KycDocumentCaptureScreenState
                     color: AppColors.surface,
                     borderRadius: BorderRadius.circular(AppSpacing.radiusCard),
                     border: Border.all(
-                      color: imagePath != null ? AppColors.success : AppColors.primary,
+                      color: imagePath != null
+                          ? AppColors.success
+                          : AppColors.primary,
                       width: 1.8,
                     ),
                     boxShadow: AppShadows.softCard,
@@ -151,12 +160,14 @@ class _KycDocumentCaptureScreenState
                   clipBehavior: Clip.antiAlias,
                   child: imagePath != null
                       ? (kIsWeb
-                          ? Image.network(imagePath, fit: BoxFit.cover, width: double.infinity)
-                          : Image.file(File(imagePath), fit: BoxFit.cover, width: double.infinity))
+                          ? Image.network(imagePath,
+                              fit: BoxFit.cover, width: double.infinity)
+                          : Image.file(File(imagePath),
+                              fit: BoxFit.cover, width: double.infinity))
                       : Column(
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
-                            const Icon(
+                            Icon(
                               Icons.crop_free_rounded,
                               size: 48,
                               color: AppColors.primary,
@@ -165,8 +176,10 @@ class _KycDocumentCaptureScreenState
                             Text(
                               _isPassport
                                   ? 'Passport Bio-Data Frame'
-                                  : (_isBack ? 'Document Back Frame' : 'Document Front Frame'),
-                              style: const TextStyle(
+                                  : (_isBack
+                                      ? 'Document Back Frame'
+                                      : 'Document Front Frame'),
+                              style: TextStyle(
                                 fontWeight: FontWeight.w700,
                                 color: AppColors.textSecondary,
                               ),
@@ -182,15 +195,17 @@ class _KycDocumentCaptureScreenState
                       child: OutlinedButton.icon(
                         onPressed: () => _capture(ImageSource.camera),
                         icon: const Icon(Icons.camera_alt_outlined, size: 19),
-                        label: Text(imagePath == null ? 'Use Camera' : 'Retake'),
+                        label: Text(AppLocalizations.tr(
+                            imagePath == null ? 'Use Camera' : 'Retake')),
                       ),
                     ),
                     const SizedBox(width: 12),
                     Expanded(
                       child: OutlinedButton.icon(
                         onPressed: () => _capture(ImageSource.gallery),
-                        icon: const Icon(Icons.photo_library_outlined, size: 19),
-                        label: const Text('Upload Photo'),
+                        icon:
+                            const Icon(Icons.photo_library_outlined, size: 19),
+                        label: Text(AppLocalizations.tr('Upload Photo')),
                       ),
                     ),
                   ],
@@ -199,7 +214,7 @@ class _KycDocumentCaptureScreenState
 
                 ElevatedButton(
                   onPressed: _continue,
-                  child: const Text('Continue'),
+                  child: Text(AppLocalizations.tr('Continue')),
                 ),
               ],
             ),

@@ -12,9 +12,11 @@ import '../../../app/theme/app_theme.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../shared/services/app_providers.dart';
 import '../../../shared/widgets/country_picker.dart';
+import '../../../shared/widgets/desktop_app_shell.dart';
 import '../../../shared/widgets/safipay_components.dart';
 import '../../../shared/widgets/safipay_illustrations.dart';
 
+import '../../../app/localization/app_localizations.dart';
 /// Screen 24: Verification Pending
 class KycPendingScreen extends ConsumerWidget {
   const KycPendingScreen({super.key});
@@ -29,7 +31,7 @@ class KycPendingScreen extends ConsumerWidget {
 
     return Scaffold(
       backgroundColor: AppColors.background,
-      appBar: AppBar(title: const Text('Verification Status')),
+      appBar: AppBar(title: Text(AppLocalizations.tr('Verification Status'))),
       body: DedicatedLightSceneBackground(
         tintColor: AppColors.softBlueSurface,
         child: SafeArea(
@@ -48,22 +50,22 @@ class KycPendingScreen extends ConsumerWidget {
                   ),
                 ),
                 const SizedBox(height: 22),
-                const Center(
+                Center(
                   child: SafiStatusBadge(
-                    label: 'UNDER COMPLIANCE REVIEW',
+                    label: AppLocalizations.tr('UNDER COMPLIANCE REVIEW'),
                     textColor: AppColors.info,
                     bgColor: AppColors.infoSoft,
                   ),
                 ),
                 const SizedBox(height: 14),
-                const Text(
-                  'Verification Pending',
+                Text(
+                  AppLocalizations.tr('Verification Pending'),
                   textAlign: TextAlign.center,
                   style: TextStyle(fontSize: 26, fontWeight: FontWeight.w800),
                 ),
                 const SizedBox(height: 10),
-                const Text(
-                  'Your documents are encrypted in our Cloudflare R2 Private Vault and queued for compliance officer inspection.',
+                Text(
+                  AppLocalizations.tr('Your documents are protected and queued for review by our verification team.'),
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     fontSize: 13.5,
@@ -72,7 +74,6 @@ class KycPendingScreen extends ConsumerWidget {
                   ),
                 ),
                 const SizedBox(height: 22),
-
                 SafiClayContainer(
                   radius: 24,
                   padding: const EdgeInsets.all(18),
@@ -87,8 +88,8 @@ class KycPendingScreen extends ConsumerWidget {
                       ),
                       const Divider(height: 20),
                       _StatusDetailRow(
-                        'Vault Storage',
-                        'Cloudflare R2 Private Vault (AES-256)',
+                        'Document Security',
+                        'Encrypted and access controlled',
                       ),
                       const Divider(height: 20),
                       _StatusDetailRow(
@@ -101,9 +102,8 @@ class KycPendingScreen extends ConsumerWidget {
                   ),
                 ),
                 const SizedBox(height: 26),
-
                 SafiClayButton(
-                  label: 'Refresh Status & Return Home',
+                  label: AppLocalizations.tr('Refresh Status & Return Home'),
                   icon: Icons.home_rounded,
                   onPressed: () {
                     refreshAllFinancialData(ref);
@@ -128,7 +128,8 @@ class KycApprovedScreen extends ConsumerWidget {
     final profile = ref.watch(userProfileProvider).valueOrNull;
     final latestKyc = ref.watch(latestKycProvider).valueOrNull;
 
-    final fullName = profile?.fullName ?? 'Verified Member';
+    final fullName =
+        profile?.fullName ?? AppLocalizations.tr('Verified Member');
     final tag = profile?.safipayTag.isNotEmpty == true
         ? '@${profile!.safipayTag}'
         : '@safipay_member';
@@ -142,189 +143,376 @@ class KycApprovedScreen extends ConsumerWidget {
 
     return Scaffold(
       backgroundColor: AppColors.background,
-      appBar: AppBar(title: const Text('Verified Identity')),
+      appBar: isDesktopAppViewport(context)
+          ? null
+          : AppBar(title: Text(AppLocalizations.tr('Verified Identity'))),
       body: DedicatedLightSceneBackground(
         tintColor: AppColors.successSoft,
         child: SafeArea(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(20, 12, 20, 32),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                // Hero Claymorphic Emerald Verification Certificate
-                SafiClayContainer(
-                  radius: 30,
-                  padding: const EdgeInsets.all(24),
-                  child: Column(
-                    children: [
-                      SafiFloatingMotion(
-                        distance: 5,
-                        child: Container(
-                          width: 92,
-                          height: 92,
-                          decoration: BoxDecoration(
-                            gradient: const LinearGradient(
-                              colors: [Color(0xFF2EA08A), Color(0xFF173C37)],
-                              begin: Alignment.topLeft,
-                              end: Alignment.bottomRight,
+            padding: EdgeInsets.fromLTRB(
+              isDesktopAppViewport(context) ? 28 : 20,
+              isDesktopAppViewport(context) ? 22 : 12,
+              isDesktopAppViewport(context) ? 28 : 20,
+              32,
+            ),
+            child: Center(
+              child: ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxWidth:
+                      isDesktopAppViewport(context) ? 1320 : double.infinity,
+                ),
+                child: isDesktopAppViewport(context)
+                    ? Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Text(AppLocalizations.tr('Identity overview'),
+                              style: Theme.of(context)
+                                  .textTheme
+                                  .headlineSmall
+                                  ?.copyWith(fontWeight: FontWeight.w800)),
+                          const SizedBox(height: 18),
+                          DesktopResponsiveColumns(
+                            primaryFlex: 5,
+                            secondaryFlex: 7,
+                            columnGap: 22,
+                            primary: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                SafiClayContainer(
+                                  radius: 26,
+                                  padding: const EdgeInsets.all(28),
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Row(children: [
+                                        Container(
+                                            width: 60,
+                                            height: 60,
+                                            decoration: BoxDecoration(
+                                                gradient: AppColors.primaryGradient,
+                                                borderRadius:
+                                                    BorderRadius.circular(20),
+                                                boxShadow: AppShadows
+                                                    .clayPrimaryButton),
+                                            child: Icon(
+                                                Icons.verified_user_rounded,
+                                                color: AppColors.onPrimary,
+                                                size: 32)),
+                                        const SizedBox(width: 16),
+                                        Expanded(
+                                            child: Column(
+                                                crossAxisAlignment:
+                                                    CrossAxisAlignment.start,
+                                                children: [
+                                              Text(AppLocalizations.tr('IDENTITY STATUS'),
+                                                  style: TextStyle(
+                                                      fontSize: 11,
+                                                      letterSpacing: 1.1,
+                                                      fontWeight:
+                                                          FontWeight.w800,
+                                                      color:
+                                                          AppColors.textMuted)),
+                                              const SizedBox(height: 5),
+                                              Text(AppLocalizations.tr('Verified'),
+                                                  style: TextStyle(
+                                                      fontSize: 25,
+                                                      fontWeight:
+                                                          FontWeight.w800,
+                                                      color: AppColors
+                                                          .textPrimary))
+                                            ])),
+                                      ]),
+                                      const SizedBox(height: 22),
+                                      SafiStatusBadge(
+                                          label: AppLocalizations.tr('TIER 1 IDENTITY VERIFIED'),
+                                          textColor: AppColors.success,
+                                          bgColor: AppColors.successSoft),
+                                      const SizedBox(height: 18),
+                                      Text(fullName,
+                                          style: const TextStyle(
+                                              fontSize: 22,
+                                              fontWeight: FontWeight.w800)),
+                                      const SizedBox(height: 4),
+                                      Text(tag,
+                                          style: TextStyle(
+                                              fontWeight: FontWeight.w700,
+                                              color: AppColors.primary)),
+                                      const SizedBox(height: 18),
+                                      Container(
+                                          height: 1, color: AppColors.border),
+                                      const SizedBox(height: 16),
+                                      Row(children: [
+                                        CircularCountryFlag(
+                                            isoCode: countryIso, size: 28),
+                                        const SizedBox(width: 10),
+                                        Text(
+                                            AppLocalizations.tr('Identity and residency checks are complete.'),
+                                            style: TextStyle(
+                                                color: AppColors.textSecondary,
+                                                height: 1.4))
+                                      ]),
+                                    ],
+                                  ),
+                                ),
+                                const SizedBox(height: 18),
+                                SafiClayButton(
+                                    label: AppLocalizations.tr('Continue to SafiPay'),
+                                    icon: Icons.arrow_forward_rounded,
+                                    onPressed: () => context.go('/home')),
+                              ],
                             ),
-                            shape: BoxShape.circle,
-                            boxShadow: AppShadows.clayPrimaryButton,
+                            secondary: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                SafiClayContainer(
+                                  radius: 24,
+                                  padding: const EdgeInsets.all(22),
+                                  child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Text(AppLocalizations.tr('Verification certificate'),
+                                            style: TextStyle(
+                                                fontWeight: FontWeight.w800,
+                                                fontSize: 17)),
+                                        const SizedBox(height: 14),
+                                        _StatusDetailRow(
+                                            'Verified Document', docType),
+                                        const Divider(height: 20),
+                                        _StatusDetailRow(
+                                            'Approved On',
+                                            verifiedAt != null
+                                                ? AppFormatters.dateOnly(
+                                                    verifiedAt)
+                                                : 'Active Account'),
+                                        const Divider(height: 20),
+                                        const _StatusDetailRow(
+                                            'Document Security',
+                                            'Encrypted and access controlled'),
+                                      ]),
+                                ),
+                                const SizedBox(height: 18),
+                                SafiClayContainer(
+                                  radius: 24,
+                                  padding: const EdgeInsets.all(22),
+                                  child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Text(AppLocalizations.tr('Available features'),
+                                            style: TextStyle(
+                                                fontWeight: FontWeight.w800,
+                                                fontSize: 17)),
+                                        SizedBox(height: 16),
+                                        _UnlockedRow(
+                                            icon: Icons.credit_card_rounded,
+                                            title: AppLocalizations.tr('Virtual Visa Card Issuance'),
+                                            subtitle:
+                                                AppLocalizations.tr('Global online and recurring USD payments')),
+                                        SizedBox(height: 14),
+                                        _UnlockedRow(
+                                            icon: Icons.bolt_rounded,
+                                            title:
+                                                AppLocalizations.tr('Visa Direct and Instant P2P'),
+                                            subtitle:
+                                                AppLocalizations.tr('Send and receive USD across verified accounts')),
+                                        SizedBox(height: 14),
+                                        _UnlockedRow(
+                                            icon: Icons
+                                                .account_balance_wallet_outlined,
+                                            title:
+                                                AppLocalizations.tr('USDT / USDC On-Chain Top-Ups'),
+                                            subtitle:
+                                                AppLocalizations.tr('Supported networks and automated funding')),
+                                      ]),
+                                ),
+                              ],
+                            ),
                           ),
-                          child: const Icon(
-                            Icons.verified_user_rounded,
-                            color: Colors.white,
-                            size: 46,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 18),
-                      const SafiStatusBadge(
-                        label: 'TIER 1 IDENTITY VERIFIED',
-                        textColor: AppColors.success,
-                        bgColor: AppColors.successSoft,
-                      ),
-                      const SizedBox(height: 14),
-                      const Text(
-                        'You Are Fully Verified',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          fontSize: 25,
-                          fontWeight: FontWeight.w800,
-                          color: AppColors.textPrimary,
-                        ),
-                      ),
-                      const SizedBox(height: 6),
-                      const Text(
-                        'Your legal identity and residency profile have passed global banking compliance checks.',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          fontSize: 13,
-                          color: AppColors.textSecondary,
-                          height: 1.45,
-                        ),
-                      ),
-                      const SizedBox(height: 20),
-                      Container(
-                        padding: const EdgeInsets.all(14),
-                        decoration: BoxDecoration(
-                          color: AppColors.secondarySurface,
-                          borderRadius: BorderRadius.circular(18),
-                        ),
-                        child: Row(
-                          children: [
-                            CircularCountryFlag(isoCode: countryIso, size: 32),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    fullName,
-                                    style: const TextStyle(
-                                      fontWeight: FontWeight.w800,
-                                      fontSize: 15,
+                        ],
+                      )
+                    : Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          // Hero Claymorphic Emerald Verification Certificate
+                          SafiClayContainer(
+                            radius: 30,
+                            padding: const EdgeInsets.all(24),
+                            child: Column(
+                              children: [
+                                SafiFloatingMotion(
+                                  distance: 5,
+                                  child: Container(
+                                    width: 92,
+                                    height: 92,
+                                    decoration: BoxDecoration(
+                                      gradient: AppColors.primaryGradient,
+                                      shape: BoxShape.circle,
+                                      boxShadow: AppShadows.clayPrimaryButton,
+                                    ),
+                                    child: Icon(
+                                      Icons.verified_user_rounded,
+                                      color: AppColors.onPrimary,
+                                      size: 46,
                                     ),
                                   ),
-                                  Text(
-                                    tag,
-                                    style: const TextStyle(
-                                      fontSize: 12.5,
-                                      fontWeight: FontWeight.w700,
-                                      color: AppColors.primary,
-                                    ),
+                                ),
+                                const SizedBox(height: 18),
+                                SafiStatusBadge(
+                                  label: AppLocalizations.tr('TIER 1 IDENTITY VERIFIED'),
+                                  textColor: AppColors.success,
+                                  bgColor: AppColors.successSoft,
+                                ),
+                                const SizedBox(height: 14),
+                                Text(
+                                  AppLocalizations.tr('You Are Fully Verified'),
+                                  textAlign: TextAlign.center,
+                                  style: TextStyle(
+                                    fontSize: 25,
+                                    fontWeight: FontWeight.w800,
+                                    color: AppColors.textPrimary,
                                   ),
-                                ],
-                              ),
+                                ),
+                                const SizedBox(height: 6),
+                                Text(
+                                  AppLocalizations.tr('Your legal identity and residency profile have passed global banking compliance checks.'),
+                                  textAlign: TextAlign.center,
+                                  style: TextStyle(
+                                    fontSize: 13,
+                                    color: AppColors.textSecondary,
+                                    height: 1.45,
+                                  ),
+                                ),
+                                const SizedBox(height: 20),
+                                Container(
+                                  padding: const EdgeInsets.all(14),
+                                  decoration: BoxDecoration(
+                                    color: AppColors.secondarySurface,
+                                    borderRadius: BorderRadius.circular(18),
+                                  ),
+                                  child: Row(
+                                    children: [
+                                      CircularCountryFlag(
+                                          isoCode: countryIso, size: 32),
+                                      const SizedBox(width: 12),
+                                      Expanded(
+                                        child: Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            Text(
+                                              fullName,
+                                              style: const TextStyle(
+                                                fontWeight: FontWeight.w800,
+                                                fontSize: 15,
+                                              ),
+                                            ),
+                                            Text(
+                                              tag,
+                                              style: TextStyle(
+                                                fontSize: 12.5,
+                                                fontWeight: FontWeight.w700,
+                                                color: AppColors.primary,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                      Icon(
+                                        Icons.check_circle_rounded,
+                                        color: AppColors.success,
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ],
                             ),
-                            const Icon(
-                              Icons.check_circle_rounded,
-                              color: AppColors.success,
+                          ),
+                          const SizedBox(height: 18),
+
+                          // Verified Document & Archive Summary
+                          SafiClayContainer(
+                            radius: 24,
+                            padding: const EdgeInsets.all(18),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  AppLocalizations.tr('Verification Certificate'),
+                                  style: TextStyle(
+                                    fontWeight: FontWeight.w800,
+                                    fontSize: 15,
+                                  ),
+                                ),
+                                const SizedBox(height: 12),
+                                _StatusDetailRow('Verified Document', docType),
+                                const Divider(height: 18),
+                                _StatusDetailRow(
+                                  'Approved On',
+                                  verifiedAt != null
+                                      ? AppFormatters.dateOnly(verifiedAt)
+                                      : 'Active Account',
+                                ),
+                                const Divider(height: 18),
+                                const _StatusDetailRow(
+                                  'Document Security',
+                                  'Encrypted and access controlled',
+                                ),
+                              ],
                             ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 18),
+                          ),
+                          const SizedBox(height: 18),
 
-                // Verified Document & Archive Summary
-                SafiClayContainer(
-                  radius: 24,
-                  padding: const EdgeInsets.all(18),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Text(
-                        'Verification Certificate',
-                        style: TextStyle(
-                          fontWeight: FontWeight.w800,
-                          fontSize: 15,
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-                      _StatusDetailRow('Verified Document', docType),
-                      const Divider(height: 18),
-                      _StatusDetailRow(
-                        'Approved On',
-                        verifiedAt != null
-                            ? AppFormatters.dateOnly(verifiedAt)
-                            : 'Active Account',
-                      ),
-                      const Divider(height: 18),
-                      const _StatusDetailRow(
-                        'Archive Vault',
-                        'Cloudflare R2 Private Vault',
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 18),
+                          // Unlocked Banking Capabilities
+                          SafiClayContainer(
+                            radius: 24,
+                            padding: const EdgeInsets.all(18),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  AppLocalizations.tr('Unlocked Privileges'),
+                                  style: TextStyle(
+                                    fontWeight: FontWeight.w800,
+                                    fontSize: 15,
+                                  ),
+                                ),
+                                SizedBox(height: 12),
+                                _UnlockedRow(
+                                  icon: Icons.credit_card_rounded,
+                                  title: AppLocalizations.tr('Virtual Visa Card Issuance'),
+                                  subtitle:
+                                      AppLocalizations.tr('Global online & recurring USD payments'),
+                                ),
+                                SizedBox(height: 10),
+                                _UnlockedRow(
+                                  icon: Icons.bolt_rounded,
+                                  title: AppLocalizations.tr('Visa Direct & Instant P2P'),
+                                  subtitle:
+                                      AppLocalizations.tr('Send & receive USD across verified accounts'),
+                                ),
+                                SizedBox(height: 10),
+                                _UnlockedRow(
+                                  icon: Icons.account_balance_wallet_outlined,
+                                  title: AppLocalizations.tr('USDT / USDC On-Chain Top-Ups'),
+                                  subtitle:
+                                      AppLocalizations.tr('TRC20, BEP20 & ERC20 automated funding'),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(height: 24),
 
-                // Unlocked Banking Capabilities
-                SafiClayContainer(
-                  radius: 24,
-                  padding: const EdgeInsets.all(18),
-                  child: const Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Unlocked Privileges',
-                        style: TextStyle(
-                          fontWeight: FontWeight.w800,
-                          fontSize: 15,
-                        ),
+                          SafiClayButton(
+                            label: AppLocalizations.tr('Continue to SafiPay'),
+                            icon: Icons.arrow_forward_rounded,
+                            onPressed: () => context.go('/home'),
+                          ),
+                        ],
                       ),
-                      SizedBox(height: 12),
-                      _UnlockedRow(
-                        icon: Icons.credit_card_rounded,
-                        title: 'Virtual Visa Card Issuance',
-                        subtitle: 'Global online & recurring USD payments',
-                      ),
-                      SizedBox(height: 10),
-                      _UnlockedRow(
-                        icon: Icons.bolt_rounded,
-                        title: 'Visa Direct & Instant P2P',
-                        subtitle: 'Send & receive USD across verified accounts',
-                      ),
-                      SizedBox(height: 10),
-                      _UnlockedRow(
-                        icon: Icons.account_balance_wallet_outlined,
-                        title: 'USDT / USDC On-Chain Top-Ups',
-                        subtitle: 'TRC20, BEP20 & ERC20 automated funding',
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 24),
-
-                SafiClayButton(
-                  label: 'Continue to SafiPay',
-                  icon: Icons.arrow_forward_rounded,
-                  onPressed: () => context.go('/home'),
-                ),
-              ],
+              ),
             ),
           ),
         ),
@@ -347,7 +535,7 @@ class KycRejectedScreen extends ConsumerWidget {
 
     return Scaffold(
       backgroundColor: AppColors.background,
-      appBar: AppBar(title: const Text('Verification Attention')),
+      appBar: AppBar(title: Text(AppLocalizations.tr('Verification Attention'))),
       body: DedicatedLightSceneBackground(
         tintColor: AppColors.errorSoft,
         child: SafeArea(
@@ -363,16 +551,16 @@ class KycRejectedScreen extends ConsumerWidget {
                   ),
                 ),
                 const SizedBox(height: 22),
-                const Center(
+                Center(
                   child: SafiStatusBadge(
-                    label: 'ACTION REQUIRED',
+                    label: AppLocalizations.tr('ACTION REQUIRED'),
                     textColor: AppColors.error,
                     bgColor: AppColors.errorSoft,
                   ),
                 ),
                 const SizedBox(height: 14),
-                const Text(
-                  'Verification Needs Attention',
+                Text(
+                  AppLocalizations.tr('Verification Needs Attention'),
                   textAlign: TextAlign.center,
                   style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800),
                 ),
@@ -383,7 +571,7 @@ class KycRejectedScreen extends ConsumerWidget {
                   child: Text(
                     reason,
                     textAlign: TextAlign.center,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 13,
                       color: AppColors.error,
                       fontWeight: FontWeight.w700,
@@ -393,13 +581,13 @@ class KycRejectedScreen extends ConsumerWidget {
                 ),
                 const SizedBox(height: 26),
                 SafiClayButton(
-                  label: 'Resubmit Documents',
+                  label: AppLocalizations.tr('Resubmit Documents'),
                   icon: Icons.refresh_rounded,
                   onPressed: () => context.go('/kyc/personal-information'),
                 ),
                 const SizedBox(height: 12),
                 SafiClayButton(
-                  label: 'Contact Compliance Support',
+                  label: AppLocalizations.tr('Contact Compliance Support'),
                   icon: Icons.support_agent_rounded,
                   isSecondary: true,
                   onPressed: () => context.go('/support'),
@@ -425,14 +613,15 @@ class _StatusDetailRow extends StatelessWidget {
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
         Text(
-          label,
-          style: const TextStyle(fontSize: 12.5, color: AppColors.textSecondary),
+          AppLocalizations.tr(label),
+          style:
+              TextStyle(fontSize: 12.5, color: AppColors.textSecondary),
         ),
         const SizedBox(width: 10),
         Flexible(
           child: Text(
-            value,
-            textAlign: TextAlign.right,
+            AppLocalizations.localizeSystemMessage(value),
+            textAlign: TextAlign.end,
             style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
           ),
         ),
@@ -479,7 +668,7 @@ class _UnlockedRow extends StatelessWidget {
               ),
               Text(
                 subtitle,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 11.5,
                   color: AppColors.textSecondary,
                 ),

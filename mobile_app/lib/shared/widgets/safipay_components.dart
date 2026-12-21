@@ -4,6 +4,7 @@
 // ==============================================================================
 
 import 'package:flutter/material.dart';
+import '../../app/localization/app_localizations.dart';
 import '../../app/theme/app_theme.dart';
 import '../../core/utils/formatters.dart';
 import '../models/models.dart';
@@ -29,13 +30,18 @@ class SafiCardContainer extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final c = context.safiColors;
     final container = Container(
       padding: padding,
       decoration: BoxDecoration(
-        color: color ?? AppColors.surface,
+        color: color ?? c.surface,
         borderRadius: BorderRadius.circular(radius),
-        border: Border.all(color: borderColor ?? Colors.white.withValues(alpha: 0.85), width: 1.5),
-        boxShadow: AppShadows.claySurface,
+        border: Border.all(
+          color: borderColor ??
+              c.border.withValues(alpha: c.isDark ? 0.55 : 0.75),
+          width: 0.9,
+        ),
+        boxShadow: c.isDark ? AppShadows.darkClaySurface : AppShadows.claySurface,
       ),
       child: child,
     );
@@ -80,7 +86,8 @@ class _SafiClayContainerState extends State<SafiClayContainer> {
 
   @override
   Widget build(BuildContext context) {
-    final baseColor = widget.color ?? AppColors.surface;
+    final c = context.safiColors;
+    final baseColor = widget.color ?? c.surface;
 
     final box = AnimatedScale(
       scale: _pressed ? 0.985 : 1.0,
@@ -90,22 +97,20 @@ class _SafiClayContainerState extends State<SafiClayContainer> {
         duration: const Duration(milliseconds: 180),
         padding: widget.padding,
         decoration: BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [
-              baseColor,
-              Color.lerp(baseColor, AppColors.secondarySurface, 0.22)!,
-            ],
-          ),
+          color: baseColor,
           borderRadius: BorderRadius.circular(widget.radius),
           border: Border.all(
-            color: widget.borderColor ?? Colors.white.withValues(alpha: 0.92),
-            width: 1.6,
+            color: widget.borderColor ??
+                c.border.withValues(alpha: c.isDark ? 0.5 : 0.7),
+            width: 0.9,
           ),
-          boxShadow: AppShadows.claySurface,
+          boxShadow:
+              c.isDark ? AppShadows.darkClaySurface : AppShadows.claySurface,
         ),
-        child: widget.child,
+        child: Material(
+          type: MaterialType.transparency,
+          child: widget.child,
+        ),
       ),
     );
 
@@ -147,105 +152,151 @@ class SafiClayButton extends StatefulWidget {
 
 class _SafiClayButtonState extends State<SafiClayButton> {
   bool _pressed = false;
+  bool _focused = false;
 
   @override
   Widget build(BuildContext context) {
+    final c = context.safiColors;
     final disabled = widget.onPressed == null || widget.isLoading;
+    final primaryFg = c.isDark ? AppColors.darkTextOnAccent : Colors.white;
 
-    return GestureDetector(
-      onTapDown: disabled ? null : (_) => setState(() => _pressed = true),
-      onTapUp: disabled
-          ? null
-          : (_) {
-              setState(() => _pressed = false);
-              widget.onPressed!();
-            },
-      onTapCancel: () => setState(() => _pressed = false),
-      child: AnimatedScale(
-        scale: _pressed ? 0.97 : 1.0,
-        duration: const Duration(milliseconds: 110),
-        curve: Curves.easeOut,
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 180),
-          height: 56,
-          decoration: BoxDecoration(
-            gradient: disabled
-                ? null
-                : (widget.isSecondary
-                    ? const LinearGradient(
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                        colors: [Color(0xFFFFFFFF), Color(0xFFEAF3F0)],
-                      )
-                    : (widget.isDanger
-                        ? const LinearGradient(
-                            begin: Alignment.topLeft,
-                            end: Alignment.bottomRight,
-                            colors: [Color(0xFFDC5656), Color(0xFFB33939)],
-                          )
-                        : const LinearGradient(
-                            begin: Alignment.topLeft,
-                            end: Alignment.bottomRight,
-                            colors: [Color(0xFF2EA08A), Color(0xFF1F7565)],
-                          ))),
-            color: disabled ? AppColors.border : null,
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(
-              color: widget.isSecondary
-                  ? Colors.white.withValues(alpha: 0.95)
-                  : Colors.white.withValues(alpha: 0.28),
-              width: 1.4,
-            ),
-            boxShadow: disabled
-                ? null
-                : (widget.isSecondary
-                    ? AppShadows.claySurface
-                    : AppShadows.clayPrimaryButton),
-          ),
-          child: Center(
-            child: widget.isLoading
-                ? SizedBox(
-                    width: 22,
-                    height: 22,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2.4,
-                      color: widget.isSecondary ? AppColors.primary : Colors.white,
+    return Semantics(
+        button: true,
+        enabled: !disabled,
+        label: widget.isLoading ? widget.label : null,
+        child: Material(
+            type: MaterialType.transparency,
+            child: InkWell(
+              borderRadius: BorderRadius.circular(18),
+              onTap: disabled ? null : widget.onPressed,
+              onFocusChange: (value) => setState(() => _focused = value),
+              onHighlightChanged: (value) => setState(() => _pressed = value),
+              child: AnimatedScale(
+                scale: _pressed ? 0.97 : 1.0,
+                duration: const Duration(milliseconds: 110),
+                curve: Curves.easeOut,
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 180),
+                  constraints: const BoxConstraints(minHeight: 56),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                  decoration: BoxDecoration(
+                    gradient: disabled
+                        ? null
+                        : (widget.isSecondary
+                            ? LinearGradient(
+                                begin: Alignment.topLeft,
+                                end: Alignment.bottomRight,
+                                colors: c.isDark
+                                    ? const [
+                                        Color(0xFF18222D),
+                                        Color(0xFF101720),
+                                      ]
+                                    : const [
+                                        Color(0xFFFFFFFF),
+                                        Color(0xFFEAF3F0),
+                                      ],
+                              )
+                            : (widget.isDanger
+                                ? const LinearGradient(
+                                    begin: Alignment.topLeft,
+                                    end: Alignment.bottomRight,
+                                    colors: [
+                                      Color(0xFFDC5656),
+                                      Color(0xFFB33939)
+                                    ],
+                                  )
+                                : LinearGradient(
+                                    begin: Alignment.topLeft,
+                                    end: Alignment.bottomRight,
+                                    colors: c.isDark
+                                        ? const [
+                                            Color(0xFF34E0BE),
+                                            Color(0xFF1CC8A4),
+                                          ]
+                                        : const [
+                                            Color(0xFF2EA08A),
+                                            Color(0xFF1F7565),
+                                          ],
+                                  ))),
+                    color: disabled ? c.border : null,
+                    borderRadius: BorderRadius.circular(18),
+                    border: Border.all(
+                      color: _focused && !disabled
+                          ? c.primaryContrast
+                          : widget.isSecondary
+                              ? (c.isDark
+                                  ? c.border
+                                  : Colors.white.withValues(alpha: 0.95))
+                              : (c.isDark
+                                  ? AppColors.darkAccentBright.withValues(alpha: 0.45)
+                                  : Colors.white.withValues(alpha: 0.28)),
+                      width: 1.4,
                     ),
-                  )
-                : Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      if (widget.icon != null) ...[
-                        Icon(
-                          widget.icon,
-                          size: 20,
-                          color: disabled
-                              ? AppColors.textMuted
-                              : (widget.isSecondary ? AppColors.primaryDark : Colors.white),
-                        ),
-                        const SizedBox(width: 9),
-                      ],
-                      Flexible(
-                        child: Text(
-                          widget.label,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 15,
-                            fontWeight: FontWeight.w700,
-                            letterSpacing: -0.1,
-                            color: disabled
-                                ? AppColors.textMuted
-                                : (widget.isSecondary ? AppColors.primaryDark : Colors.white),
-                          ),
-                        ),
-                      ),
-                    ],
+                    boxShadow: disabled
+                        ? null
+                        : (widget.isSecondary
+                            ? (c.isDark
+                                ? AppShadows.darkClaySurface
+                                : AppShadows.claySurface)
+                            : (c.isDark
+                                ? AppShadows.darkPrimaryButton
+                                : AppShadows.clayPrimaryButton)),
                   ),
-          ),
-        ),
-      ),
-    );
+                  child: Center(
+                    heightFactor: 1,
+                    child: widget.isLoading
+                        ? SizedBox(
+                            width: 22,
+                            height: 22,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2.4,
+                              color: widget.isSecondary
+                                  ? c.primary
+                                  : (widget.isDanger ? Colors.white : primaryFg),
+                            ),
+                          )
+                        : Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              if (widget.icon != null) ...[
+                                Icon(
+                                  widget.icon,
+                                  size: 20,
+                                  color: disabled
+                                      ? c.textMuted
+                                      : (widget.isSecondary
+                                          ? c.primaryContrast
+                                          : (widget.isDanger
+                                              ? Colors.white
+                                              : primaryFg)),
+                                ),
+                                const SizedBox(width: 9),
+                              ],
+                              Flexible(
+                                child: Text(
+                                  context.tr(widget.label),
+                                  textAlign: TextAlign.center,
+                                  style: TextStyle(
+                                    fontSize: 15,
+                                    fontWeight: FontWeight.w700,
+                                    letterSpacing: -0.1,
+                                    color: disabled
+                                        ? c.textMuted
+                                        : (widget.isSecondary
+                                            ? c.primaryContrast
+                                            : (widget.isDanger
+                                                ? Colors.white
+                                                : primaryFg)),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                  ),
+                ),
+              ),
+            )));
   }
 }
 
@@ -276,7 +327,8 @@ class _SafiFloatingMotionState extends State<SafiFloatingMotion>
     super.initState();
     _controller = AnimationController(vsync: this, duration: widget.duration)
       ..repeat(reverse: true);
-    _offset = Tween<double>(begin: -widget.distance, end: widget.distance).animate(
+    _offset =
+        Tween<double>(begin: -widget.distance, end: widget.distance).animate(
       CurvedAnimation(parent: _controller, curve: Curves.easeInOutSine),
     );
   }
@@ -362,7 +414,7 @@ class SafiStatusBadge extends StatelessWidget {
         borderRadius: BorderRadius.circular(20),
       ),
       child: Text(
-        label,
+        AppLocalizations.localizeStatus(label),
         style: TextStyle(
           color: textColor,
           fontSize: 11,
@@ -397,11 +449,14 @@ class SafiVisaCardWidget extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final c = context.safiColors;
     final isFrozen = card?.isFrozen ?? false;
     final last4 = card?.last4 ?? '2058';
     final expiry = showFullDetails && revealedExpiry != null
         ? revealedExpiry!
-        : (card != null ? '${card!.expiryMonth}/${card!.expiryYear.substring(2)}' : '••/••');
+        : (card != null
+            ? '${card!.expiryMonth}/${card!.expiryYear.substring(2)}'
+            : '••/••');
     final cvv = showFullDetails && revealedCvv != null ? revealedCvv! : '•••';
     final panText = showFullDetails && revealedPan != null
         ? revealedPan!
@@ -413,13 +468,21 @@ class SafiVisaCardWidget extends StatelessWidget {
         height: 214,
         decoration: BoxDecoration(
           gradient: isFrozen
-              ? AppColors.frozenCardGradient
-              : const LinearGradient(
-                  colors: [
-                    Color(0xFF1F2726),
-                    Color(0xFF121817),
-                    Color(0xFF0A0F0F),
-                  ],
+              ? (c.isDark
+                  ? AppColors.darkFrozenCardGradient
+                  : AppColors.frozenCardGradient)
+              : LinearGradient(
+                  colors: c.isDark
+                      ? const [
+                          Color(0xFF0E2125),
+                          Color(0xFF0D1720),
+                          Color(0xFF070C12),
+                        ]
+                      : const [
+                          Color(0xFF1F2726),
+                          Color(0xFF121817),
+                          Color(0xFF0A0F0F),
+                        ],
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
                 ),
@@ -427,7 +490,9 @@ class SafiVisaCardWidget extends StatelessWidget {
           border: Border.all(
             color: isFrozen
                 ? AppColors.error.withValues(alpha: 0.45)
-                : const Color(0xFFD8BE7A).withValues(alpha: 0.24),
+                : (c.isDark
+                    ? AppColors.darkAccentBright.withValues(alpha: 0.32)
+                    : const Color(0xFFD8BE7A).withValues(alpha: 0.24)),
             width: 1.2,
           ),
           boxShadow: AppShadows.elevatedCard,
@@ -435,9 +500,9 @@ class SafiVisaCardWidget extends StatelessWidget {
         clipBehavior: Clip.antiAlias,
         child: Stack(
           children: [
-            // Soft brushed ambient highlight on top-left
-            Positioned(
-              left: -60,
+            // Soft brushed ambient highlight on top-start
+            PositionedDirectional(
+              start: -60,
               top: -70,
               child: Container(
                 width: 210,
@@ -447,17 +512,16 @@ class SafiVisaCardWidget extends StatelessWidget {
                   gradient: RadialGradient(
                     colors: [
                       (isFrozen ? AppColors.error : AppColors.primary)
-                          .withValues(alpha: 0.16),
+                          .withValues(alpha: c.isDark ? 0.22 : 0.16),
                       Colors.transparent,
                     ],
                   ),
                 ),
               ),
             ),
-            // Oversized low-opacity SafiPay emblem placed on the right edge
-            // (half inside the card, half extending beyond the right border)
-            Positioned(
-              right: -86,
+            // Oversized low-opacity SafiPay emblem placed on the end edge
+            PositionedDirectional(
+              end: -86,
               top: -14,
               bottom: -14,
               child: IgnorePointer(
@@ -488,7 +552,7 @@ class SafiVisaCardWidget extends StatelessWidget {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Row(
+                      Flexible(child: FittedBox(fit: BoxFit.scaleDown, child: Row(
                         children: [
                           Container(
                             width: 30,
@@ -515,9 +579,9 @@ class SafiVisaCardWidget extends StatelessWidget {
                           Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              const Text(
-                                'SafiPay',
-                                style: TextStyle(
+                              Text(
+                                context.t('appName'),
+                                style: const TextStyle(
                                   color: Colors.white,
                                   fontSize: 16,
                                   fontWeight: FontWeight.w800,
@@ -525,9 +589,10 @@ class SafiVisaCardWidget extends StatelessWidget {
                                 ),
                               ),
                               Text(
-                                'VIRTUAL PLATINUM',
+                                context.tr('VIRTUAL PLATINUM'),
                                 style: TextStyle(
-                                  color: const Color(0xFFE5C97B).withValues(alpha: 0.85),
+                                  color: const Color(0xFFE5C97B)
+                                      .withValues(alpha: 0.85),
                                   fontSize: 8.5,
                                   fontWeight: FontWeight.w700,
                                   letterSpacing: 1.4,
@@ -536,9 +601,10 @@ class SafiVisaCardWidget extends StatelessWidget {
                             ],
                           ),
                         ],
-                      ),
+                      ))),
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 10, vertical: 4),
                         decoration: BoxDecoration(
                           color: isFrozen
                               ? AppColors.error.withValues(alpha: 0.28)
@@ -551,7 +617,8 @@ class SafiVisaCardWidget extends StatelessWidget {
                           ),
                         ),
                         child: Text(
-                          card?.status ?? 'ACTIVE',
+                          AppLocalizations.localizeStatus(
+                              card?.status ?? 'ACTIVE'),
                           style: const TextStyle(
                             color: Colors.white,
                             fontSize: 10,
@@ -672,15 +739,22 @@ class _EmvChipLinesPainter extends CustomPainter {
       ..strokeWidth = 0.9
       ..style = PaintingStyle.stroke;
 
-    canvas.drawLine(Offset(size.width * 0.34, 0), Offset(size.width * 0.34, size.height), p);
-    canvas.drawLine(Offset(size.width * 0.66, 0), Offset(size.width * 0.66, size.height), p);
-    canvas.drawLine(Offset(0, size.height * 0.35), Offset(size.width * 0.34, size.height * 0.35), p);
-    canvas.drawLine(Offset(0, size.height * 0.65), Offset(size.width * 0.34, size.height * 0.65), p);
-    canvas.drawLine(Offset(size.width * 0.66, size.height * 0.35), Offset(size.width, size.height * 0.35), p);
-    canvas.drawLine(Offset(size.width * 0.66, size.height * 0.65), Offset(size.width, size.height * 0.65), p);
+    canvas.drawLine(Offset(size.width * 0.34, 0),
+        Offset(size.width * 0.34, size.height), p);
+    canvas.drawLine(Offset(size.width * 0.66, 0),
+        Offset(size.width * 0.66, size.height), p);
+    canvas.drawLine(Offset(0, size.height * 0.35),
+        Offset(size.width * 0.34, size.height * 0.35), p);
+    canvas.drawLine(Offset(0, size.height * 0.65),
+        Offset(size.width * 0.34, size.height * 0.65), p);
+    canvas.drawLine(Offset(size.width * 0.66, size.height * 0.35),
+        Offset(size.width, size.height * 0.35), p);
+    canvas.drawLine(Offset(size.width * 0.66, size.height * 0.65),
+        Offset(size.width, size.height * 0.65), p);
     canvas.drawRRect(
       RRect.fromRectAndRadius(
-        Rect.fromLTWH(size.width * 0.34, size.height * 0.25, size.width * 0.32, size.height * 0.5),
+        Rect.fromLTWH(size.width * 0.34, size.height * 0.25, size.width * 0.32,
+            size.height * 0.5),
         const Radius.circular(2),
       ),
       p,
@@ -744,6 +818,7 @@ class SafiEmptyState extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final c = context.safiColors;
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(28),
@@ -753,21 +828,21 @@ class SafiEmptyState extends StatelessWidget {
             SafiIllustration(type: illustration, size: 132),
             const SizedBox(height: 20),
             Text(
-              title,
+              context.tr(title),
               textAlign: TextAlign.center,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 18,
                 fontWeight: FontWeight.w800,
-                color: AppColors.textPrimary,
+                color: c.textPrimary,
               ),
             ),
             const SizedBox(height: 8),
             Text(
-              subtitle,
+              context.tr(subtitle),
               textAlign: TextAlign.center,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 13,
-                color: AppColors.textSecondary,
+                color: c.textSecondary,
                 height: 1.45,
               ),
             ),
@@ -775,7 +850,7 @@ class SafiEmptyState extends StatelessWidget {
               const SizedBox(height: 24),
               ElevatedButton(
                 onPressed: onAction,
-                child: Text(actionLabel!),
+                child: Text(context.tr(actionLabel!)),
               ),
             ],
           ],
@@ -792,22 +867,23 @@ class SafiErrorBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final c = context.safiColors;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       decoration: BoxDecoration(
-        color: AppColors.errorSoft,
+        color: c.errorSoft,
         borderRadius: BorderRadius.circular(AppSpacing.radiusControl),
-        border: Border.all(color: AppColors.error.withValues(alpha: 0.35)),
+        border: Border.all(color: c.error.withValues(alpha: 0.35)),
       ),
       child: Row(
         children: [
-          const Icon(Icons.error_outline_rounded, color: AppColors.error, size: 20),
+          Icon(Icons.error_outline_rounded, color: c.error, size: 20),
           const SizedBox(width: 10),
           Expanded(
             child: Text(
-              message,
-              style: const TextStyle(
-                color: AppColors.error,
+              AppLocalizations.localizeSystemMessage(message),
+              style: TextStyle(
+                color: c.error,
                 fontSize: 13,
                 fontWeight: FontWeight.w600,
               ),
@@ -825,6 +901,8 @@ class SafiPinPad extends StatelessWidget {
   final ValueChanged<String> onDigit;
   final VoidCallback onDelete;
   final VoidCallback? onBiometric;
+  final String biometricTooltip;
+  final bool highlightBiometric;
 
   const SafiPinPad({
     super.key,
@@ -833,10 +911,13 @@ class SafiPinPad extends StatelessWidget {
     required this.onDigit,
     required this.onDelete,
     this.onBiometric,
+    this.biometricTooltip = 'Biometric unlock',
+    this.highlightBiometric = false,
   });
 
   @override
   Widget build(BuildContext context) {
+    final c = context.safiColors;
     return Column(
       children: [
         Row(
@@ -850,9 +931,9 @@ class SafiPinPad extends StatelessWidget {
               height: 15,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: filled ? AppColors.primary : AppColors.surface,
+                color: filled ? c.primary : c.surface,
                 border: Border.all(
-                  color: filled ? AppColors.primary : AppColors.border,
+                  color: filled ? c.primary : c.border,
                   width: 2,
                 ),
               ),
@@ -867,7 +948,9 @@ class SafiPinPad extends StatelessWidget {
               mainAxisAlignment: MainAxisAlignment.spaceEvenly,
               children: [
                 for (var c = 1; c <= 3; c++)
-                  _NumKey(digit: '${r * 3 + c}', onTap: () => onDigit('${r * 3 + c}')),
+                  _NumKey(
+                      digit: '${r * 3 + c}',
+                      onTap: () => onDigit('${r * 3 + c}')),
               ],
             ),
           ),
@@ -882,7 +965,16 @@ class SafiPinPad extends StatelessWidget {
                 child: onBiometric != null
                     ? IconButton(
                         onPressed: onBiometric,
-                        icon: const Icon(Icons.fingerprint_rounded, size: 30, color: AppColors.primary),
+                        tooltip: biometricTooltip,
+                        style: highlightBiometric
+                            ? IconButton.styleFrom(
+                                backgroundColor: AppColors.secondarySurface,
+                                side: BorderSide(color: AppColors.border),
+                                shape: const CircleBorder(),
+                              )
+                            : null,
+                        icon: Icon(Icons.fingerprint_rounded,
+                            size: 30, color: AppColors.primary),
                       )
                     : const SizedBox.shrink(),
               ),
@@ -892,7 +984,8 @@ class SafiPinPad extends StatelessWidget {
                 height: 72,
                 child: IconButton(
                   onPressed: onDelete,
-                  icon: const Icon(Icons.backspace_outlined, size: 24, color: AppColors.textSecondary),
+                  icon: Icon(Icons.backspace_outlined,
+                      size: 24, color: AppColors.textSecondary),
                 ),
               ),
             ],
@@ -911,14 +1004,15 @@ class _NumKey extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final c = context.safiColors;
     return Container(
       width: 72,
       height: 72,
       decoration: BoxDecoration(
-        color: AppColors.surface,
+        color: c.surface,
         shape: BoxShape.circle,
-        border: Border.all(color: AppColors.border),
-        boxShadow: AppShadows.softCard,
+        border: Border.all(color: c.border),
+        boxShadow: c.isDark ? AppShadows.darkClaySurface : AppShadows.softCard,
       ),
       child: InkWell(
         onTap: onTap,
@@ -926,11 +1020,11 @@ class _NumKey extends StatelessWidget {
         child: Center(
           child: Text(
             digit,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 24,
               fontWeight: FontWeight.w700,
-              color: AppColors.textPrimary,
-              fontFeatures: [FontFeature.tabularFigures()],
+              color: c.textPrimary,
+              fontFeatures: const [FontFeature.tabularFigures()],
             ),
           ),
         ),

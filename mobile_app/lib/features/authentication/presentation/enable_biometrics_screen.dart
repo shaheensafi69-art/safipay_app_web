@@ -12,6 +12,7 @@ import '../../../shared/services/app_providers.dart';
 import '../../../shared/widgets/safipay_components.dart';
 import '../../../shared/widgets/safipay_illustrations.dart';
 
+import '../../../app/localization/app_localizations.dart';
 class EnableBiometricsScreen extends ConsumerStatefulWidget {
   const EnableBiometricsScreen({super.key});
 
@@ -65,8 +66,8 @@ class _EnableBiometricsScreenState extends ConsumerState<EnableBiometricsScreen>
                   alignment: Alignment.centerRight,
                   child: TextButton(
                     onPressed: _skip,
-                    child: const Text(
-                      'Skip for Now',
+                    child: Text(
+                      AppLocalizations.tr('Skip for Now'),
                       style: TextStyle(
                         color: AppColors.textSecondary,
                         fontWeight: FontWeight.w600,
@@ -82,8 +83,8 @@ class _EnableBiometricsScreenState extends ConsumerState<EnableBiometricsScreen>
                   ),
                 ),
                 const SizedBox(height: 32),
-                const Text(
-                  'Enable Face ID & Fingerprint',
+                Text(
+                  AppLocalizations.tr('Enable Face ID & Fingerprint'),
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     fontSize: 26,
@@ -92,8 +93,8 @@ class _EnableBiometricsScreenState extends ConsumerState<EnableBiometricsScreen>
                   ),
                 ),
                 const SizedBox(height: 12),
-                const Text(
-                  'Use biometric authentication for fast sign-in and extra protection when viewing your Visa card details or approving transfers.',
+                Text(
+                  AppLocalizations.tr('Use biometric authentication for fast sign-in and extra protection when viewing your Visa card details or approving transfers.'),
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     fontSize: 14,
@@ -102,7 +103,7 @@ class _EnableBiometricsScreenState extends ConsumerState<EnableBiometricsScreen>
                   ),
                 ),
                 const SizedBox(height: 24),
-                const SafiCardContainer(
+                SafiCardContainer(
                   padding: EdgeInsets.all(16),
                   child: Row(
                     children: [
@@ -110,7 +111,7 @@ class _EnableBiometricsScreenState extends ConsumerState<EnableBiometricsScreen>
                       SizedBox(width: 12),
                       Expanded(
                         child: Text(
-                          'Biometric templates remain encrypted on your device and never leave your phone.',
+                          AppLocalizations.tr('Biometric templates remain encrypted on your device and never leave your phone.'),
                           style: TextStyle(fontSize: 12, color: AppColors.textSecondary, height: 1.4),
                         ),
                       ),
@@ -121,7 +122,7 @@ class _EnableBiometricsScreenState extends ConsumerState<EnableBiometricsScreen>
                 ElevatedButton.icon(
                   onPressed: _isLoading ? null : _enable,
                   icon: const Icon(Icons.fingerprint_rounded),
-                  label: Text(_isLoading ? 'Verifying...' : 'Enable Biometrics'),
+                  label: Text(AppLocalizations.tr(_isLoading ? 'Verifying...' : 'Enable Biometrics')),
                 ),
                 const SizedBox(height: 12),
               ],

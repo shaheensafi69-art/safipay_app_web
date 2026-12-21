@@ -1,7 +1,9 @@
 // ==============================================================================
-// SAFIPAY ERROR HANDLING & EXCEPTIONS
+// SAFIPAY ERROR HANDLING & EXCEPTIONS (LOCALIZED)
 // File: lib/core/errors/app_exception.dart
 // ==============================================================================
+
+import '../../app/localization/app_localizations.dart';
 
 class AppException implements Exception {
   final String message;
@@ -10,17 +12,16 @@ class AppException implements Exception {
   const AppException(this.message, {this.code});
 
   @override
-  String toString() => message;
+  String toString() => AppLocalizations.localizeSystemMessage(message);
 
   static String readable(Object error) {
-    final text = error.toString();
+    var text = error.toString();
     if (text.startsWith('Exception: ')) {
-      return text.replaceFirst('Exception: ', '');
-    }
-    if (text.contains('AuthException(')) {
+      text = text.replaceFirst('Exception: ', '');
+    } else if (text.contains('AuthException(')) {
       final match = RegExp(r'message:\s*([^,\)]+)').firstMatch(text);
-      if (match != null) return match.group(1) ?? text;
+      if (match != null) text = match.group(1) ?? text;
     }
-    return text;
+    return AppLocalizations.localizeSystemMessage(text);
   }
 }

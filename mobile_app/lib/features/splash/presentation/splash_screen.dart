@@ -5,6 +5,7 @@
 
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import '../../../app/localization/app_localizations.dart';
 import '../../../app/theme/app_theme.dart';
 import '../../../core/api/supabase_service.dart';
 import '../../../core/security/app_security.dart';
@@ -84,8 +85,8 @@ class _SplashScreenState extends State<SplashScreen>
                     children: [
                       const SafiPayBrandMark(size: 28, showContainer: false),
                       const SizedBox(width: 8),
-                      const Text(
-                        'SafiPay',
+                      Text(
+                        context.t('appName'),
                         style: TextStyle(
                           fontSize: 30,
                           fontWeight: FontWeight.w800,
@@ -96,8 +97,8 @@ class _SplashScreenState extends State<SplashScreen>
                     ],
                   ),
                   const SizedBox(height: 6),
-                  const Text(
-                    'Your Money. Your World.',
+                  Text(
+                    context.t('tagline'),
                     style: TextStyle(
                       fontSize: 14,
                       fontWeight: FontWeight.w500,

@@ -4,6 +4,7 @@
 // ==============================================================================
 
 import 'dart:convert';
+import 'package:flutter/foundation.dart';
 import 'package:crypto/crypto.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:local_auth/local_auth.dart';
@@ -17,16 +18,19 @@ class AppSecurity {
   static final LocalAuthentication _localAuth = LocalAuthentication();
 
   static bool _sessionUnlocked = false;
+  static final sessionChanges = ValueNotifier<bool>(false);
   static String? _pendingDeepLink;
 
   static bool get isSessionUnlocked => _sessionUnlocked;
 
   static void markSessionUnlocked() {
     _sessionUnlocked = true;
+    sessionChanges.value = true;
   }
 
   static void lockSession() {
     _sessionUnlocked = false;
+    sessionChanges.value = false;
   }
 
   static void setPendingDeepLink(String? target) {
@@ -146,6 +150,7 @@ class AppSecurity {
   }
 
   static Future<bool> isBiometricsSupported() async {
+    if (kIsWeb) return false;
     try {
       final canCheck = await _localAuth.canCheckBiometrics;
       final isDeviceSupported = await _localAuth.isDeviceSupported();
@@ -173,7 +178,8 @@ class AppSecurity {
 
   static Future<void> setBiometricsEnabled(bool enabled) async {
     final uid = _uid();
-    await _storage.write(key: '$_biometricsKeyPrefix$uid', value: enabled.toString());
+    await _storage.write(
+        key: '$_biometricsKeyPrefix$uid', value: enabled.toString());
 
     final userId = SupabaseService().currentUser?.id;
     if (userId != null) {

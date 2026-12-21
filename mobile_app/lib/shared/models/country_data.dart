@@ -28,6 +28,27 @@ class WorldCountries {
     );
   }
 
+  /// Resolve an international E.164 number to the most specific calling-code
+  /// match. Residence country is only a fallback when the number is local.
+  static CountryInfo? byPhoneNumber(String phone) {
+    final trimmed = phone.trim();
+    if (!trimmed.startsWith('+') && !trimmed.startsWith('00')) return null;
+    final digits = phone.replaceAll(RegExp(r'[^0-9]'), '');
+    if (digits.isEmpty) return null;
+    final matches = all.where((country) {
+      final dialDigits = country.dialCode.replaceAll(RegExp(r'[^0-9]'), '');
+      return dialDigits.isNotEmpty && digits.startsWith(dialDigits);
+    }).toList()
+      ..sort((a, b) => b.dialCode
+          .replaceAll(RegExp(r'[^0-9]'), '')
+          .length
+          .compareTo(a.dialCode.replaceAll(RegExp(r'[^0-9]'), '').length));
+    if (matches.isEmpty) return null;
+    // +1 is shared by the NANP. Its subregion prefixes are longer entries in
+    // this list; the remaining +1 numbers are shown as Canada by default.
+    return matches.first;
+  }
+
   static const List<CountryInfo> all = [
     CountryInfo(name: 'Afghanistan', iso2: 'AF', dialCode: '+93'),
     CountryInfo(name: 'Albania', iso2: 'AL', dialCode: '+355'),
@@ -176,7 +197,10 @@ class WorldCountries {
     CountryInfo(name: 'Rwanda', iso2: 'RW', dialCode: '+250'),
     CountryInfo(name: 'Saint Kitts and Nevis', iso2: 'KN', dialCode: '+1-869'),
     CountryInfo(name: 'Saint Lucia', iso2: 'LC', dialCode: '+1-758'),
-    CountryInfo(name: 'Saint Vincent and the Grenadines', iso2: 'VC', dialCode: '+1-784'),
+    CountryInfo(
+        name: 'Saint Vincent and the Grenadines',
+        iso2: 'VC',
+        dialCode: '+1-784'),
     CountryInfo(name: 'Samoa', iso2: 'WS', dialCode: '+685'),
     CountryInfo(name: 'San Marino', iso2: 'SM', dialCode: '+378'),
     CountryInfo(name: 'Sao Tome and Principe', iso2: 'ST', dialCode: '+239'),

@@ -3,6 +3,7 @@
 // File: lib/features/cards/presentation/cards_overview_screen.dart
 // ==============================================================================
 
+import 'package:safipay_app/core/utils/payment_amount.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -18,8 +19,10 @@ import '../../../shared/services/app_providers.dart';
 import '../../../shared/widgets/desktop_app_shell.dart';
 import '../../../shared/widgets/safipay_components.dart';
 import '../../../shared/widgets/safipay_illustrations.dart';
+import 'card_crypto_deposit_screen.dart';
 import 'three_ds_challenge_screen.dart';
 
+import '../../../app/localization/app_localizations.dart';
 class CardsOverviewScreen extends ConsumerStatefulWidget {
   const CardsOverviewScreen({super.key});
 
@@ -64,7 +67,7 @@ class _CardsOverviewScreenState extends ConsumerState<CardsOverviewScreen> {
               22,
               26 + bottomInset + MediaQuery.of(ctx).padding.bottom,
             ),
-            decoration: const BoxDecoration(
+            decoration: BoxDecoration(
               color: AppColors.background,
               borderRadius: BorderRadius.vertical(top: Radius.circular(32)),
             ),
@@ -89,15 +92,13 @@ class _CardsOverviewScreenState extends ConsumerState<CardsOverviewScreen> {
                       width: 46,
                       height: 46,
                       decoration: BoxDecoration(
-                        gradient: const LinearGradient(
-                          colors: [Color(0xFF2EA08A), Color(0xFF173C37)],
-                        ),
+                        gradient: AppColors.primaryGradient,
                         borderRadius: BorderRadius.circular(15),
                         boxShadow: AppShadows.clayPrimaryButton,
                       ),
-                      child: const Icon(
+                      child: Icon(
                         Icons.shield_outlined,
-                        color: Colors.white,
+                        color: AppColors.onPrimary,
                       ),
                     ),
                     const SizedBox(width: 14),
@@ -105,8 +106,8 @@ class _CardsOverviewScreenState extends ConsumerState<CardsOverviewScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Text(
-                            'Security Verification',
+                          Text(
+                            AppLocalizations.tr('Security Verification'),
                             style: TextStyle(
                               fontSize: 18,
                               fontWeight: FontWeight.w800,
@@ -114,7 +115,7 @@ class _CardsOverviewScreenState extends ConsumerState<CardsOverviewScreen> {
                           ),
                           Text(
                             reason,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 12,
                               color: AppColors.textSecondary,
                             ),
@@ -166,7 +167,7 @@ class _CardsOverviewScreenState extends ConsumerState<CardsOverviewScreen> {
                   children: [
                     Expanded(
                       child: SafiClayButton(
-                        label: 'Cancel',
+                        label: AppLocalizations.tr('Cancel'),
                         isSecondary: true,
                         onPressed: () => Navigator.pop(ctx, false),
                       ),
@@ -174,7 +175,7 @@ class _CardsOverviewScreenState extends ConsumerState<CardsOverviewScreen> {
                     const SizedBox(width: 12),
                     Expanded(
                       child: SafiClayButton(
-                        label: 'Verify PIN',
+                        label: AppLocalizations.tr('Verify PIN'),
                         icon: Icons.verified_user_outlined,
                         onPressed: () async {
                           final valid =
@@ -212,8 +213,8 @@ class _CardsOverviewScreenState extends ConsumerState<CardsOverviewScreen> {
     if (!ok) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('PIN or biometric authentication is required.'),
+        SnackBar(
+          content: Text(AppLocalizations.tr('PIN or biometric authentication is required.')),
           backgroundColor: AppColors.error,
         ),
       );
@@ -225,8 +226,9 @@ class _CardsOverviewScreenState extends ConsumerState<CardsOverviewScreen> {
       final data =
           await SupabaseService().revealCardDetailsDirectPanToken(card.id);
       final rawExpYear = data['expiryYear']?.toString() ?? card.expiryYear;
-      final expShort =
-          rawExpYear.length >= 2 ? rawExpYear.substring(rawExpYear.length - 2) : rawExpYear;
+      final expShort = rawExpYear.length >= 2
+          ? rawExpYear.substring(rawExpYear.length - 2)
+          : rawExpYear;
       final expMonth =
           (data['expiryMonth']?.toString() ?? card.expiryMonth).padLeft(2, '0');
       final ttl = (data['expires_in'] as num?)?.toInt() ?? 60;
@@ -272,8 +274,8 @@ class _CardsOverviewScreenState extends ConsumerState<CardsOverviewScreen> {
   Future<void> _toggleFreeze(VirtualCardModel card) async {
     setState(() => _busy = true);
     try {
-      await SupabaseService()
-          .invokeCardAction('toggle-freeze', {'cardId': card.id});
+      await SupabaseService().invokeCardAction(
+          card.isFrozen ? 'unfreeze' : 'freeze', {'cardId': card.id});
       refreshAllFinancialData(ref);
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -357,7 +359,7 @@ class _CardsOverviewScreenState extends ConsumerState<CardsOverviewScreen> {
           22,
           26 + MediaQuery.of(ctx).padding.bottom,
         ),
-        decoration: const BoxDecoration(
+        decoration: BoxDecoration(
           color: AppColors.background,
           borderRadius: BorderRadius.vertical(top: Radius.circular(32)),
         ),
@@ -385,7 +387,7 @@ class _CardsOverviewScreenState extends ConsumerState<CardsOverviewScreen> {
                   borderRadius: BorderRadius.circular(20),
                   boxShadow: AppShadows.claySurface,
                 ),
-                child: const Icon(
+                child: Icon(
                   Icons.warning_amber_rounded,
                   color: AppColors.error,
                   size: 30,
@@ -394,17 +396,19 @@ class _CardsOverviewScreenState extends ConsumerState<CardsOverviewScreen> {
             ),
             const SizedBox(height: 14),
             Text(
-              'Close Visa •••• ${card.last4} Permanently?',
+              AppLocalizations.localizeSystemMessage(
+                  'Close Visa •••• ${card.last4} Permanently?'),
               textAlign: TextAlign.center,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 19,
                 fontWeight: FontWeight.w800,
                 color: AppColors.textPrimary,
               ),
             ),
             const SizedBox(height: 8),
-            const Text(
-              'Permanent closure deactivates this virtual Visa card immediately and stops future \$2/mo cardholder fees. Unload any remaining card balance back to your wallet first.',
+            Text(
+              AppLocalizations.tr(
+                  'Permanent closure deactivates this virtual Visa card immediately and stops future \$2/mo cardholder fees. Unload any remaining card balance back to your wallet first.'),
               textAlign: TextAlign.center,
               style: TextStyle(
                 fontSize: 13,
@@ -417,7 +421,7 @@ class _CardsOverviewScreenState extends ConsumerState<CardsOverviewScreen> {
               children: [
                 Expanded(
                   child: SafiClayButton(
-                    label: 'Keep Card',
+                    label: AppLocalizations.tr('Keep Card'),
                     isSecondary: true,
                     onPressed: () => Navigator.pop(ctx, false),
                   ),
@@ -425,7 +429,7 @@ class _CardsOverviewScreenState extends ConsumerState<CardsOverviewScreen> {
                 const SizedBox(width: 12),
                 Expanded(
                   child: SafiClayButton(
-                    label: 'Close Card',
+                    label: AppLocalizations.tr('Close Card'),
                     isDanger: true,
                     icon: Icons.delete_forever_rounded,
                     onPressed: () => Navigator.pop(ctx, true),
@@ -446,8 +450,8 @@ class _CardsOverviewScreenState extends ConsumerState<CardsOverviewScreen> {
       refreshAllFinancialData(ref);
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Card permanently closed.'),
+        SnackBar(
+          content: Text(AppLocalizations.tr('Card permanently closed.')),
           backgroundColor: AppColors.success,
         ),
       );
@@ -484,10 +488,10 @@ class _CardsOverviewScreenState extends ConsumerState<CardsOverviewScreen> {
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
-        title: const Text('My Cards'),
+        title: Text(AppLocalizations.tr('My Cards')),
         actions: [
           Padding(
-            padding: const EdgeInsets.only(right: 12),
+            padding: const EdgeInsetsDirectional.only(end: 12),
             child: GestureDetector(
               onTap: () => context.push('/cards/order'),
               child: Container(
@@ -498,7 +502,7 @@ class _CardsOverviewScreenState extends ConsumerState<CardsOverviewScreen> {
                   borderRadius: BorderRadius.circular(14),
                   boxShadow: AppShadows.claySurface,
                 ),
-                child: const Row(
+                child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Icon(
@@ -508,7 +512,7 @@ class _CardsOverviewScreenState extends ConsumerState<CardsOverviewScreen> {
                     ),
                     SizedBox(width: 5),
                     Text(
-                      'New Card',
+                      AppLocalizations.tr('New Card'),
                       style: TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w800,
@@ -525,7 +529,7 @@ class _CardsOverviewScreenState extends ConsumerState<CardsOverviewScreen> {
       body: SafeArea(
         bottom: false,
         child: cardsAsync.isLoading
-            ? const Center(
+            ? Center(
                 child: CircularProgressIndicator(color: AppColors.primary),
               )
             : cards.isEmpty
@@ -533,16 +537,19 @@ class _CardsOverviewScreenState extends ConsumerState<CardsOverviewScreen> {
                     padding: const EdgeInsets.only(bottom: 115),
                     child: SafiEmptyState(
                       illustration: SafiIllustrationType.onboardingCard,
-                      title: 'No Virtual Visa Cards Yet',
+                      title: AppLocalizations.tr('No Virtual Visa Cards Yet'),
                       subtitle:
-                          'Issue your international SafiPay Virtual Visa Card for online checkout, subscriptions, and global commerce.',
-                      actionLabel: 'Get Your Virtual Card',
+                          AppLocalizations.tr('Issue your international SafiPay Virtual Visa Card for online checkout, subscriptions, and global commerce.'),
+                      actionLabel: AppLocalizations.tr('Get Your Virtual Card'),
                       onAction: () => context.push('/cards/order'),
                     ),
                   )
                 : RefreshIndicator(
                     color: AppColors.primary,
-                    onRefresh: () async => refreshAllFinancialData(ref),
+                    onRefresh: () async {
+                      await SupabaseService().syncAllActiveCards(force: true);
+                      refreshAllFinancialData(ref);
+                    },
                     child: SingleChildScrollView(
                       physics: const AlwaysScrollableScrollPhysics(),
                       padding: EdgeInsets.fromLTRB(
@@ -590,18 +597,13 @@ class _CardsOverviewScreenState extends ConsumerState<CardsOverviewScreen> {
                                       width: 42,
                                       height: 42,
                                       decoration: BoxDecoration(
-                                        gradient: const LinearGradient(
-                                          colors: [
-                                            Color(0xFF2EA08A),
-                                            Color(0xFF173C37),
-                                          ],
-                                        ),
+                                        gradient: AppColors.primaryGradient,
                                         borderRadius: BorderRadius.circular(14),
                                         boxShadow: AppShadows.clayPrimaryButton,
                                       ),
-                                      child: const Icon(
+                                      child: Icon(
                                         Icons.account_balance_wallet_rounded,
-                                        color: Colors.white,
+                                        color: AppColors.onPrimary,
                                         size: 20,
                                       ),
                                     ),
@@ -611,8 +613,8 @@ class _CardsOverviewScreenState extends ConsumerState<CardsOverviewScreen> {
                                         crossAxisAlignment:
                                             CrossAxisAlignment.start,
                                         children: [
-                                          const Text(
-                                            'CARD FLOAT BALANCE',
+                                          Text(
+                                            AppLocalizations.tr('CARD FLOAT BALANCE'),
                                             style: TextStyle(
                                               fontSize: 10,
                                               fontWeight: FontWeight.w800,
@@ -625,7 +627,7 @@ class _CardsOverviewScreenState extends ConsumerState<CardsOverviewScreen> {
                                             AppFormatters.usd(
                                               card.cardBalanceUsd,
                                             ),
-                                            style: const TextStyle(
+                                            style: TextStyle(
                                               fontSize: 20,
                                               fontWeight: FontWeight.w900,
                                               color: AppColors.primaryDark,
@@ -644,8 +646,9 @@ class _CardsOverviewScreenState extends ConsumerState<CardsOverviewScreen> {
                                         SafiStatusBadge.fromStatus(card.status),
                                         const SizedBox(height: 4),
                                         Text(
-                                          'Wallet: ${AppFormatters.usd(wallet?.usdAvailable ?? 0)}',
-                                          style: const TextStyle(
+                                          AppLocalizations.localizeSystemMessage(
+                                              'Wallet: ${AppFormatters.usd(wallet?.usdAvailable ?? 0)}'),
+                                          style: TextStyle(
                                             fontSize: 11,
                                             fontWeight: FontWeight.w700,
                                             color: AppColors.textSecondary,
@@ -664,7 +667,7 @@ class _CardsOverviewScreenState extends ConsumerState<CardsOverviewScreen> {
                                   Expanded(
                                     child: _CardActionPill(
                                       icon: Icons.add_card_rounded,
-                                      label: 'Load',
+                                      label: AppLocalizations.tr('Load'),
                                       isPrimaryAccent: true,
                                       onTap: card.isClosed || _busy
                                           ? null
@@ -678,7 +681,7 @@ class _CardsOverviewScreenState extends ConsumerState<CardsOverviewScreen> {
                                   Expanded(
                                     child: _CardActionPill(
                                       icon: Icons.south_west_rounded,
-                                      label: 'Unload',
+                                      label: AppLocalizations.tr('Unload'),
                                       onTap: card.isClosed || _busy
                                           ? null
                                           : () => _showLoadUnloadSheet(
@@ -718,6 +721,69 @@ class _CardsOverviewScreenState extends ConsumerState<CardsOverviewScreen> {
                                   ),
                                 ],
                               ),
+                              const SizedBox(height: 12),
+                              SafiClayContainer(
+                                onTap: card.isClosed
+                                    ? null
+                                    : () async {
+                                        await Navigator.of(
+                                          context,
+                                          rootNavigator: true,
+                                        ).push(
+                                          MaterialPageRoute<void>(
+                                            builder: (_) =>
+                                                CardCryptoDepositScreen(
+                                              card: card,
+                                            ),
+                                          ),
+                                        );
+                                        if (!mounted) return;
+                                        await SupabaseService()
+                                            .syncCardWithProvider(card.id,
+                                                force: true);
+                                        if (mounted) {
+                                          refreshAllFinancialData(ref);
+                                        }
+                                      },
+                                color: AppColors.secondarySurface,
+                                borderColor: AppColors.primary
+                                    .withValues(alpha: 0.25),
+                                radius: 18,
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 14, vertical: 12),
+                                child: Row(
+                                  children: [
+                                    Icon(Icons.qr_code_2_rounded,
+                                        color: AppColors.primary, size: 22),
+                                    SizedBox(width: 10),
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Text(
+                                            AppLocalizations.tr('Direct Crypto Deposit to Card'),
+                                            style: TextStyle(
+                                              fontSize: 13,
+                                              fontWeight: FontWeight.w800,
+                                              color: AppColors.primaryDark,
+                                            ),
+                                          ),
+                                          Text(
+                                            AppLocalizations.tr('Polygon, BNB, Base, Solana, Tron & Stellar'),
+                                            style: TextStyle(
+                                              fontSize: 11,
+                                              color: AppColors.textSecondary,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                    Icon(AppLocalizations.chevronForward(context),
+                                        color: AppColors.primary),
+                                  ],
+                                ),
+                              ),
 
                               if (_revealed && _pan != null) ...[
                                 const SizedBox(height: 16),
@@ -733,8 +799,8 @@ class _CardsOverviewScreenState extends ConsumerState<CardsOverviewScreen> {
                                         mainAxisAlignment:
                                             MainAxisAlignment.spaceBetween,
                                         children: [
-                                          const Text(
-                                            'SENSITIVE DETAILS REVEALED',
+                                          Text(
+                                            AppLocalizations.tr('SENSITIVE DETAILS REVEALED'),
                                             style: TextStyle(
                                               fontSize: 10.5,
                                               fontWeight: FontWeight.w800,
@@ -743,9 +809,10 @@ class _CardsOverviewScreenState extends ConsumerState<CardsOverviewScreen> {
                                             ),
                                           ),
                                           SafiStatusBadge(
-                                            label: 'Auto-mask ${_secondsLeft}s',
+                                            label: AppLocalizations.localizeSystemMessage(
+                                                'Auto-mask ${_secondsLeft}s'),
                                             textColor: AppColors.primaryDark,
-                                            bgColor: Colors.white,
+                                            bgColor: AppColors.surface,
                                           ),
                                         ],
                                       ),
@@ -754,7 +821,7 @@ class _CardsOverviewScreenState extends ConsumerState<CardsOverviewScreen> {
                                         children: [
                                           Expanded(
                                             child: SafiClayButton(
-                                              label: 'Copy Card Number',
+                                              label: AppLocalizations.tr('Copy Card Number'),
                                               icon: Icons.copy_rounded,
                                               onPressed: () {
                                                 Clipboard.setData(
@@ -762,9 +829,9 @@ class _CardsOverviewScreenState extends ConsumerState<CardsOverviewScreen> {
                                                 );
                                                 ScaffoldMessenger.of(context)
                                                     .showSnackBar(
-                                                  const SnackBar(
+                                                  SnackBar(
                                                     content: Text(
-                                                      'Card number copied to clipboard',
+                                                      AppLocalizations.tr('Card number copied to clipboard'),
                                                     ),
                                                     backgroundColor:
                                                         AppColors.success,
@@ -779,7 +846,8 @@ class _CardsOverviewScreenState extends ConsumerState<CardsOverviewScreen> {
                                               width: 112,
                                               child: SafiClayButton(
                                                 label: 'CVV',
-                                                icon: Icons.lock_outline_rounded,
+                                                icon:
+                                                    Icons.lock_outline_rounded,
                                                 isSecondary: true,
                                                 onPressed: () {
                                                   Clipboard.setData(
@@ -787,9 +855,9 @@ class _CardsOverviewScreenState extends ConsumerState<CardsOverviewScreen> {
                                                   );
                                                   ScaffoldMessenger.of(context)
                                                       .showSnackBar(
-                                                    const SnackBar(
+                                                    SnackBar(
                                                       content: Text(
-                                                        'CVV copied to clipboard',
+                                                        AppLocalizations.tr('CVV copied to clipboard'),
                                                       ),
                                                       backgroundColor:
                                                           AppColors.success,
@@ -822,9 +890,9 @@ class _CardsOverviewScreenState extends ConsumerState<CardsOverviewScreen> {
                                       mainAxisAlignment:
                                           MainAxisAlignment.spaceBetween,
                                       children: [
-                                        const Expanded(
+                                        Expanded(
                                           child: Text(
-                                            '60-Day Qualifying Activity',
+                                            AppLocalizations.tr('60-Day Qualifying Activity'),
                                             maxLines: 1,
                                             overflow: TextOverflow.ellipsis,
                                             style: TextStyle(
@@ -840,7 +908,8 @@ class _CardsOverviewScreenState extends ConsumerState<CardsOverviewScreen> {
                                             vertical: 4,
                                           ),
                                           decoration: BoxDecoration(
-                                            color: card.cumulative60dVolume >= 200
+                                            color: card.cumulative60dVolume >=
+                                                    200
                                                 ? AppColors.successSoft
                                                 : AppColors.secondarySurface,
                                             borderRadius:
@@ -877,8 +946,9 @@ class _CardsOverviewScreenState extends ConsumerState<CardsOverviewScreen> {
                                       ),
                                     ),
                                     const SizedBox(height: 10),
-                                    const Text(
-                                      'Maintain at least \$200 in qualifying activity every 60 consecutive days to keep this card active.',
+                                    Text(
+                                      AppLocalizations.tr(
+                                          'Maintain at least \$200 in qualifying activity every 60 consecutive days to keep this card active.'),
                                       style: TextStyle(
                                         fontSize: 12,
                                         color: AppColors.textSecondary,
@@ -891,10 +961,10 @@ class _CardsOverviewScreenState extends ConsumerState<CardsOverviewScreen> {
                               const SizedBox(height: 22),
 
                               // Professional Claymorphic Bottom Control Center
-                              const Padding(
-                                padding: EdgeInsets.only(left: 4, bottom: 10),
+                              Padding(
+                                padding: EdgeInsetsDirectional.only(start: 4, bottom: 10),
                                 child: Text(
-                                  'CARD CONTROLS & SECURITY',
+                                  AppLocalizations.tr('CARD CONTROLS & SECURITY'),
                                   style: TextStyle(
                                     fontSize: 11,
                                     fontWeight: FontWeight.w800,
@@ -905,9 +975,9 @@ class _CardsOverviewScreenState extends ConsumerState<CardsOverviewScreen> {
                               ),
                               _ClayCardControlTile(
                                 icon: Icons.visibility_rounded,
-                                title: 'Show virtual card number',
+                                title: AppLocalizations.tr('Show virtual card number'),
                                 subtitle:
-                                    'Biometric or PIN verification • 30s auto-mask',
+                                    AppLocalizations.tr('Biometric or PIN verification • 30s auto-mask'),
                                 trailing: _ClayTogglePill(
                                   value: _revealed,
                                   activeColor: AppColors.primary,
@@ -919,7 +989,7 @@ class _CardsOverviewScreenState extends ConsumerState<CardsOverviewScreen> {
                               const SizedBox(height: 12),
                               _ClayCardControlTile(
                                 icon: Icons.lock_outline_rounded,
-                                title: 'Freeze virtual card',
+                                title: AppLocalizations.tr('Freeze virtual card'),
                                 subtitle: card.isFrozen
                                     ? 'Currently frozen — tap to resume payments'
                                     : 'Instantly pause new online & merchant charges',
@@ -940,26 +1010,28 @@ class _CardsOverviewScreenState extends ConsumerState<CardsOverviewScreen> {
                               const SizedBox(height: 12),
                               _ClayCardControlTile(
                                 icon: Icons.receipt_long_rounded,
-                                title: 'Card Transaction History',
+                                title: AppLocalizations.tr('Card Transaction History'),
                                 subtitle:
-                                    'Authorizations, settlements & declined checks',
-                                onTap: () => context.push('/cards/transactions'),
+                                    AppLocalizations.tr('Authorizations, settlements & declined checks'),
+                                onTap: () =>
+                                    context.push('/cards/transactions'),
                               ),
                               const SizedBox(height: 12),
                               _ClayCardControlTile(
                                 icon: Icons.download_rounded,
-                                title: 'Receive via Visa Direct',
+                                title: AppLocalizations.tr('Receive via Visa Direct'),
                                 subtitle:
-                                    'Accept push-to-card deposits using your 16-digit card',
-                                onTap: () => context.push('/visa-direct/receive'),
+                                    AppLocalizations.tr('Accept push-to-card deposits using your 16-digit card'),
+                                onTap: () =>
+                                    context.push('/visa-direct/receive'),
                               ),
                               if (!card.isClosed) ...[
                                 const SizedBox(height: 14),
                                 _ClayCardControlTile(
                                   icon: Icons.delete_outline_rounded,
-                                  title: 'Close Card Permanently',
+                                  title: AppLocalizations.tr('Close Card Permanently'),
                                   subtitle:
-                                      'Deactivate card forever & stop monthly fees',
+                                      AppLocalizations.tr('Deactivate card forever & stop monthly fees'),
                                   isDanger: true,
                                   onTap: _busy
                                       ? null
@@ -985,7 +1057,8 @@ class _CardsOverviewScreenState extends ConsumerState<CardsOverviewScreen> {
                                       return GestureDetector(
                                         onTap: () {
                                           _maskNow();
-                                          setState(() => _selectedCardIndex = i);
+                                          setState(
+                                              () => _selectedCardIndex = i);
                                         },
                                         child: AnimatedContainer(
                                           duration:
@@ -996,15 +1069,11 @@ class _CardsOverviewScreenState extends ConsumerState<CardsOverviewScreen> {
                                           ),
                                           decoration: BoxDecoration(
                                             gradient: active
-                                                ? const LinearGradient(
-                                                    colors: [
-                                                      Color(0xFF2EA08A),
-                                                      Color(0xFF173C37),
-                                                    ],
-                                                  )
+                                                ? AppColors.primaryGradient
                                                 : null,
-                                            color:
-                                                active ? null : AppColors.surface,
+                                            color: active
+                                                ? null
+                                                : AppColors.surface,
                                             borderRadius:
                                                 BorderRadius.circular(16),
                                             boxShadow: active
@@ -1018,7 +1087,7 @@ class _CardsOverviewScreenState extends ConsumerState<CardsOverviewScreen> {
                                                 Icons.credit_card_rounded,
                                                 size: 15,
                                                 color: active
-                                                    ? Colors.white
+                                                    ? AppColors.onPrimary
                                                     : AppColors.primaryDark,
                                               ),
                                               const SizedBox(width: 6),
@@ -1026,7 +1095,7 @@ class _CardsOverviewScreenState extends ConsumerState<CardsOverviewScreen> {
                                                 '•••• ${cards[i].last4}',
                                                 style: TextStyle(
                                                   color: active
-                                                      ? Colors.white
+                                                      ? AppColors.onPrimary
                                                       : AppColors.textPrimary,
                                                   fontWeight: FontWeight.w800,
                                                   fontSize: 12.5,
@@ -1045,17 +1114,19 @@ class _CardsOverviewScreenState extends ConsumerState<CardsOverviewScreen> {
                               // Priority 3-D Secure Verification Banner
                               if (pendingChallenges.isNotEmpty) ...[
                                 SafiClayContainer(
-                                  onTap: () => showModalBottomSheet(
-                                    context: context,
-                                    useRootNavigator: true,
-                                    isScrollControlled: true,
-                                    backgroundColor: Colors.transparent,
-                                    builder: (_) => ThreeDsChallengeSheet(
-                                      challenge: pendingChallenges.first,
-                                      cardLast4: card.last4,
+                                  onTap: () => Navigator.of(
+                                    context,
+                                    rootNavigator: true,
+                                  ).push(
+                                    MaterialPageRoute<void>(
+                                      fullscreenDialog: true,
+                                      builder: (_) => ThreeDsChallengeScreen(
+                                        challenge: pendingChallenges.first,
+                                        cardLast4: card.last4,
+                                      ),
                                     ),
                                   ),
-                                  color: const Color(0xFFFFF8E8),
+                                  color: AppColors.warningSoft,
                                   borderColor:
                                       AppColors.warning.withValues(alpha: 0.45),
                                   radius: 22,
@@ -1071,7 +1142,7 @@ class _CardsOverviewScreenState extends ConsumerState<CardsOverviewScreen> {
                                           borderRadius:
                                               BorderRadius.circular(14),
                                         ),
-                                        child: const Icon(
+                                        child: Icon(
                                           Icons.shield_rounded,
                                           color: AppColors.warning,
                                         ),
@@ -1082,8 +1153,8 @@ class _CardsOverviewScreenState extends ConsumerState<CardsOverviewScreen> {
                                           crossAxisAlignment:
                                               CrossAxisAlignment.start,
                                           children: [
-                                            const Text(
-                                              '3-D Secure Approval Needed',
+                                            Text(
+                                              AppLocalizations.tr('3-D Secure Approval Needed'),
                                               style: TextStyle(
                                                 fontWeight: FontWeight.w800,
                                                 fontSize: 13.5,
@@ -1093,7 +1164,7 @@ class _CardsOverviewScreenState extends ConsumerState<CardsOverviewScreen> {
                                             const SizedBox(height: 2),
                                             Text(
                                               '${pendingChallenges.first.merchant} • ${pendingChallenges.first.amount.toStringAsFixed(2)} ${pendingChallenges.first.currency}',
-                                              style: const TextStyle(
+                                              style: TextStyle(
                                                 fontSize: 12,
                                                 color: AppColors.textSecondary,
                                                 fontWeight: FontWeight.w600,
@@ -1102,7 +1173,7 @@ class _CardsOverviewScreenState extends ConsumerState<CardsOverviewScreen> {
                                           ],
                                         ),
                                       ),
-                                      const Icon(
+                                      Icon(
                                         Icons.chevron_right_rounded,
                                         color: AppColors.warning,
                                       ),
@@ -1120,7 +1191,7 @@ class _CardsOverviewScreenState extends ConsumerState<CardsOverviewScreen> {
                                   padding: const EdgeInsets.all(14),
                                   child: Row(
                                     children: [
-                                      const Icon(
+                                      Icon(
                                         Icons.gpp_maybe_rounded,
                                         color: AppColors.error,
                                       ),
@@ -1130,7 +1201,7 @@ class _CardsOverviewScreenState extends ConsumerState<CardsOverviewScreen> {
                                           card.isBlocked
                                               ? 'This card was blocked by the card processor (velocity or security rule). Contact SafiPay Support to review.'
                                               : 'This virtual card has expired and can no longer be used for purchases.',
-                                          style: const TextStyle(
+                                          style: TextStyle(
                                             color: AppColors.error,
                                             fontWeight: FontWeight.w700,
                                             fontSize: 12,
@@ -1151,14 +1222,14 @@ class _CardsOverviewScreenState extends ConsumerState<CardsOverviewScreen> {
                                   padding: const EdgeInsets.all(14),
                                   child: Row(
                                     children: [
-                                      const Icon(
+                                      Icon(
                                         Icons.ac_unit_rounded,
                                         color: AppColors.error,
                                       ),
                                       const SizedBox(width: 12),
-                                      const Expanded(
+                                      Expanded(
                                         child: Text(
-                                          'This card is temporarily frozen. All transactions are paused.',
+                                          AppLocalizations.tr('This card is temporarily frozen. All transactions are paused.'),
                                           style: TextStyle(
                                             color: AppColors.error,
                                             fontWeight: FontWeight.w700,
@@ -1170,8 +1241,8 @@ class _CardsOverviewScreenState extends ConsumerState<CardsOverviewScreen> {
                                         onPressed: _busy
                                             ? null
                                             : () => _toggleFreeze(card),
-                                        child: const Text(
-                                          'Unfreeze',
+                                        child: Text(
+                                          AppLocalizations.tr('Unfreeze'),
                                           style: TextStyle(
                                             color: AppColors.error,
                                             fontWeight: FontWeight.w800,
@@ -1244,22 +1315,18 @@ class _CardActionPill extends StatelessWidget {
             height: 42,
             decoration: BoxDecoration(
               gradient: useGradient
-                  ? const LinearGradient(
-                      colors: [Color(0xFF2EA08A), Color(0xFF173C37)],
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                    )
+                  ? AppColors.primaryGradient
                   : null,
               color: useGradient
                   ? null
-                  : (isDanger ? Colors.white : AppColors.secondarySurface),
+                  : (isDanger ? AppColors.errorSoft : AppColors.secondarySurface),
               borderRadius: BorderRadius.circular(14),
               boxShadow: useGradient ? AppShadows.clayPrimaryButton : null,
             ),
             child: Icon(
               icon,
               color: useGradient
-                  ? Colors.white
+                  ? AppColors.onPrimary
                   : (isDanger ? AppColors.error : AppColors.primaryDark),
               size: 20,
             ),
@@ -1309,10 +1376,10 @@ class _ClayCardControlTile extends StatelessWidget {
       onTap: onTap,
       radius: 22,
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-      color: isDanger ? const Color(0xFFFDF2F2) : AppColors.surface,
+      color: isDanger ? AppColors.errorSoft : AppColors.surface,
       borderColor: isDanger
           ? AppColors.error.withValues(alpha: 0.25)
-          : Colors.white.withValues(alpha: 0.9),
+          : AppColors.border,
       child: Row(
         children: [
           Container(
@@ -1393,14 +1460,16 @@ class _ClayTogglePill extends StatelessWidget {
       height: 28,
       padding: const EdgeInsets.all(3),
       decoration: BoxDecoration(
-        color: value ? activeColor : const Color(0xFFE3EBE8),
+        color: value ? activeColor : AppColors.border,
         borderRadius: BorderRadius.circular(16),
         boxShadow: value ? AppShadows.clayPrimaryButton : null,
       ),
       child: AnimatedAlign(
         duration: const Duration(milliseconds: 200),
         curve: Curves.easeOutCubic,
-        alignment: value ? Alignment.centerRight : Alignment.centerLeft,
+        alignment: value
+            ? AlignmentDirectional.centerEnd
+            : AlignmentDirectional.centerStart,
         child: Container(
           width: 22,
           height: 22,
@@ -1462,16 +1531,12 @@ class _LoadUnloadClaySheetState extends State<_LoadUnloadClaySheet> {
   }
 
   Future<void> _submit() async {
-    final amt = double.tryParse(_amountCtrl.text.trim()) ?? 0.0;
+    final amt = parsePaymentAmount(_amountCtrl.text) ?? 0.0;
     if (amt <= 0) {
-      setState(() => _sheetError = 'Enter a valid USD amount greater than \$0.');
+      setState(
+          () => _sheetError = 'Enter a positive USD amount with up to 2 decimal places.');
       return;
     }
-    if (!RegExp(r'^\d+(\.\d{1,2})?$').hasMatch(_amountCtrl.text.trim())) {
-      setState(() => _sheetError = 'Enter at most 2 decimal places (cents).');
-      return;
-    }
-
     // Reuse exact same Idempotency-Key when retrying identical failed/timed-out request
     if (_pendingKey == null || _pendingAmt != amt || _pendingDir != _isLoad) {
       _pendingKey =
@@ -1500,8 +1565,9 @@ class _LoadUnloadClaySheetState extends State<_LoadUnloadClaySheet> {
 
   @override
   Widget build(BuildContext context) {
-    final bottomInset = MediaQuery.of(context).viewInsets.bottom;
-    final amount = double.tryParse(_amountCtrl.text.trim()) ?? 0.0;
+    final bottomInset = MediaQuery.viewInsetsOf(context).bottom +
+        MediaQuery.viewPaddingOf(context).bottom;
+    final amount = parsePaymentAmount(_amountCtrl.text) ?? 0.0;
     final availableSource =
         _isLoad ? widget.walletBalanceUsd : widget.cardBalanceUsd;
     final projectedCard = _isLoad
@@ -1515,7 +1581,7 @@ class _LoadUnloadClaySheetState extends State<_LoadUnloadClaySheet> {
         20,
         24 + bottomInset + MediaQuery.of(context).padding.bottom,
       ),
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         color: AppColors.background,
         borderRadius: BorderRadius.vertical(top: Radius.circular(34)),
       ),
@@ -1543,19 +1609,13 @@ class _LoadUnloadClaySheetState extends State<_LoadUnloadClaySheet> {
                   width: 46,
                   height: 46,
                   decoration: BoxDecoration(
-                    gradient: const LinearGradient(
-                      colors: [Color(0xFF2EA08A), Color(0xFF173C37)],
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                    ),
+                    gradient: AppColors.primaryGradient,
                     borderRadius: BorderRadius.circular(15),
                     boxShadow: AppShadows.clayPrimaryButton,
                   ),
                   child: Icon(
-                    _isLoad
-                        ? Icons.add_card_rounded
-                        : Icons.south_west_rounded,
-                    color: Colors.white,
+                    _isLoad ? Icons.add_card_rounded : Icons.south_west_rounded,
+                    color: AppColors.onPrimary,
                     size: 22,
                   ),
                 ),
@@ -1565,18 +1625,18 @@ class _LoadUnloadClaySheetState extends State<_LoadUnloadClaySheet> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        _isLoad
+                        AppLocalizations.tr(_isLoad
                             ? 'Load Card from Wallet'
-                            : 'Unload Card to Wallet',
-                        style: const TextStyle(
+                            : 'Unload Card to Wallet'),
+                        style: TextStyle(
                           fontSize: 18,
                           fontWeight: FontWeight.w800,
                           color: AppColors.textPrimary,
                         ),
                       ),
                       Text(
-                        'Visa •••• ${widget.card.last4} • Instant Zero-Fee Float',
-                        style: const TextStyle(
+                        '${AppLocalizations.tr('Visa')} •••• ${widget.card.last4} • ${AppLocalizations.tr('Instant Zero-Fee Float')}',
+                        style: TextStyle(
                           fontSize: 12,
                           color: AppColors.textSecondary,
                         ),
@@ -1600,7 +1660,7 @@ class _LoadUnloadClaySheetState extends State<_LoadUnloadClaySheet> {
                 children: [
                   Expanded(
                     child: _SheetSwitchTab(
-                      label: 'Load Card',
+                      label: AppLocalizations.tr('Load Card'),
                       icon: Icons.north_east_rounded,
                       selected: _isLoad,
                       onTap: () => setState(() {
@@ -1612,7 +1672,7 @@ class _LoadUnloadClaySheetState extends State<_LoadUnloadClaySheet> {
                   const SizedBox(width: 6),
                   Expanded(
                     child: _SheetSwitchTab(
-                      label: 'Unload Card',
+                      label: AppLocalizations.tr('Unload Card'),
                       icon: Icons.south_west_rounded,
                       selected: !_isLoad,
                       onTap: () => setState(() {
@@ -1638,8 +1698,8 @@ class _LoadUnloadClaySheetState extends State<_LoadUnloadClaySheet> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          _isLoad ? 'FROM WALLET' : 'FROM CARD',
-                          style: const TextStyle(
+                          AppLocalizations.tr(_isLoad ? 'FROM WALLET' : 'FROM CARD'),
+                          style: TextStyle(
                             fontSize: 10,
                             fontWeight: FontWeight.w800,
                             color: AppColors.textMuted,
@@ -1649,9 +1709,9 @@ class _LoadUnloadClaySheetState extends State<_LoadUnloadClaySheet> {
                         const SizedBox(height: 2),
                         Text(
                           _isLoad
-                              ? 'SafiPay USD (${AppFormatters.usd(widget.walletBalanceUsd)})'
-                              : 'Visa •••• ${widget.card.last4} (${AppFormatters.usd(widget.cardBalanceUsd)})',
-                          style: const TextStyle(
+                              ? '${AppLocalizations.tr('SafiPay USD')} (${AppFormatters.usd(widget.walletBalanceUsd)})'
+                              : '${AppLocalizations.tr('Visa')} •••• ${widget.card.last4} (${AppFormatters.usd(widget.cardBalanceUsd)})',
+                          style: TextStyle(
                             fontSize: 12.5,
                             fontWeight: FontWeight.w800,
                             color: AppColors.primaryDark,
@@ -1664,11 +1724,14 @@ class _LoadUnloadClaySheetState extends State<_LoadUnloadClaySheet> {
                     width: 32,
                     height: 32,
                     decoration: BoxDecoration(
-                      color: Colors.white,
+                      color: AppColors.surface,
                       borderRadius: BorderRadius.circular(11),
+                      border: Border.all(color: AppColors.border),
                     ),
-                    child: const Icon(
-                      Icons.arrow_forward_rounded,
+                    child: Icon(
+                      AppLocalizations.isRtl
+                          ? Icons.arrow_back_rounded
+                          : Icons.arrow_forward_rounded,
                       size: 16,
                       color: AppColors.primary,
                     ),
@@ -1678,8 +1741,8 @@ class _LoadUnloadClaySheetState extends State<_LoadUnloadClaySheet> {
                       crossAxisAlignment: CrossAxisAlignment.end,
                       children: [
                         Text(
-                          _isLoad ? 'TO CARD' : 'TO WALLET',
-                          style: const TextStyle(
+                          AppLocalizations.tr(_isLoad ? 'TO CARD' : 'TO WALLET'),
+                          style: TextStyle(
                             fontSize: 10,
                             fontWeight: FontWeight.w800,
                             color: AppColors.textMuted,
@@ -1689,9 +1752,9 @@ class _LoadUnloadClaySheetState extends State<_LoadUnloadClaySheet> {
                         const SizedBox(height: 2),
                         Text(
                           _isLoad
-                              ? 'Visa •••• ${widget.card.last4}'
-                              : 'SafiPay USD Wallet',
-                          style: const TextStyle(
+                              ? '${AppLocalizations.tr('Visa')} •••• ${widget.card.last4}'
+                              : AppLocalizations.tr('SafiPay USD Wallet'),
+                          style: TextStyle(
                             fontSize: 12.5,
                             fontWeight: FontWeight.w800,
                             color: AppColors.primaryDark,
@@ -1717,11 +1780,12 @@ class _LoadUnloadClaySheetState extends State<_LoadUnloadClaySheet> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  Wrap(
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    alignment: WrapAlignment.spaceBetween,
                     children: [
-                      const Text(
-                        'TRANSFER AMOUNT (USD)',
+                      Text(
+                        AppLocalizations.tr('TRANSFER AMOUNT (USD)'),
                         style: TextStyle(
                           fontSize: 10.5,
                           fontWeight: FontWeight.w800,
@@ -1735,8 +1799,8 @@ class _LoadUnloadClaySheetState extends State<_LoadUnloadClaySheet> {
                               availableSource.toStringAsFixed(2),
                         ),
                         child: Text(
-                          'Max: ${AppFormatters.usd(availableSource)}',
-                          style: const TextStyle(
+                          '${AppLocalizations.tr('Max')}: ${AppFormatters.usd(availableSource)}',
+                          style: TextStyle(
                             fontSize: 11.5,
                             fontWeight: FontWeight.w800,
                             color: AppColors.primary,
@@ -1752,13 +1816,13 @@ class _LoadUnloadClaySheetState extends State<_LoadUnloadClaySheet> {
                       vertical: 10,
                     ),
                     decoration: BoxDecoration(
-                      color: const Color(0xFFF3F7F5),
+                      color: AppColors.secondarySurface,
                       borderRadius: BorderRadius.circular(18),
                       border: Border.all(color: AppColors.border),
                     ),
                     child: Row(
                       children: [
-                        const Text(
+                        Text(
                           '\$',
                           style: TextStyle(
                             fontSize: 30,
@@ -1774,7 +1838,7 @@ class _LoadUnloadClaySheetState extends State<_LoadUnloadClaySheet> {
                             keyboardType: const TextInputType.numberWithOptions(
                               decimal: true,
                             ),
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 30,
                               fontWeight: FontWeight.w900,
                               color: AppColors.primaryDark,
@@ -1803,25 +1867,20 @@ class _LoadUnloadClaySheetState extends State<_LoadUnloadClaySheet> {
                             right: amt == _presets.last ? 0 : 8,
                           ),
                           child: GestureDetector(
-                            onTap: () =>
-                                setState(() => _amountCtrl.text = amt),
+                            onTap: () => setState(() => _amountCtrl.text = amt),
                             child: AnimatedContainer(
                               duration: const Duration(milliseconds: 160),
                               padding: const EdgeInsets.symmetric(vertical: 10),
                               decoration: BoxDecoration(
                                 gradient: active
-                                    ? const LinearGradient(
-                                        colors: [
-                                          Color(0xFF2EA08A),
-                                          Color(0xFF173C37),
-                                        ],
-                                      )
+                                    ? AppColors.primaryGradient
                                     : null,
                                 color:
                                     active ? null : AppColors.secondarySurface,
                                 borderRadius: BorderRadius.circular(14),
-                                boxShadow:
-                                    active ? AppShadows.clayPrimaryButton : null,
+                                boxShadow: active
+                                    ? AppShadows.clayPrimaryButton
+                                    : null,
                               ),
                               child: Center(
                                 child: Text(
@@ -1830,7 +1889,7 @@ class _LoadUnloadClaySheetState extends State<_LoadUnloadClaySheet> {
                                     fontSize: 12.5,
                                     fontWeight: FontWeight.w800,
                                     color: active
-                                        ? Colors.white
+                                        ? AppColors.onPrimary
                                         : AppColors.primaryDark,
                                   ),
                                 ),
@@ -1850,17 +1909,18 @@ class _LoadUnloadClaySheetState extends State<_LoadUnloadClaySheet> {
                     ),
                     child: Column(
                       children: [
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        Wrap(
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          alignment: WrapAlignment.spaceBetween,
                           children: [
-                            const Text(
-                              'Ktap Float Fee',
+                            Text(
+                              AppLocalizations.tr('Ktap Float Fee'),
                               style: TextStyle(
                                 fontSize: 12,
                                 color: AppColors.textSecondary,
                               ),
                             ),
-                            const Text(
+                            Text(
                               '\$0.00 (Free)',
                               style: TextStyle(
                                 fontSize: 12,
@@ -1871,11 +1931,12 @@ class _LoadUnloadClaySheetState extends State<_LoadUnloadClaySheet> {
                           ],
                         ),
                         const SizedBox(height: 6),
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        Wrap(
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          alignment: WrapAlignment.spaceBetween,
                           children: [
-                            const Text(
-                              'Projected Card Float',
+                            Text(
+                              AppLocalizations.tr('Projected Card Float'),
                               style: TextStyle(
                                 fontSize: 12,
                                 color: AppColors.textSecondary,
@@ -1883,7 +1944,7 @@ class _LoadUnloadClaySheetState extends State<_LoadUnloadClaySheet> {
                             ),
                             Text(
                               AppFormatters.usd(projectedCard),
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 12.5,
                                 fontWeight: FontWeight.w900,
                                 color: AppColors.primaryDark,
@@ -1905,9 +1966,7 @@ class _LoadUnloadClaySheetState extends State<_LoadUnloadClaySheet> {
                   : (_isLoad
                       ? 'Confirm Card Load (${AppFormatters.usd(amount)})'
                       : 'Confirm Unload (${AppFormatters.usd(amount)})'),
-              icon: _isLoad
-                  ? Icons.add_card_rounded
-                  : Icons.south_west_rounded,
+              icon: _isLoad ? Icons.add_card_rounded : Icons.south_west_rounded,
               isLoading: _submitting,
               onPressed: _submitting ? null : _submit,
             ),
@@ -1940,9 +1999,7 @@ class _SheetSwitchTab extends StatelessWidget {
         padding: const EdgeInsets.symmetric(vertical: 11),
         decoration: BoxDecoration(
           gradient: selected
-              ? const LinearGradient(
-                  colors: [Color(0xFF2EA08A), Color(0xFF173C37)],
-                )
+              ? AppColors.primaryGradient
               : null,
           color: selected ? null : Colors.transparent,
           borderRadius: BorderRadius.circular(15),
@@ -1954,17 +2011,17 @@ class _SheetSwitchTab extends StatelessWidget {
             Icon(
               icon,
               size: 16,
-              color: selected ? Colors.white : AppColors.primaryDark,
+              color: selected ? AppColors.onPrimary : AppColors.primaryDark,
             ),
             const SizedBox(width: 6),
-            Text(
+            Flexible(child: Text(
               label,
               style: TextStyle(
                 fontSize: 12.5,
                 fontWeight: FontWeight.w800,
-                color: selected ? Colors.white : AppColors.primaryDark,
+                color: selected ? AppColors.onPrimary : AppColors.primaryDark,
               ),
-            ),
+            )),
           ],
         ),
       ),

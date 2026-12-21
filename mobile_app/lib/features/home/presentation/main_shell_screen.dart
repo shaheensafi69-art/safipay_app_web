@@ -1,5 +1,5 @@
 // ==============================================================================
-// SAFIPAY MAIN SHELL: FLOATING 5-TAB CLAYMORPHIC NAVIGATION DOCK
+// SAFIPAY MAIN SHELL: REFINED FLOATING GLASSMORPHIC 5-TAB NAVIGATION BAR
 // File: lib/features/home/presentation/main_shell_screen.dart
 // Tabs: Home | Cards | Contacts | Activity | Profile
 // ==============================================================================
@@ -9,6 +9,7 @@ import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../app/localization/app_localizations.dart';
 import '../../../app/theme/app_theme.dart';
 import '../../../shared/widgets/desktop_app_shell.dart';
 
@@ -19,27 +20,27 @@ class MainShellScreen extends StatelessWidget {
 
   static const _tabs = <_DockTab>[
     _DockTab(
-      label: 'Home',
+      labelKey: 'home',
       icon: Icons.home_outlined,
       activeIcon: Icons.home_rounded,
     ),
     _DockTab(
-      label: 'Cards',
+      labelKey: 'cards',
       icon: Icons.credit_card_outlined,
       activeIcon: Icons.credit_card_rounded,
     ),
     _DockTab(
-      label: 'Contacts',
+      labelKey: 'contacts',
       icon: Icons.people_outline_rounded,
       activeIcon: Icons.people_rounded,
     ),
     _DockTab(
-      label: 'Activity',
+      labelKey: 'activity',
       icon: Icons.receipt_long_outlined,
       activeIcon: Icons.receipt_long_rounded,
     ),
     _DockTab(
-      label: 'Profile',
+      labelKey: 'profile',
       icon: Icons.person_outline_rounded,
       activeIcon: Icons.person_rounded,
     ),
@@ -48,63 +49,57 @@ class MainShellScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (isDesktopAppViewport(context)) {
-      final path = GoRouterState.of(context).uri.path;
-      return DesktopAppShell(
-        currentPath: path,
-        activeBranchIndex: navigationShell.currentIndex,
-        onBranchSelect: (index) => navigationShell.goBranch(
-          index,
-          initialLocation: index == navigationShell.currentIndex,
-        ),
-        child: navigationShell,
-      );
+      return navigationShell;
     }
+
+    final c = context.safiColors;
+    final isDark = c.isDark;
 
     return Scaffold(
       extendBody: true,
-      backgroundColor: AppColors.background,
+      backgroundColor: c.background,
       body: navigationShell,
       bottomNavigationBar: SafeArea(
         top: false,
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(14, 0, 14, 12),
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
           child: ClipRRect(
-            borderRadius: BorderRadius.circular(28),
+            borderRadius: BorderRadius.circular(26),
             child: BackdropFilter(
-              filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
+              filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
               child: Container(
-                height: 74,
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 7),
+                height: 66,
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                 decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: [
-                      Colors.white.withValues(alpha: 0.94),
-                      const Color(0xFFEAF3F0).withValues(alpha: 0.92),
-                    ],
-                  ),
-                  borderRadius: BorderRadius.circular(28),
+                  color: isDark
+                      ? const Color(0xFF0E141C).withValues(alpha: 0.94)
+                      : Colors.white.withValues(alpha: 0.92),
+                  borderRadius: BorderRadius.circular(26),
                   border: Border.all(
-                    color: Colors.white.withValues(alpha: 0.95),
-                    width: 1.6,
+                    color: isDark
+                        ? AppColors.darkAccentPrimary.withValues(alpha: 0.24)
+                        : AppColors.border.withValues(alpha: 0.9),
+                    width: 1.1,
                   ),
                   boxShadow: [
                     BoxShadow(
-                      color: AppColors.primaryDark.withValues(alpha: 0.14),
-                      blurRadius: 28,
-                      offset: const Offset(0, 12),
+                      color: isDark
+                          ? Colors.black.withValues(alpha: 0.52)
+                          : AppColors.primaryDark.withValues(alpha: 0.10),
+                      blurRadius: 24,
+                      offset: const Offset(0, 10),
                       spreadRadius: -4,
                     ),
-                    const BoxShadow(
-                      color: Colors.white,
-                      blurRadius: 10,
-                      offset: Offset(-2, -2),
-                    ),
+                    if (isDark)
+                      BoxShadow(
+                        color: AppColors.darkAccentPrimary.withValues(alpha: 0.06),
+                        blurRadius: 14,
+                        offset: const Offset(0, 0),
+                      ),
                   ],
                 ),
                 child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  mainAxisAlignment: MainAxisAlignment.spaceAround,
                   children: List.generate(_tabs.length, (index) {
                     final tab = _tabs[index];
                     final selected = navigationShell.currentIndex == index;
@@ -133,12 +128,12 @@ class MainShellScreen extends StatelessWidget {
 }
 
 class _DockTab {
-  final String label;
+  final String labelKey;
   final IconData icon;
   final IconData activeIcon;
 
   const _DockTab({
-    required this.label,
+    required this.labelKey,
     required this.icon,
     required this.activeIcon,
   });
@@ -164,7 +159,11 @@ class _FloatingDockItemState extends State<_FloatingDockItem> {
 
   @override
   Widget build(BuildContext context) {
+    final c = context.safiColors;
     final selected = widget.selected;
+    final activeColor = c.isDark ? AppColors.darkAccentBright : AppColors.primary;
+    final inactiveColor = c.textMuted;
+
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTapDown: (_) => setState(() => _pressed = true),
@@ -177,52 +176,38 @@ class _FloatingDockItemState extends State<_FloatingDockItem> {
         scale: _pressed ? 0.92 : 1.0,
         duration: const Duration(milliseconds: 110),
         curve: Curves.easeOut,
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 220),
-          curve: Curves.easeOutCubic,
-          margin: const EdgeInsets.symmetric(horizontal: 2),
-          padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 4),
-          decoration: BoxDecoration(
-            gradient: selected
-                ? const LinearGradient(
-                    colors: [Color(0xFF2EA08A), Color(0xFF173C37)],
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                  )
-                : null,
-            borderRadius: BorderRadius.circular(20),
-            boxShadow: selected
-                ? [
-                    BoxShadow(
-                      color: AppColors.primary.withValues(alpha: 0.30),
-                      blurRadius: 12,
-                      offset: const Offset(0, 5),
-                    ),
-                  ]
-                : null,
-          ),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            AnimatedContainer(
+              duration: const Duration(milliseconds: 220),
+              curve: Curves.easeOutCubic,
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 5),
+              decoration: BoxDecoration(
+                color: selected
+                    ? activeColor.withValues(alpha: c.isDark ? 0.16 : 0.12)
+                    : Colors.transparent,
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: Icon(
                 selected ? widget.tab.activeIcon : widget.tab.icon,
-                size: selected ? 21 : 20,
-                color: selected ? Colors.white : AppColors.textMuted,
+                size: 21,
+                color: selected ? activeColor : inactiveColor,
               ),
-              const SizedBox(height: 3),
-              Text(
-                widget.tab.label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 10.5,
-                  fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
-                  color: selected ? Colors.white : AppColors.textSecondary,
-                  letterSpacing: 0.1,
-                ),
+            ),
+            const SizedBox(height: 2),
+            Text(
+              context.t(widget.tab.labelKey),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 10,
+                fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
+                color: selected ? activeColor : c.textSecondary,
+                height: 1.1,
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );

@@ -3,6 +3,8 @@
 // File: lib/features/transfers/presentation/transfer_screens.dart
 // ==============================================================================
 
+import 'dart:math' show Random;
+import 'package:safipay_app/core/utils/payment_amount.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -22,6 +24,7 @@ import '../../../shared/widgets/qr_scanner_sheet.dart';
 import '../../../shared/widgets/safipay_components.dart';
 import '../../../shared/widgets/safipay_illustrations.dart';
 
+import '../../../app/localization/app_localizations.dart';
 /// Screens 54, 55 & 56: Send to SafiPay User + Deep Link `/pay` Checkout + In-Place Visa Card Tab
 class SendToSafiUserScreen extends ConsumerStatefulWidget {
   final String? initialTag;
@@ -56,12 +59,22 @@ class _SendToSafiUserScreenState extends ConsumerState<SendToSafiUserScreen> {
   final _noteCtrl = TextEditingController();
   Map<String, dynamic>? _foundRecipient;
   bool _searching = false;
+  int _lookupVersion = 0;
+  String? _verifiedQuery;
+
+  void _invalidateRecipient() {
+    _lookupVersion++;
+    _verifiedQuery = null;
+    _foundRecipient = null;
+    _searching = false;
+    _error = null;
+  }
   String? _error;
 
   // Crypto Send controllers
   final _cryptoFormKey = GlobalKey<FormState>();
   final _cryptoAddrCtrl = TextEditingController();
-  final _cryptoAmountCtrl = TextEditingController(text: '50');
+  final _cryptoAmountCtrl = TextEditingController();
   final _cryptoNoteCtrl = TextEditingController();
   String _cryptoAsset = 'USDT';
   String _cryptoNetwork = 'TRON';
@@ -106,6 +119,9 @@ class _SendToSafiUserScreenState extends ConsumerState<SendToSafiUserScreen> {
 
   Future<void> _lookup() async {
     final query = _recipientCtrl.text.trim();
+    final version = ++_lookupVersion;
+    bool current() => mounted && version == _lookupVersion &&
+        _recipientCtrl.text.trim() == query;
     if (query.isEmpty) {
       setState(() => _error = 'Enter recipient @tag, email, or phone number.');
       return;
@@ -118,21 +134,25 @@ class _SendToSafiUserScreenState extends ConsumerState<SendToSafiUserScreen> {
     });
 
     try {
-      final res = await SupabaseService().lookupRecipient(query);
+      final res = await ref.read(supabaseServiceProvider).lookupRecipient(query);
+      if (!current()) return;
       if (res == null) {
         setState(() => _error = 'No SafiPay user found for "$query".');
       } else {
-        setState(() => _foundRecipient = res);
+        setState(() {
+          _foundRecipient = res;
+          _verifiedQuery = query;
+        });
       }
     } catch (e) {
-      setState(() => _error = AppException.readable(e));
+      if (current()) setState(() => _error = AppException.readable(e));
     } finally {
-      if (mounted) setState(() => _searching = false);
+      if (current()) setState(() => _searching = false);
     }
   }
 
   void _proceedToP2pReview() {
-    if (_foundRecipient == null) {
+    if (_foundRecipient == null || _verifiedQuery != _recipientCtrl.text.trim()) {
       setState(() => _error = 'Please verify the recipient first.');
       return;
     }
@@ -142,10 +162,12 @@ class _SendToSafiUserScreenState extends ConsumerState<SendToSafiUserScreen> {
       return;
     }
 
-    final amount = double.parse(_amountCtrl.text.trim());
+    final amount = parsePaymentAmount(_amountCtrl.text)!;
     ref.read(transferDraftProvider.notifier).state = TransferDraft(
       recipientIdentifier: _recipientCtrl.text.trim(),
-      recipientName: _foundRecipient!['full_name']?.toString() ?? 'SafiPay User',
+      recipientId: _foundRecipient!['id']?.toString(),
+      recipientName:
+          _foundRecipient!['full_name']?.toString() ?? 'SafiPay User',
       recipientTag: _foundRecipient!['safipay_tag']?.toString() ?? 'safi',
       amountUsd: amount,
       note: _noteCtrl.text.trim(),
@@ -156,7 +178,7 @@ class _SendToSafiUserScreenState extends ConsumerState<SendToSafiUserScreen> {
   void _proceedToVisaDirectReview() {
     setState(() => _error = null);
     if (!(_visaFormKey.currentState?.validate() ?? false)) return;
-    final amount = double.tryParse(_visaAmountCtrl.text.trim()) ?? 0.0;
+    final amount = parsePaymentAmount(_visaAmountCtrl.text) ?? 0.0;
     ref.read(transferDraftProvider.notifier).state = TransferDraft(
       destinationCardNumber: _visaCardCtrl.text.replaceAll(RegExp(r'\s+'), ''),
       recipientName: _visaNameCtrl.text.trim(),
@@ -187,15 +209,10 @@ class _SendToSafiUserScreenState extends ConsumerState<SendToSafiUserScreen> {
       setState(() {
         _activeTab = 0;
         _error = null;
-        if (result.tag != null && result.tag!.isNotEmpty) {
-          _recipientCtrl.text = result.tag!;
-        }
-        if (result.amount != null && result.amount!.isNotEmpty) {
-          _amountCtrl.text = result.amount!;
-        }
-        if (result.note != null && result.note!.isNotEmpty) {
-          _noteCtrl.text = result.note!;
-        }
+        _invalidateRecipient();
+        _recipientCtrl.text = result.tag ?? '';
+        _amountCtrl.text = result.amount ?? '';
+        _noteCtrl.text = result.note ?? '';
       });
       if (_recipientCtrl.text.trim().isNotEmpty) {
         await _lookup();
@@ -215,9 +232,8 @@ class _SendToSafiUserScreenState extends ConsumerState<SendToSafiUserScreen> {
           _cryptoAsset = result.cryptoAsset!;
         }
         _cryptoNetwork = _cryptoAsset == 'USDC' ? 'POLYGON' : 'TRON';
-        if (result.amount != null && result.amount!.isNotEmpty) {
-          _cryptoAmountCtrl.text = result.amount!;
-        }
+        _cryptoAmountCtrl.text = result.amount ?? '';
+        _cryptoNoteCtrl.clear();
       });
     }
   }
@@ -245,14 +261,16 @@ class _SendToSafiUserScreenState extends ConsumerState<SendToSafiUserScreen> {
       builder: (ctx) => AlertDialog(
         backgroundColor: AppColors.surface,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-        title: const Text('Authorize Crypto Send'),
+        title: Text(AppLocalizations.tr('Authorize Crypto Send')),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'Enter your 6-digit SafiPay PIN to send $_cryptoAsset on $_cryptoNetwork.',
-              style: const TextStyle(fontSize: 13, color: AppColors.textSecondary),
+              AppLocalizations.localizeSystemMessage(
+                  'Enter your 6-digit SafiPay PIN to send $_cryptoAsset on $_cryptoNetwork.'),
+              style:
+                  TextStyle(fontSize: 13, color: AppColors.textSecondary),
             ),
             const SizedBox(height: 12),
             TextField(
@@ -260,8 +278,8 @@ class _SendToSafiUserScreenState extends ConsumerState<SendToSafiUserScreen> {
               obscureText: true,
               keyboardType: TextInputType.number,
               maxLength: 6,
-              decoration: const InputDecoration(
-                labelText: '6-Digit Security PIN',
+              decoration: InputDecoration(
+                labelText: AppLocalizations.tr('6-Digit Security PIN'),
                 counterText: '',
               ),
             ),
@@ -270,14 +288,14 @@ class _SendToSafiUserScreenState extends ConsumerState<SendToSafiUserScreen> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Cancel'),
+            child: Text(AppLocalizations.tr('Cancel')),
           ),
           ElevatedButton(
             onPressed: () async {
               final valid = await AppSecurity.verifyPin(pinCtrl.text.trim());
               if (ctx.mounted) Navigator.pop(ctx, valid);
             },
-            child: const Text('Confirm & Send'),
+            child: Text(AppLocalizations.tr('Confirm & Send')),
           ),
         ],
       ),
@@ -287,10 +305,11 @@ class _SendToSafiUserScreenState extends ConsumerState<SendToSafiUserScreen> {
   }
 
   Future<void> _submitCryptoWithdrawal() async {
+    if (_cryptoSending) return;
     setState(() => _error = null);
     if (!(_cryptoFormKey.currentState?.validate() ?? false)) return;
 
-    final amount = double.tryParse(_cryptoAmountCtrl.text.trim()) ?? 0.0;
+    final amount = parsePaymentAmount(_cryptoAmountCtrl.text, decimals: 6) ?? 0.0;
     const minAmt = 10.0;
     if (amount < minAmt) {
       setState(
@@ -300,40 +319,60 @@ class _SendToSafiUserScreenState extends ConsumerState<SendToSafiUserScreen> {
       return;
     }
 
-    final authorized = await _confirmCryptoPinOrBio();
-    if (!authorized) {
-      setState(() => _error = 'PIN or biometric authorization is required.');
-      return;
-    }
-
+    final asset = _cryptoAsset;
+    final network = _cryptoNetwork;
+    final destination = _cryptoAddrCtrl.text.trim();
+    final note = _cryptoNoteCtrl.text.trim();
     setState(() => _cryptoSending = true);
     try {
+      final authorized = await _confirmCryptoPinOrBio();
+      if (!mounted) return;
+      if (!authorized) {
+        setState(() {
+          _cryptoSending = false;
+          _error = 'PIN or biometric authorization is required.';
+        });
+        return;
+      }
+      if (asset != _cryptoAsset || network != _cryptoNetwork ||
+          destination != _cryptoAddrCtrl.text.trim() ||
+          amount != parsePaymentAmount(_cryptoAmountCtrl.text, decimals: 6) ||
+          note != _cryptoNoteCtrl.text.trim()) {
+        setState(() {
+          _cryptoSending = false;
+          _error = 'Withdrawal details changed. Review and confirm again.';
+        });
+        return;
+      }
       Map<String, dynamic> res;
       if (AppConfig.backendApiBaseUrl.startsWith('https://')) {
         final submitted = await SupabaseService().submitStablecoinWithdrawal(
-          asset: _cryptoAsset,
-          destinationAddress: _cryptoAddrCtrl.text.trim(),
+          asset: asset,
+          destinationAddress: destination,
           amount: amount.toStringAsFixed(6),
         );
-        final wd = (submitted['withdrawal'] as Map?)?.cast<String, dynamic>() ?? submitted;
+        final wd = (submitted['withdrawal'] as Map?)?.cast<String, dynamic>() ??
+            submitted;
         res = {
-          'reference_code': wd['idempotency_key'] ?? wd['id'] ?? 'WD-${DateTime.now().millisecondsSinceEpoch}',
-          'net_crypto_sent': wd['net_amount'] ?? amount.toStringAsFixed(2),
-          'asset_code': _cryptoAsset,
-          'network': _cryptoNetwork,
-          'destination_address': _cryptoAddrCtrl.text.trim(),
+          'reference_code': wd['idempotency_key'] ??
+              wd['id'] ??
+              'WD-${DateTime.now().millisecondsSinceEpoch}',
+          'net_crypto_sent': wd['net_amount'] ?? amount.toStringAsFixed(6),
+          'asset_code': asset,
+          'network': network,
+          'destination_address': destination,
         };
       } else {
         res = await SupabaseService().sendCryptoWithdrawal(
-          assetCode: _cryptoAsset,
-          network: _cryptoNetwork,
-          destinationAddress: _cryptoAddrCtrl.text.trim(),
+          assetCode: asset,
+          network: network,
+          destinationAddress: destination,
           grossAmountUsd: amount,
-          note: _cryptoNoteCtrl.text.trim(),
+          note: note,
         );
       }
-      refreshAllFinancialData(ref);
       if (!mounted) return;
+      refreshAllFinancialData(ref);
       setState(() {
         _cryptoSending = false;
         _cryptoReceipt = res;
@@ -359,21 +398,24 @@ class _SendToSafiUserScreenState extends ConsumerState<SendToSafiUserScreen> {
 
     return Scaffold(
       backgroundColor: AppColors.background,
-      appBar: AppBar(
-        title: Text(widget.openedFromPayLink ? 'Quick Pay Link' : 'Send Money'),
-        actions: [
-          IconButton(
-            tooltip: 'Scan QR Code',
-            icon: const Icon(Icons.qr_code_scanner_rounded),
-            onPressed: _openQrScanner,
-          ),
-          IconButton(
-            tooltip: 'Transfer History',
-            icon: const Icon(Icons.history_rounded),
-            onPressed: () => context.push('/transfers/recipient'),
-          ),
-        ],
-      ),
+      appBar: isDesktopAppViewport(context)
+          ? null
+          : AppBar(
+              title: Text(
+                  widget.openedFromPayLink ? 'Quick Pay Link' : 'Send Money'),
+              actions: [
+                IconButton(
+                  tooltip: AppLocalizations.tr('Scan QR Code'),
+                  icon: const Icon(Icons.qr_code_scanner_rounded),
+                  onPressed: _openQrScanner,
+                ),
+                IconButton(
+                  tooltip: AppLocalizations.tr('Transfer History'),
+                  icon: const Icon(Icons.history_rounded),
+                  onPressed: () => context.push('/transfers/recipient'),
+                ),
+              ],
+            ),
       body: SafeArea(
         child: SingleChildScrollView(
           padding: EdgeInsets.fromLTRB(
@@ -385,68 +427,165 @@ class _SendToSafiUserScreenState extends ConsumerState<SendToSafiUserScreen> {
           child: Center(
             child: ConstrainedBox(
               constraints: BoxConstraints(
-                maxWidth: isDesktopAppViewport(context) ? 760 : double.infinity,
+                maxWidth:
+                    isDesktopAppViewport(context) ? 1320 : double.infinity,
               ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  // 3-Mode Claymorphic Switcher (SafiPay P2P | Crypto | To Visa Card)
-                  SafiClayContainer(
-                    radius: 22,
-                    padding: const EdgeInsets.all(6),
-                    child: Row(
+              child: isDesktopAppViewport(context)
+                  ? Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        Expanded(
-                          child: _SendModeTabButton(
-                            label: 'SafiPay',
-                            icon: Icons.bolt_rounded,
-                            selected: _activeTab == 0,
-                            onTap: () => setState(() {
-                              _activeTab = 0;
-                              _error = null;
-                            }),
-                          ),
+                        Wrap(
+                          spacing: 10,
+                          runSpacing: 12,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(Icons.swap_horiz_rounded,
+                                    color: AppColors.primary, size: 25),
+                                const SizedBox(width: 10),
+                                Text(
+                                  widget.openedFromPayLink
+                                      ? 'Quick Pay'
+                                      : 'Send money',
+                                  style: Theme.of(context)
+                                      .textTheme
+                                      .headlineSmall
+                                      ?.copyWith(fontWeight: FontWeight.w800),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(width: 8),
+                            OutlinedButton.icon(
+                              onPressed: _openQrScanner,
+                              style: OutlinedButton.styleFrom(
+                                minimumSize: const Size(0, 40),
+                                padding:
+                                    const EdgeInsets.symmetric(horizontal: 14),
+                              ),
+                              icon: const Icon(Icons.qr_code_scanner_rounded,
+                                  size: 18),
+                              label: Text(AppLocalizations.tr('Scan QR')),
+                            ),
+                            OutlinedButton.icon(
+                              onPressed: () =>
+                                  context.push('/transfers/recipient'),
+                              style: OutlinedButton.styleFrom(
+                                minimumSize: const Size(0, 40),
+                                padding:
+                                    const EdgeInsets.symmetric(horizontal: 14),
+                              ),
+                              icon: const Icon(Icons.history_rounded, size: 18),
+                              label: Text(AppLocalizations.tr('Recipients')),
+                            ),
+                          ],
                         ),
-                        const SizedBox(width: 5),
-                        Expanded(
-                          child: _SendModeTabButton(
-                            label: 'Crypto',
-                            icon: Icons.currency_bitcoin_rounded,
-                            selected: _activeTab == 1,
-                            onTap: () => setState(() {
-                              _activeTab = 1;
-                              _error = null;
-                            }),
+                        const SizedBox(height: 18),
+                        DesktopResponsiveColumns(
+                          primaryFlex: 7,
+                          secondaryFlex: 4,
+                          columnGap: 24,
+                          primary: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              _buildTransferModeSwitcher(),
+                              const SizedBox(height: 18),
+                              AnimatedSwitcher(
+                                duration: const Duration(milliseconds: 240),
+                                switchInCurve: Curves.easeOutCubic,
+                                child: _activeTab == 0
+                                    ? _buildP2pTab(recipientsAsync)
+                                    : (_activeTab == 1
+                                        ? _buildCryptoTab(
+                                            settings, withdrawalsAsync)
+                                        : _buildVisaCardTab(settings)),
+                              ),
+                            ],
                           ),
-                        ),
-                        const SizedBox(width: 5),
-                        Expanded(
-                          child: _SendModeTabButton(
-                            label: 'To Visa Card',
-                            icon: Icons.credit_card_rounded,
-                            selected: _activeTab == 2,
-                            onTap: () => setState(() {
-                              _activeTab = 2;
-                              _error = null;
-                            }),
+                          secondary: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              SafiClayContainer(
+                                radius: 24,
+                                padding: const EdgeInsets.all(22),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(AppLocalizations.tr('A simpler way to pay'),
+                                        style: TextStyle(
+                                            fontSize: 18,
+                                            fontWeight: FontWeight.w800,
+                                            color: AppColors.textPrimary)),
+                                    const SizedBox(height: 8),
+                                    Text(
+                                        'Choose a recipient, confirm the amount, then review the transfer before it is sent.',
+                                        style: TextStyle(
+                                            color: AppColors.textSecondary,
+                                            height: 1.5)),
+                                    const SizedBox(height: 20),
+                                    _TransferGuidanceRow(
+                                        icon: Icons.person_search_rounded,
+                                        title: AppLocalizations.tr('Choose a recipient'),
+                                        subtitle:
+                                            AppLocalizations.tr('Use a SafiTag, email, phone, or QR code.')),
+                                    const SizedBox(height: 14),
+                                    _TransferGuidanceRow(
+                                        icon: Icons.receipt_long_rounded,
+                                        title: AppLocalizations.tr('Review before sending'),
+                                        subtitle:
+                                            AppLocalizations.tr('Check the destination, amount, and any fees.')),
+                                    const SizedBox(height: 14),
+                                    _TransferGuidanceRow(
+                                        icon: Icons.shield_outlined,
+                                        title: AppLocalizations.tr('Protected confirmation'),
+                                        subtitle:
+                                            AppLocalizations.tr('Transfers require your account security step.')),
+                                  ],
+                                ),
+                              ),
+                              const SizedBox(height: 16),
+                              SafiClayContainer(
+                                radius: 22,
+                                padding: const EdgeInsets.all(18),
+                                color: AppColors.secondarySurface,
+                                child: Row(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Icon(Icons.info_outline_rounded,
+                                        color: AppColors.primaryDark),
+                                    SizedBox(width: 12),
+                                    Expanded(
+                                        child: Text(
+                                            AppLocalizations.tr('Always verify the recipient details before confirming a payment.'),
+                                            style: TextStyle(
+                                                fontWeight: FontWeight.w600,
+                                                color: AppColors.primaryDark,
+                                                height: 1.4))),
+                                  ],
+                                ),
+                              ),
+                            ],
                           ),
                         ),
                       ],
+                    )
+                  : Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        _buildTransferModeSwitcher(),
+                        const SizedBox(height: 18),
+                        AnimatedSwitcher(
+                          duration: const Duration(milliseconds: 240),
+                          switchInCurve: Curves.easeOutCubic,
+                          child: _activeTab == 0
+                              ? _buildP2pTab(recipientsAsync)
+                              : (_activeTab == 1
+                                  ? _buildCryptoTab(settings, withdrawalsAsync)
+                                  : _buildVisaCardTab(settings)),
+                        ),
+                      ],
                     ),
-                  ),
-                  const SizedBox(height: 18),
-
-                  AnimatedSwitcher(
-                    duration: const Duration(milliseconds: 240),
-                    switchInCurve: Curves.easeOutCubic,
-                    child: _activeTab == 0
-                        ? _buildP2pTab(recipientsAsync)
-                        : (_activeTab == 1
-                            ? _buildCryptoTab(settings, withdrawalsAsync)
-                            : _buildVisaCardTab(settings)),
-                  ),
-                ],
-              ),
             ),
           ),
         ),
@@ -454,18 +593,62 @@ class _SendToSafiUserScreenState extends ConsumerState<SendToSafiUserScreen> {
     );
   }
 
+  Widget _buildTransferModeSwitcher() => SafiClayContainer(
+        radius: 22,
+        padding: const EdgeInsets.all(6),
+        child: Row(
+          children: [
+            Expanded(
+              child: _SendModeTabButton(
+                label: AppLocalizations.tr('SafiPay'),
+                icon: Icons.bolt_rounded,
+                selected: _activeTab == 0,
+                onTap: () => setState(() {
+                  _activeTab = 0;
+                  _error = null;
+                }),
+              ),
+            ),
+            const SizedBox(width: 5),
+            Expanded(
+              child: _SendModeTabButton(
+                label: AppLocalizations.tr('Crypto'),
+                icon: Icons.currency_bitcoin_rounded,
+                selected: _activeTab == 1,
+                onTap: () => setState(() {
+                  _activeTab = 1;
+                  _error = null;
+                }),
+              ),
+            ),
+            const SizedBox(width: 5),
+            Expanded(
+              child: _SendModeTabButton(
+                label: AppLocalizations.tr('To Visa Card'),
+                icon: Icons.credit_card_rounded,
+                selected: _activeTab == 2,
+                onTap: () => setState(() {
+                  _activeTab = 2;
+                  _error = null;
+                }),
+              ),
+            ),
+          ],
+        ),
+      );
+
   Widget _buildP2pTab(AsyncValue<List<RecipientModel>> recipientsAsync) {
     return Column(
       key: const ValueKey('send_p2p_tab'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const Text(
-          'Instant SafiPay Transfer',
+        Text(
+          AppLocalizations.tr('Instant SafiPay Transfer'),
           style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
         ),
         const SizedBox(height: 4),
-        const Text(
-          'Zero-fee USD transfers to any SafiPay account worldwide.',
+        Text(
+          AppLocalizations.tr('Zero-fee USD transfers to any SafiPay account worldwide.'),
           style: TextStyle(fontSize: 13, color: AppColors.textSecondary),
         ),
         if (widget.openedFromPayLink ||
@@ -484,14 +667,12 @@ class _SendToSafiUserScreenState extends ConsumerState<SendToSafiUserScreen> {
                       width: 36,
                       height: 36,
                       decoration: BoxDecoration(
-                        gradient: const LinearGradient(
-                          colors: [Color(0xFF2EA08A), Color(0xFF173C37)],
-                        ),
+                        gradient: AppColors.primaryGradient,
                         borderRadius: BorderRadius.circular(11),
                       ),
-                      child: const Icon(
+                      child: Icon(
                         Icons.link_rounded,
-                        color: Colors.white,
+                        color: AppColors.onPrimary,
                         size: 18,
                       ),
                     ),
@@ -500,8 +681,8 @@ class _SendToSafiUserScreenState extends ConsumerState<SendToSafiUserScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Text(
-                            'Pay Link Active',
+                          Text(
+                            AppLocalizations.tr('Pay Link Active'),
                             style: TextStyle(
                               fontWeight: FontWeight.w800,
                               fontSize: 13.5,
@@ -510,11 +691,11 @@ class _SendToSafiUserScreenState extends ConsumerState<SendToSafiUserScreen> {
                           ),
                           Text(
                             _foundRecipient != null
-                                ? 'Verified recipient: ${_foundRecipient!['full_name']} (@${_foundRecipient!['safipay_tag']})'
-                                : 'Recipient: @${_recipientCtrl.text.trim()}',
+                                ? '${AppLocalizations.tr('Verified recipient')}: ${_foundRecipient!['full_name']} (@${_foundRecipient!['safipay_tag']})'
+                                : '${AppLocalizations.tr('Recipient')}: @${_recipientCtrl.text.trim()}',
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 12,
                               color: AppColors.textSecondary,
                               fontWeight: FontWeight.w600,
@@ -530,12 +711,12 @@ class _SendToSafiUserScreenState extends ConsumerState<SendToSafiUserScreen> {
                           vertical: 5,
                         ),
                         decoration: BoxDecoration(
-                          color: Colors.white,
+                          color: AppColors.surface,
                           borderRadius: BorderRadius.circular(11),
                         ),
                         child: Text(
                           '\$${_amountCtrl.text.trim()}',
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 12.5,
                             fontWeight: FontWeight.w900,
                             color: AppColors.primaryDark,
@@ -545,11 +726,11 @@ class _SendToSafiUserScreenState extends ConsumerState<SendToSafiUserScreen> {
                   ],
                 ),
                 if (_foundRecipient != null &&
-                    (double.tryParse(_amountCtrl.text.trim()) ?? 0) >= 1.0) ...[
+                    (parsePaymentAmount(_amountCtrl.text) ?? 0) >= 1.0) ...[
                   const SizedBox(height: 12),
                   SafiClayButton(
                     label:
-                        'Review & Pay \$${double.parse(_amountCtrl.text.trim()).toStringAsFixed(2)}',
+                        '${AppLocalizations.tr('Review & Pay')} \$${parsePaymentAmount(_amountCtrl.text)!.toStringAsFixed(2)}',
                     icon: Icons.bolt_rounded,
                     onPressed: _proceedToP2pReview,
                   ),
@@ -569,11 +750,12 @@ class _SendToSafiUserScreenState extends ConsumerState<SendToSafiUserScreen> {
             return Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                Wrap(
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  alignment: WrapAlignment.spaceBetween,
                   children: [
-                    const Text(
-                      'Family & Friends',
+                    Text(
+                      AppLocalizations.tr('Family & Friends'),
                       style: TextStyle(
                         fontSize: 12.5,
                         fontWeight: FontWeight.w800,
@@ -582,7 +764,7 @@ class _SendToSafiUserScreenState extends ConsumerState<SendToSafiUserScreen> {
                     ),
                     TextButton(
                       onPressed: () => context.go('/contacts'),
-                      child: const Text('Manage'),
+                      child: Text(AppLocalizations.tr('Manage')),
                     ),
                   ],
                 ),
@@ -597,7 +779,7 @@ class _SendToSafiUserScreenState extends ConsumerState<SendToSafiUserScreen> {
                       final idVal = (c.safiTag?.isNotEmpty == true
                               ? c.safiTag!
                               : (c.email ?? c.phone ?? ''))
-                          .replaceFirst('@', '');
+                          .replaceFirst(RegExp(r'^@'), '');
                       final isSelected =
                           _recipientCtrl.text.trim().toLowerCase() ==
                               idVal.toLowerCase();
@@ -615,18 +797,13 @@ class _SendToSafiUserScreenState extends ConsumerState<SendToSafiUserScreen> {
                           ),
                           decoration: BoxDecoration(
                             gradient: isSelected
-                                ? const LinearGradient(
-                                    colors: [
-                                      Color(0xFF2EA08A),
-                                      Color(0xFF173C37),
-                                    ],
-                                  )
+                                ? AppColors.primaryGradient
                                 : null,
                             color: isSelected ? null : AppColors.surface,
                             borderRadius: BorderRadius.circular(16),
                             border: Border.all(
                               color: isSelected
-                                  ? Colors.white.withValues(alpha: 0.35)
+                                  ? AppColors.primary.withValues(alpha: 0.45)
                                   : AppColors.border,
                             ),
                             boxShadow: isSelected
@@ -644,7 +821,7 @@ class _SendToSafiUserScreenState extends ConsumerState<SendToSafiUserScreen> {
                                   fontSize: 12,
                                   fontWeight: FontWeight.w700,
                                   color: isSelected
-                                      ? Colors.white
+                                      ? AppColors.onPrimary
                                       : AppColors.textPrimary,
                                 ),
                               ),
@@ -672,8 +849,8 @@ class _SendToSafiUserScreenState extends ConsumerState<SendToSafiUserScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const Text(
-                'RECIPIENT',
+              Text(
+                AppLocalizations.tr('RECIPIENT'),
                 style: TextStyle(
                   fontSize: 11,
                   fontWeight: FontWeight.w800,
@@ -692,7 +869,7 @@ class _SendToSafiUserScreenState extends ConsumerState<SendToSafiUserScreen> {
                         color: AppColors.secondarySurface,
                         borderRadius: BorderRadius.circular(11),
                       ),
-                      child: const Center(
+                      child: Center(
                         child: Text(
                           '@',
                           style: TextStyle(
@@ -707,8 +884,9 @@ class _SendToSafiUserScreenState extends ConsumerState<SendToSafiUserScreen> {
                     Expanded(
                       child: TextField(
                         controller: _recipientCtrl,
-                        decoration: const InputDecoration(
-                          hintText: 'SafiTag, Email or Phone',
+                        onChanged: (_) => setState(_invalidateRecipient),
+                        decoration: InputDecoration(
+                          hintText: AppLocalizations.tr('SafiTag, Email or Phone'),
                           border: InputBorder.none,
                           enabledBorder: InputBorder.none,
                           focusedBorder: InputBorder.none,
@@ -720,7 +898,7 @@ class _SendToSafiUserScreenState extends ConsumerState<SendToSafiUserScreen> {
                     TextButton(
                       onPressed: _searching ? null : _lookup,
                       child: _searching
-                          ? const SizedBox(
+                          ? SizedBox(
                               width: 16,
                               height: 16,
                               child: CircularProgressIndicator(
@@ -728,8 +906,8 @@ class _SendToSafiUserScreenState extends ConsumerState<SendToSafiUserScreen> {
                                 color: AppColors.primary,
                               ),
                             )
-                          : const Text(
-                              'Find',
+                          : Text(
+                              AppLocalizations.tr('Find'),
                               style: TextStyle(
                                 fontWeight: FontWeight.w800,
                                 color: AppColors.primary,
@@ -737,9 +915,9 @@ class _SendToSafiUserScreenState extends ConsumerState<SendToSafiUserScreen> {
                             ),
                     ),
                     IconButton(
-                      tooltip: 'Scan SafiPay QR',
+                      tooltip: AppLocalizations.tr('Scan SafiPay QR'),
                       onPressed: _openQrScanner,
-                      icon: const Icon(
+                      icon: Icon(
                         Icons.qr_code_scanner_rounded,
                         color: AppColors.primaryDark,
                         size: 21,
@@ -748,7 +926,6 @@ class _SendToSafiUserScreenState extends ConsumerState<SendToSafiUserScreen> {
                   ],
                 ),
               ),
-
               if (_foundRecipient != null) ...[
                 const SizedBox(height: 12),
                 Container(
@@ -759,7 +936,7 @@ class _SendToSafiUserScreenState extends ConsumerState<SendToSafiUserScreen> {
                   ),
                   child: Row(
                     children: [
-                      const Icon(Icons.verified_rounded,
+                      Icon(Icons.verified_rounded,
                           color: AppColors.success, size: 20),
                       const SizedBox(width: 10),
                       Expanded(
@@ -776,7 +953,7 @@ class _SendToSafiUserScreenState extends ConsumerState<SendToSafiUserScreen> {
                             ),
                             Text(
                               '@${_foundRecipient!['safipay_tag']}',
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 12,
                                 color: AppColors.textSecondary,
                               ),
@@ -789,9 +966,8 @@ class _SendToSafiUserScreenState extends ConsumerState<SendToSafiUserScreen> {
                 ),
               ],
               const SizedBox(height: 18),
-
-              const Text(
-                'AMOUNT (USD)',
+              Text(
+                AppLocalizations.tr('AMOUNT (USD)'),
                 style: TextStyle(
                   fontSize: 11,
                   fontWeight: FontWeight.w800,
@@ -805,7 +981,7 @@ class _SendToSafiUserScreenState extends ConsumerState<SendToSafiUserScreen> {
                     const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                 child: Row(
                   children: [
-                    const Text(
+                    Text(
                       '\$',
                       style: TextStyle(
                         fontSize: 28,
@@ -821,13 +997,13 @@ class _SendToSafiUserScreenState extends ConsumerState<SendToSafiUserScreen> {
                           decimal: true,
                         ),
                         onChanged: (_) => setState(() {}),
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 28,
                           fontWeight: FontWeight.w900,
                           color: AppColors.primaryDark,
                           fontFeatures: [FontFeature.tabularFigures()],
                         ),
-                        decoration: const InputDecoration(
+                        decoration: InputDecoration(
                           hintText: '0.00',
                           hintStyle: TextStyle(
                             color: AppColors.textMuted,
@@ -882,9 +1058,8 @@ class _SendToSafiUserScreenState extends ConsumerState<SendToSafiUserScreen> {
                 }).toList(),
               ),
               const SizedBox(height: 18),
-
-              const Text(
-                'REFERENCE NOTE (OPTIONAL)',
+              Text(
+                AppLocalizations.tr('REFERENCE NOTE (OPTIONAL)'),
                 style: TextStyle(
                   fontSize: 11,
                   fontWeight: FontWeight.w800,
@@ -896,7 +1071,7 @@ class _SendToSafiUserScreenState extends ConsumerState<SendToSafiUserScreen> {
               _SendClayFieldShell(
                 child: Row(
                   children: [
-                    const Icon(
+                    Icon(
                       Icons.note_alt_outlined,
                       size: 20,
                       color: AppColors.primary,
@@ -905,8 +1080,8 @@ class _SendToSafiUserScreenState extends ConsumerState<SendToSafiUserScreen> {
                     Expanded(
                       child: TextField(
                         controller: _noteCtrl,
-                        decoration: const InputDecoration(
-                          hintText: 'Family support, dinner split, etc.',
+                        decoration: InputDecoration(
+                          hintText: AppLocalizations.tr('Family support, dinner split, etc.'),
                           border: InputBorder.none,
                           enabledBorder: InputBorder.none,
                           focusedBorder: InputBorder.none,
@@ -926,11 +1101,12 @@ class _SendToSafiUserScreenState extends ConsumerState<SendToSafiUserScreen> {
                   color: AppColors.secondarySurface.withValues(alpha: 0.7),
                   borderRadius: BorderRadius.circular(14),
                 ),
-                child: const Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                child: Wrap(
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  alignment: WrapAlignment.spaceBetween,
                   children: [
                     Text(
-                      'Internal Transfer Fee',
+                      AppLocalizations.tr('Internal Transfer Fee'),
                       style: TextStyle(
                         fontSize: 12.5,
                         color: AppColors.textSecondary,
@@ -954,7 +1130,7 @@ class _SendToSafiUserScreenState extends ConsumerState<SendToSafiUserScreen> {
         const SizedBox(height: 20),
 
         SafiClayButton(
-          label: 'Review P2P Transfer',
+          label: AppLocalizations.tr('Review P2P Transfer'),
           icon: Icons.send_rounded,
           onPressed: _proceedToP2pReview,
         ),
@@ -966,7 +1142,7 @@ class _SendToSafiUserScreenState extends ConsumerState<SendToSafiUserScreen> {
     final digits = _visaCardCtrl.text.replaceAll(RegExp(r'\s+'), '');
     final last4 =
         digits.length >= 4 ? digits.substring(digits.length - 4) : '••••';
-    final amount = double.tryParse(_visaAmountCtrl.text.trim()) ?? 0.0;
+    final amount = parsePaymentAmount(_visaAmountCtrl.text) ?? 0.0;
     final fee = amount * (settings.visaDirectFeePercent / 100);
     final totalDebit = amount + fee;
 
@@ -976,13 +1152,13 @@ class _SendToSafiUserScreenState extends ConsumerState<SendToSafiUserScreen> {
         key: const ValueKey('send_visa_tab'),
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Text(
-            'Send to External Visa Card',
+          Text(
+            AppLocalizations.tr('Send to External Visa Card'),
             style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
           ),
           const SizedBox(height: 4),
-          const Text(
-            'Push USD directly to an eligible 16-digit Visa debit or prepaid card.',
+          Text(
+            AppLocalizations.tr('Push USD directly to an eligible 16-digit Visa debit or prepaid card.'),
             style: TextStyle(fontSize: 13, color: AppColors.textSecondary),
           ),
           const SizedBox(height: 16),
@@ -998,8 +1174,9 @@ class _SendToSafiUserScreenState extends ConsumerState<SendToSafiUserScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                Wrap(
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  alignment: WrapAlignment.spaceBetween,
                   children: [
                     Container(
                       padding: const EdgeInsets.symmetric(
@@ -1010,9 +1187,9 @@ class _SendToSafiUserScreenState extends ConsumerState<SendToSafiUserScreen> {
                         color: Colors.white.withValues(alpha: 0.16),
                         borderRadius: BorderRadius.circular(10),
                       ),
-                      child: const Text(
-                        'VISA DIRECT PUSH',
-                        style: TextStyle(
+                      child: Text(
+                        AppLocalizations.tr('VISA DIRECT PUSH'),
+                        style: const TextStyle(
                           color: Colors.white,
                           fontSize: 10.5,
                           fontWeight: FontWeight.w800,
@@ -1067,8 +1244,8 @@ class _SendToSafiUserScreenState extends ConsumerState<SendToSafiUserScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const Text(
-                  'DESTINATION VISA NUMBER',
+                Text(
+                  AppLocalizations.tr('DESTINATION VISA NUMBER'),
                   style: TextStyle(
                     fontSize: 11,
                     fontWeight: FontWeight.w800,
@@ -1091,9 +1268,8 @@ class _SendToSafiUserScreenState extends ConsumerState<SendToSafiUserScreen> {
                   ),
                 ),
                 const SizedBox(height: 16),
-
-                const Text(
-                  'CARDHOLDER FULL NAME',
+                Text(
+                  AppLocalizations.tr('CARDHOLDER FULL NAME'),
                   style: TextStyle(
                     fontSize: 11,
                     fontWeight: FontWeight.w800,
@@ -1107,16 +1283,15 @@ class _SendToSafiUserScreenState extends ConsumerState<SendToSafiUserScreen> {
                   textCapitalization: TextCapitalization.words,
                   onChanged: (_) => setState(() {}),
                   validator: (v) =>
-                      AppValidators.requiredField(v, label: 'Recipient name'),
-                  decoration: const InputDecoration(
-                    hintText: 'Full name as printed on Visa card',
+                      AppValidators.requiredField(v, label: AppLocalizations.tr('Recipient name')),
+                  decoration: InputDecoration(
+                    hintText: AppLocalizations.tr('Full name as printed on Visa card'),
                     prefixIcon: Icon(Icons.person_outline_rounded, size: 20),
                   ),
                 ),
                 const SizedBox(height: 16),
-
-                const Text(
-                  'TRANSFER AMOUNT (USD)',
+                Text(
+                  AppLocalizations.tr('TRANSFER AMOUNT (USD)'),
                   style: TextStyle(
                     fontSize: 11,
                     fontWeight: FontWeight.w800,
@@ -1181,7 +1356,6 @@ class _SendToSafiUserScreenState extends ConsumerState<SendToSafiUserScreen> {
                   }).toList(),
                 ),
                 const SizedBox(height: 16),
-
                 Container(
                   padding: const EdgeInsets.all(14),
                   decoration: BoxDecoration(
@@ -1214,7 +1388,7 @@ class _SendToSafiUserScreenState extends ConsumerState<SendToSafiUserScreen> {
           const SizedBox(height: 20),
 
           SafiClayButton(
-            label: 'Review Visa Direct Transfer',
+            label: AppLocalizations.tr('Review Visa Direct Transfer'),
             icon: Icons.credit_score_rounded,
             onPressed: _proceedToVisaDirectReview,
           ),
@@ -1227,7 +1401,7 @@ class _SendToSafiUserScreenState extends ConsumerState<SendToSafiUserScreen> {
     PlatformSettingsModel settings,
     AsyncValue<List<CryptoWithdrawalModel>> withdrawalsAsync,
   ) {
-    final amount = double.tryParse(_cryptoAmountCtrl.text.trim()) ?? 0.0;
+    final amount = parsePaymentAmount(_cryptoAmountCtrl.text, decimals: 6) ?? 0.0;
     final netFee = _cryptoAsset == 'USDT' ? 1.50 : 0.80;
     const minAmt = 10.0;
     final safipayFee = 0.0;
@@ -1242,17 +1416,16 @@ class _SendToSafiUserScreenState extends ConsumerState<SendToSafiUserScreen> {
         key: const ValueKey('send_crypto_tab'),
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Text(
-            'Send Crypto On-Chain',
+          Text(
+            AppLocalizations.tr('Send Crypto On-Chain'),
             style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
           ),
           const SizedBox(height: 4),
-          const Text(
-            'Withdraw USDT (TRON TRC-20) or Native USDC (Polygon PoS) directly to external wallets.',
+          Text(
+            AppLocalizations.tr('Withdraw USDT (TRON TRC-20) or Native USDC (Polygon PoS) directly to external wallets.'),
             style: TextStyle(fontSize: 13, color: AppColors.textSecondary),
           ),
           const SizedBox(height: 16),
-
           if (_cryptoReceipt != null) ...[
             SafiClayContainer(
               radius: 26,
@@ -1263,7 +1436,7 @@ class _SendToSafiUserScreenState extends ConsumerState<SendToSafiUserScreen> {
                 children: [
                   Row(
                     children: [
-                      const Icon(
+                      Icon(
                         Icons.verified_rounded,
                         color: AppColors.success,
                         size: 24,
@@ -1271,8 +1444,8 @@ class _SendToSafiUserScreenState extends ConsumerState<SendToSafiUserScreen> {
                       const SizedBox(width: 10),
                       Expanded(
                         child: Text(
-                          'Withdrawal Submitted (${_cryptoReceipt!['reference_code']})',
-                          style: const TextStyle(
+                          '${AppLocalizations.tr('Withdrawal Submitted')} (${_cryptoReceipt!['reference_code']})',
+                          style: TextStyle(
                             fontWeight: FontWeight.w800,
                             fontSize: 15,
                             color: AppColors.primaryDark,
@@ -1287,9 +1460,9 @@ class _SendToSafiUserScreenState extends ConsumerState<SendToSafiUserScreen> {
                   ),
                   const SizedBox(height: 8),
                   Text(
-                    'Net Sending: ${_cryptoReceipt!['net_crypto_sent']} ${_cryptoReceipt!['asset_code']} via ${_cryptoReceipt!['network']}\n'
-                    'Destination: ${_cryptoReceipt!['destination_address']}',
-                    style: const TextStyle(
+                    '${AppLocalizations.tr('Net Sending')}: ${_cryptoReceipt!['net_crypto_sent']} ${_cryptoReceipt!['asset_code']} • ${_cryptoReceipt!['network']}\n'
+                    '${AppLocalizations.tr('Destination')}: ${_cryptoReceipt!['destination_address']}',
+                    style: TextStyle(
                       fontSize: 12.5,
                       color: AppColors.textPrimary,
                       fontWeight: FontWeight.w600,
@@ -1301,20 +1474,18 @@ class _SendToSafiUserScreenState extends ConsumerState<SendToSafiUserScreen> {
             ),
             const SizedBox(height: 14),
           ],
-
           if (_error != null) ...[
             SafiErrorBanner(message: _error!),
             const SizedBox(height: 14),
           ],
-
           SafiClayContainer(
             radius: 28,
             padding: const EdgeInsets.all(20),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const Text(
-                  'STABLECOIN ASSET',
+                Text(
+                  AppLocalizations.tr('STABLECOIN ASSET'),
                   style: TextStyle(
                     fontSize: 11,
                     fontWeight: FontWeight.w800,
@@ -1328,25 +1499,22 @@ class _SendToSafiUserScreenState extends ConsumerState<SendToSafiUserScreen> {
                     final selected = _cryptoAsset == asset;
                     return Expanded(
                       child: Padding(
-                        padding: EdgeInsets.only(right: asset == 'USDT' ? 8 : 0),
+                        padding:
+                            EdgeInsetsDirectional.only(end: asset == 'USDT' ? 8 : 0),
                         child: GestureDetector(
                           onTap: () => setState(() {
                             _cryptoAsset = asset;
-                            _cryptoNetwork = asset == 'USDC' ? 'POLYGON' : 'TRON';
+                            _cryptoNetwork =
+                                asset == 'USDC' ? 'POLYGON' : 'TRON';
                           }),
                           child: AnimatedContainer(
                             duration: const Duration(milliseconds: 160),
                             padding: const EdgeInsets.symmetric(vertical: 12),
                             decoration: BoxDecoration(
                               gradient: selected
-                                  ? const LinearGradient(
-                                      colors: [
-                                        Color(0xFF2EA08A),
-                                        Color(0xFF173C37),
-                                      ],
-                                    )
+                                  ? AppColors.primaryGradient
                                   : null,
-                              color: selected ? null : const Color(0xFFF3F7F5),
+                              color: selected ? null : AppColors.secondarySurface,
                               borderRadius: BorderRadius.circular(16),
                               border: Border.all(
                                 color: selected
@@ -1363,7 +1531,7 @@ class _SendToSafiUserScreenState extends ConsumerState<SendToSafiUserScreen> {
                                   fontWeight: FontWeight.w800,
                                   fontSize: 13,
                                   color: selected
-                                      ? Colors.white
+                                      ? AppColors.onPrimary
                                       : AppColors.primaryDark,
                                 ),
                               ),
@@ -1375,9 +1543,8 @@ class _SendToSafiUserScreenState extends ConsumerState<SendToSafiUserScreen> {
                   }).toList(),
                 ),
                 const SizedBox(height: 18),
-
-                const Text(
-                  'BLOCKCHAIN NETWORK',
+                Text(
+                  AppLocalizations.tr('BLOCKCHAIN NETWORK'),
                   style: TextStyle(
                     fontSize: 11,
                     fontWeight: FontWeight.w800,
@@ -1402,12 +1569,12 @@ class _SendToSafiUserScreenState extends ConsumerState<SendToSafiUserScreen> {
                   ],
                 ),
                 const SizedBox(height: 18),
-
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                Wrap(
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  alignment: WrapAlignment.spaceBetween,
                   children: [
-                    const Text(
-                      'DESTINATION WALLET ADDRESS',
+                    Text(
+                      AppLocalizations.tr('DESTINATION WALLET ADDRESS'),
                       style: TextStyle(
                         fontSize: 11,
                         fontWeight: FontWeight.w800,
@@ -1417,7 +1584,7 @@ class _SendToSafiUserScreenState extends ConsumerState<SendToSafiUserScreen> {
                     ),
                     GestureDetector(
                       onTap: _openQrScanner,
-                      child: const Row(
+                      child: Row(
                         children: [
                           Icon(
                             Icons.qr_code_scanner_rounded,
@@ -1426,7 +1593,7 @@ class _SendToSafiUserScreenState extends ConsumerState<SendToSafiUserScreen> {
                           ),
                           SizedBox(width: 4),
                           Text(
-                            'Scan Address QR',
+                            AppLocalizations.tr('Scan Address QR'),
                             style: TextStyle(
                               fontSize: 11.5,
                               fontWeight: FontWeight.w800,
@@ -1442,7 +1609,7 @@ class _SendToSafiUserScreenState extends ConsumerState<SendToSafiUserScreen> {
                 _SendClayFieldShell(
                   child: Row(
                     children: [
-                      const Icon(
+                      Icon(
                         Icons.account_balance_wallet_outlined,
                         color: AppColors.primaryDark,
                         size: 20,
@@ -1455,12 +1622,12 @@ class _SendToSafiUserScreenState extends ConsumerState<SendToSafiUserScreen> {
                           validator: (v) {
                             final text = (v ?? '').trim();
                             if (text.isEmpty) {
-                              return 'Wallet address is required.';
+                              return AppLocalizations.tr('Wallet address is required.');
                             }
                             if (!_isValidCryptoAddress(text, _cryptoNetwork)) {
-                              return _cryptoNetwork == 'TRON'
+                              return AppLocalizations.tr(_cryptoNetwork == 'TRON'
                                   ? 'Invalid TRON address (starts with T, 34 chars).'
-                                  : 'Invalid Polygon address (starts with 0x, 42 chars).';
+                                  : 'Invalid Polygon address (starts with 0x, 42 chars).');
                             }
                             return null;
                           },
@@ -1489,7 +1656,7 @@ class _SendToSafiUserScreenState extends ConsumerState<SendToSafiUserScreen> {
                             setState(() => _cryptoAddrCtrl.text = val);
                           }
                         },
-                        child: const Text('Paste'),
+                        child: Text(AppLocalizations.tr('Paste')),
                       ),
                     ],
                   ),
@@ -1503,7 +1670,8 @@ class _SendToSafiUserScreenState extends ConsumerState<SendToSafiUserScreen> {
                             ? Icons.check_circle_rounded
                             : Icons.error_outline_rounded,
                         size: 15,
-                        color: addrValid ? AppColors.success : AppColors.warning,
+                        color:
+                            addrValid ? AppColors.success : AppColors.warning,
                       ),
                       const SizedBox(width: 6),
                       Expanded(
@@ -1526,9 +1694,8 @@ class _SendToSafiUserScreenState extends ConsumerState<SendToSafiUserScreen> {
                   ),
                 ],
                 const SizedBox(height: 18),
-
-                const Text(
-                  'AMOUNT TO DEBIT (USD)',
+                Text(
+                  AppLocalizations.tr('AMOUNT TO DEBIT (USD)'),
                   style: TextStyle(
                     fontSize: 11,
                     fontWeight: FontWeight.w800,
@@ -1542,7 +1709,7 @@ class _SendToSafiUserScreenState extends ConsumerState<SendToSafiUserScreen> {
                       const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                   child: Row(
                     children: [
-                      const Text(
+                      Text(
                         '\$',
                         style: TextStyle(
                           fontSize: 28,
@@ -1559,8 +1726,8 @@ class _SendToSafiUserScreenState extends ConsumerState<SendToSafiUserScreen> {
                             decimal: true,
                           ),
                           validator: (v) =>
-                              AppValidators.positiveAmount(v, min: minAmt),
-                          style: const TextStyle(
+                              AppValidators.positiveAmount(v, min: minAmt, decimals: 6),
+                          style: TextStyle(
                             fontSize: 28,
                             fontWeight: FontWeight.w900,
                             color: AppColors.primaryDark,
@@ -1618,7 +1785,6 @@ class _SendToSafiUserScreenState extends ConsumerState<SendToSafiUserScreen> {
                   }).toList(),
                 ),
                 const SizedBox(height: 16),
-
                 Container(
                   padding: const EdgeInsets.all(14),
                   decoration: BoxDecoration(
@@ -1654,7 +1820,6 @@ class _SendToSafiUserScreenState extends ConsumerState<SendToSafiUserScreen> {
             ),
           ),
           const SizedBox(height: 20),
-
           SafiClayButton(
             label: _cryptoSending
                 ? 'Submitting Withdrawal...'
@@ -1663,7 +1828,6 @@ class _SendToSafiUserScreenState extends ConsumerState<SendToSafiUserScreen> {
             isLoading: _cryptoSending,
             onPressed: _cryptoSending ? null : _submitCryptoWithdrawal,
           ),
-
           withdrawalsAsync.when(
             loading: () => const SizedBox.shrink(),
             error: (_, __) => const SizedBox.shrink(),
@@ -1673,8 +1837,8 @@ class _SendToSafiUserScreenState extends ConsumerState<SendToSafiUserScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   const SizedBox(height: 24),
-                  const Text(
-                    'Recent Crypto Withdrawals',
+                  Text(
+                    AppLocalizations.tr('Recent Crypto Withdrawals'),
                     style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
                   ),
                   const SizedBox(height: 10),
@@ -1693,7 +1857,7 @@ class _SendToSafiUserScreenState extends ConsumerState<SendToSafiUserScreen> {
                                     color: AppColors.secondarySurface,
                                     borderRadius: BorderRadius.circular(12),
                                   ),
-                                  child: const Icon(
+                                  child: Icon(
                                     Icons.north_east_rounded,
                                     color: AppColors.primaryDark,
                                     size: 19,
@@ -1714,7 +1878,7 @@ class _SendToSafiUserScreenState extends ConsumerState<SendToSafiUserScreen> {
                                       ),
                                       Text(
                                         '${w.referenceCode} • ${AppFormatters.shortDate(w.createdAt)}',
-                                        style: const TextStyle(
+                                        style: TextStyle(
                                           fontSize: 11.5,
                                           color: AppColors.textSecondary,
                                         ),
@@ -1761,7 +1925,8 @@ class _CryptoNetworkOptionTile extends StatelessWidget {
         duration: const Duration(milliseconds: 160),
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
         decoration: BoxDecoration(
-          color: selected ? AppColors.secondarySurface : const Color(0xFFF3F7F5),
+          color:
+              selected ? AppColors.secondarySurface : AppColors.secondarySurface,
           borderRadius: BorderRadius.circular(16),
           border: Border.all(
             color: selected ? AppColors.primary : AppColors.border,
@@ -1773,7 +1938,7 @@ class _CryptoNetworkOptionTile extends StatelessWidget {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
               decoration: BoxDecoration(
-                color: selected ? AppColors.primaryDark : Colors.white,
+                color: selected ? AppColors.primary : AppColors.surface,
                 borderRadius: BorderRadius.circular(9),
               ),
               child: Text(
@@ -1781,7 +1946,7 @@ class _CryptoNetworkOptionTile extends StatelessWidget {
                 style: TextStyle(
                   fontSize: 10.5,
                   fontWeight: FontWeight.w800,
-                  color: selected ? Colors.white : AppColors.primaryDark,
+                  color: selected ? AppColors.onPrimary : AppColors.primaryDark,
                 ),
               ),
             ),
@@ -1799,7 +1964,7 @@ class _CryptoNetworkOptionTile extends StatelessWidget {
                   ),
                   Text(
                     meta,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 11.5,
                       color: AppColors.textSecondary,
                     ),
@@ -1819,6 +1984,50 @@ class _CryptoNetworkOptionTile extends StatelessWidget {
       ),
     );
   }
+}
+
+class _TransferGuidanceRow extends StatelessWidget {
+  final IconData icon;
+  final String title;
+  final String subtitle;
+
+  const _TransferGuidanceRow({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+  });
+
+  @override
+  Widget build(BuildContext context) => Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            width: 38,
+            height: 38,
+            decoration: BoxDecoration(
+              color: AppColors.secondarySurface,
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Icon(icon, size: 19, color: AppColors.primary),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(title,
+                    style: const TextStyle(fontWeight: FontWeight.w700)),
+                const SizedBox(height: 3),
+                Text(subtitle,
+                    style: TextStyle(
+                        fontSize: 12.5,
+                        color: AppColors.textSecondary,
+                        height: 1.4)),
+              ],
+            ),
+          ),
+        ],
+      );
 }
 
 class _SendModeTabButton extends StatelessWidget {
@@ -1843,11 +2052,7 @@ class _SendModeTabButton extends StatelessWidget {
         padding: const EdgeInsets.symmetric(vertical: 12),
         decoration: BoxDecoration(
           gradient: selected
-              ? const LinearGradient(
-                  colors: [Color(0xFF2EA08A), Color(0xFF173C37)],
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                )
+              ? AppColors.primaryGradient
               : null,
           color: selected ? null : Colors.transparent,
           borderRadius: BorderRadius.circular(16),
@@ -1859,16 +2064,16 @@ class _SendModeTabButton extends StatelessWidget {
             Icon(
               icon,
               size: 16,
-              color: selected ? Colors.white : AppColors.primaryDark,
+              color: selected ? AppColors.onPrimary : AppColors.primaryDark,
             ),
             const SizedBox(width: 5),
             Flexible(
               child: Text(
-                label,
+                AppLocalizations.tr(label),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
-                  color: selected ? Colors.white : AppColors.primaryDark,
+                  color: selected ? AppColors.onPrimary : AppColors.primaryDark,
                   fontWeight: FontWeight.w800,
                   fontSize: 12,
                 ),
@@ -1895,7 +2100,7 @@ class _SendClayFieldShell extends StatelessWidget {
     return Container(
       padding: padding,
       decoration: BoxDecoration(
-        color: const Color(0xFFF3F7F5),
+        color: AppColors.secondarySurface,
         borderRadius: BorderRadius.circular(18),
         border: Border.all(color: AppColors.border, width: 1.3),
       ),
@@ -1913,8 +2118,9 @@ class _SendSummaryLine extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+    return Wrap(
+      crossAxisAlignment: WrapCrossAlignment.center,
+      alignment: WrapAlignment.spaceBetween,
       children: [
         Text(
           label,
@@ -1938,6 +2144,16 @@ class _SendSummaryLine extends StatelessWidget {
   }
 }
 
+String createTransferKey() {
+  final random = Random.secure();
+  final bytes = List.generate(16, (_) => random.nextInt(256));
+  bytes[6] = (bytes[6] & 15) | 64;
+  bytes[8] = (bytes[8] & 63) | 128;
+  final hex = bytes.map((b) => b.toRadixString(16).padLeft(2, '0')).join();
+  return '${hex.substring(0, 8)}-${hex.substring(8, 12)}-'
+      '${hex.substring(12, 16)}-${hex.substring(16, 20)}-${hex.substring(20)}';
+}
+
 /// Screens 57, 58 & 59: Transfer Review, Security Confirmation & Success Receipt
 class TransferReviewScreen extends ConsumerStatefulWidget {
   const TransferReviewScreen({super.key});
@@ -1949,6 +2165,8 @@ class TransferReviewScreen extends ConsumerStatefulWidget {
 
 class _TransferReviewScreenState extends ConsumerState<TransferReviewScreen> {
   bool _sending = false;
+  final _transferKey = createTransferKey();
+  TransferDraft? _completedDraft;
   Map<String, dynamic>? _receipt;
   String? _error;
 
@@ -1965,22 +2183,25 @@ class _TransferReviewScreenState extends ConsumerState<TransferReviewScreen> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Enter Security PIN'),
+        title: Text(AppLocalizations.tr('Enter Security PIN')),
         content: TextField(
           controller: ctrl,
           obscureText: true,
           keyboardType: TextInputType.number,
           maxLength: 6,
-          decoration: const InputDecoration(labelText: '6-Digit PIN', counterText: ''),
+          decoration:
+              InputDecoration(labelText: AppLocalizations.tr('6-Digit PIN'), counterText: ''),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: Text(AppLocalizations.tr('Cancel'))),
           ElevatedButton(
             onPressed: () async {
               final valid = await AppSecurity.verifyPin(ctrl.text.trim());
               if (ctx.mounted) Navigator.pop(ctx, valid);
             },
-            child: const Text('Confirm'),
+            child: Text(AppLocalizations.tr('Confirm')),
           ),
         ],
       ),
@@ -1990,40 +2211,52 @@ class _TransferReviewScreenState extends ConsumerState<TransferReviewScreen> {
   }
 
   Future<void> _send() async {
-    final authorized = await _confirmSecurity();
-    if (!authorized) {
-      setState(() => _error = 'PIN or biometric confirmation is required.');
+    if (_sending || _receipt != null) return;
+    final draft = ref.read(transferDraftProvider);
+    if (draft.recipientIdentifier.trim().isEmpty ||
+        !draft.amountUsd.isFinite || draft.amountUsd <= 0) {
+      setState(() => _error = 'Review the recipient and amount first.');
       return;
     }
-
-    final draft = ref.read(transferDraftProvider);
     setState(() {
       _sending = true;
       _error = null;
     });
-
     try {
-      final res = await SupabaseService().sendP2PTransfer(
+      final authorized = await _confirmSecurity();
+      if (!mounted) return;
+      if (!authorized || !identical(draft, ref.read(transferDraftProvider))) {
+        setState(() => _error = authorized
+            ? 'Transfer details changed. Review and confirm again.'
+            : 'PIN or biometric confirmation is required.');
+        return;
+      }
+      final service = ref.read(supabaseServiceProvider);
+      final res = await service.sendP2PTransfer(
+        idempotencyKey: _transferKey,
+        recipientId: draft.recipientId,
+        requestId: draft.paymentRequestId,
         recipientIdentifier: draft.recipientIdentifier,
         amountUsd: draft.amountUsd,
         note: draft.note.isNotEmpty ? draft.note : null,
       );
-      refreshAllFinancialData(ref);
+      if (!mounted) return;
       setState(() {
-        _sending = false;
+        _completedDraft = draft;
         _receipt = res;
       });
+      if (draft.paymentRequestId != null) ref.invalidate(paymentRequestsProvider);
+      refreshAllFinancialData(ref);
     } catch (e) {
-      setState(() {
-        _sending = false;
-        _error = AppException.readable(e);
-      });
+      if (mounted) setState(() => _error = AppException.readable(e));
+    } finally {
+      if (mounted) setState(() => _sending = false);
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    final draft = ref.watch(transferDraftProvider);
+    final draft = _completedDraft ?? ref.watch<TransferDraft>(transferDraftProvider);
 
     if (_receipt != null) {
       return Scaffold(
@@ -2031,7 +2264,7 @@ class _TransferReviewScreenState extends ConsumerState<TransferReviewScreen> {
         body: DedicatedLightSceneBackground(
           tintColor: AppColors.successSoft,
           child: SafeArea(
-            child: Padding(
+            child: SingleChildScrollView(
               padding: const EdgeInsets.all(24),
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
@@ -2044,8 +2277,8 @@ class _TransferReviewScreenState extends ConsumerState<TransferReviewScreen> {
                     ),
                   ),
                   const SizedBox(height: 18),
-                  const Text(
-                    'Transfer Successful!',
+                  Text(
+                    AppLocalizations.tr('Transfer Successful!'),
                     textAlign: TextAlign.center,
                     style: TextStyle(fontSize: 26, fontWeight: FontWeight.w800),
                   ),
@@ -2053,26 +2286,31 @@ class _TransferReviewScreenState extends ConsumerState<TransferReviewScreen> {
                   Text(
                     'Sent ${AppFormatters.usd(draft.amountUsd)} to ${draft.recipientName} (@${draft.recipientTag})',
                     textAlign: TextAlign.center,
-                    style: const TextStyle(fontSize: 14, color: AppColors.textSecondary),
+                    style: TextStyle(
+                        fontSize: 14, color: AppColors.textSecondary),
                   ),
                   const SizedBox(height: 24),
                   SafiCardContainer(
                     child: Column(
                       children: [
-                        _Line('Recipient', '${draft.recipientName} (@${draft.recipientTag})'),
+                        _Line('Recipient',
+                            '${draft.recipientName} (@${draft.recipientTag})'),
                         const Divider(height: 20),
                         _Line('Amount', AppFormatters.usd(draft.amountUsd)),
                         const Divider(height: 20),
                         const _Line('Fee', '\$0.00'),
                         const Divider(height: 20),
-                        _Line('Date', AppFormatters.shortDate(DateTime.now().toIso8601String())),
+                        _Line(
+                            'Date',
+                            AppFormatters.shortDate(
+                                DateTime.now().toIso8601String())),
                       ],
                     ),
                   ),
                   const SizedBox(height: 28),
                   ElevatedButton(
                     onPressed: () => context.go('/home'),
-                    child: const Text('Return to Home'),
+                    child: Text(AppLocalizations.tr('Return to Home')),
                   ),
                 ],
               ),
@@ -2084,7 +2322,7 @@ class _TransferReviewScreenState extends ConsumerState<TransferReviewScreen> {
 
     return Scaffold(
       backgroundColor: AppColors.background,
-      appBar: AppBar(title: const Text('Review Transfer')),
+      appBar: AppBar(title: Text(AppLocalizations.tr('Review Transfer'))),
       body: SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(20),
@@ -2102,7 +2340,8 @@ class _TransferReviewScreenState extends ConsumerState<TransferReviewScreen> {
                     const Divider(height: 20),
                     _Line('SafiPay Tag', '@${draft.recipientTag}'),
                     const Divider(height: 20),
-                    _Line('Transfer Amount', AppFormatters.usd(draft.amountUsd)),
+                    _Line(
+                        'Transfer Amount', AppFormatters.usd(draft.amountUsd)),
                     const Divider(height: 20),
                     const _Line('Transfer Fee', '\$0.00 (Free)'),
                     if (draft.note.isNotEmpty) ...[
@@ -2113,10 +2352,12 @@ class _TransferReviewScreenState extends ConsumerState<TransferReviewScreen> {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        const Text('Total Payable', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
+                        Text(AppLocalizations.tr('Total Payable'),
+                            style: TextStyle(
+                                fontWeight: FontWeight.w800, fontSize: 15)),
                         Text(
                           AppFormatters.usd(draft.amountUsd),
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontWeight: FontWeight.w900,
                             fontSize: 19,
                             color: AppColors.primary,
@@ -2130,7 +2371,8 @@ class _TransferReviewScreenState extends ConsumerState<TransferReviewScreen> {
               const SizedBox(height: 24),
               ElevatedButton(
                 onPressed: _sending ? null : _send,
-                child: Text(_sending ? 'Authorizing...' : 'Authorize & Send'),
+                child: Text(AppLocalizations.tr(
+                    _sending ? 'Authorizing...' : 'Authorize & Send')),
               ),
             ],
           ),
@@ -2151,11 +2393,13 @@ class _Line extends StatelessWidget {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        Text(label, style: const TextStyle(fontSize: 13, color: AppColors.textSecondary)),
+        Text(AppLocalizations.tr(label),
+            style:
+                TextStyle(fontSize: 13, color: AppColors.textSecondary)),
         Flexible(
           child: Text(
-            value,
-            textAlign: TextAlign.right,
+            AppLocalizations.localizeSystemMessage(value),
+            textAlign: TextAlign.end,
             style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
           ),
         ),
@@ -2177,15 +2421,17 @@ class TransferHistoryScreen extends ConsumerWidget {
 
     return Scaffold(
       backgroundColor: AppColors.background,
-      appBar: AppBar(title: const Text('Transfer History')),
+      appBar: AppBar(title: Text(AppLocalizations.tr('Transfer History'))),
       body: SafeArea(
         child: txAsync.isLoading
-            ? const Center(child: CircularProgressIndicator(color: AppColors.primary))
+            ? Center(
+                child: CircularProgressIndicator(color: AppColors.primary))
             : transfers.isEmpty
-                ? const SafiEmptyState(
+                ? SafiEmptyState(
                     illustration: SafiIllustrationType.emptyTransactions,
-                    title: 'No Internal Transfers Yet',
-                    subtitle: 'All incoming and outgoing SafiPay P2P transfers will appear here.',
+                    title: AppLocalizations.tr('No Internal Transfers Yet'),
+                    subtitle:
+                        AppLocalizations.tr('All incoming and outgoing SafiPay P2P transfers will appear here.'),
                   )
                 : ListView.separated(
                     padding: const EdgeInsets.all(20),
@@ -2202,10 +2448,14 @@ class TransferHistoryScreen extends ConsumerWidget {
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  Text(tx.title, style: const TextStyle(fontWeight: FontWeight.w700)),
+                                  Text(tx.title,
+                                      style: const TextStyle(
+                                          fontWeight: FontWeight.w700)),
                                   Text(
                                     AppFormatters.shortDate(tx.createdAt),
-                                    style: const TextStyle(fontSize: 11, color: AppColors.textSecondary),
+                                    style: TextStyle(
+                                        fontSize: 11,
+                                        color: AppColors.textSecondary),
                                   ),
                                 ],
                               ),
@@ -2214,7 +2464,9 @@ class TransferHistoryScreen extends ConsumerWidget {
                               '${tx.isCredit ? '+' : '-'}${AppFormatters.usd(tx.amountUsd)}',
                               style: TextStyle(
                                 fontWeight: FontWeight.w800,
-                                color: tx.isCredit ? AppColors.success : AppColors.textPrimary,
+                                color: tx.isCredit
+                                    ? AppColors.success
+                                    : AppColors.textPrimary,
                               ),
                             ),
                           ],

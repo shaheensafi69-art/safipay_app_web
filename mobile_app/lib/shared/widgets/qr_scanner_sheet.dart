@@ -8,9 +8,11 @@
 // ==============================================================================
 
 import 'package:flutter/material.dart';
+import 'package:safipay_app/core/utils/payment_amount.dart';
 import 'package:flutter/services.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 
+import '../../app/localization/app_localizations.dart';
 import '../../app/theme/app_theme.dart';
 import '../../core/routing/deep_link_parser.dart';
 
@@ -41,6 +43,12 @@ class SafiScannedQrResult {
   static final RegExp _evmRegex = RegExp(r'^0x[a-fA-F0-9]{40}$');
 
   /// Parses any QR code string or pasted link into a structured payment target.
+  static String? _cryptoAmount(String? raw) {
+    final amount = parsePaymentAmount(raw, decimals: 6);
+    if (amount == null || amount > 1000000) return null;
+    return amount.toStringAsFixed(6).replaceFirst(RegExp(r'\.?0+$'), '');
+  }
+
   static SafiScannedQrResult parse(String raw) {
     final cleaned = raw.trim();
     if (cleaned.isEmpty) {
@@ -78,7 +86,7 @@ class SafiScannedQrResult {
             cryptoAddress: addr,
             cryptoNetwork: 'TRON',
             cryptoAsset: 'USDT',
-            amount: SafiDeepLink.sanitizeAmount(
+            amount: _cryptoAmount(
               uri.queryParameters['amount'] ?? uri.queryParameters['value'],
             ),
           );
@@ -95,7 +103,7 @@ class SafiScannedQrResult {
             cryptoAddress: addr,
             cryptoNetwork: 'POLYGON',
             cryptoAsset: 'USDC',
-            amount: SafiDeepLink.sanitizeAmount(
+            amount: _cryptoAmount(
               uri.queryParameters['amount'],
             ),
           );
@@ -194,7 +202,7 @@ class _SafiQrScannerSheetState extends State<SafiQrScannerSheet> {
     return Container(
       height: MediaQuery.of(context).size.height * 0.84,
       padding: EdgeInsets.fromLTRB(20, 14, 20, 20 + bottomInset),
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         color: AppColors.background,
         borderRadius: BorderRadius.vertical(top: Radius.circular(32)),
       ),
@@ -214,21 +222,22 @@ class _SafiQrScannerSheetState extends State<SafiQrScannerSheet> {
           const SizedBox(height: 14),
           Row(
             children: [
-              const Expanded(
+              Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Scan QR to Pay',
+                      context.tr('Scan QR to Pay'),
                       style: TextStyle(
                         fontSize: 20,
                         fontWeight: FontWeight.w800,
                         color: AppColors.textPrimary,
                       ),
                     ),
-                    SizedBox(height: 2),
+                    const SizedBox(height: 2),
                     Text(
-                      'SafiPay Pay QR links & TRC20 / BEP20 / ERC20 wallets',
+                      context.tr(
+                          'SafiPay Pay QR links & TRC20 / BEP20 / ERC20 wallets'),
                       style: TextStyle(
                         fontSize: 12,
                         color: AppColors.textSecondary,
@@ -238,7 +247,7 @@ class _SafiQrScannerSheetState extends State<SafiQrScannerSheet> {
                 ),
               ),
               IconButton(
-                tooltip: 'Close Scanner',
+                tooltip: AppLocalizations.tr('Close Scanner'),
                 onPressed: () => Navigator.pop(context),
                 icon: const Icon(Icons.close_rounded),
               ),
@@ -256,7 +265,7 @@ class _SafiQrScannerSheetState extends State<SafiQrScannerSheet> {
               ),
               child: Text(
                 _scanError!,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.w700,
                   color: AppColors.error,
@@ -343,7 +352,7 @@ class _SafiQrScannerSheetState extends State<SafiQrScannerSheet> {
                           icon: _torchOn
                               ? Icons.flash_on_rounded
                               : Icons.flash_off_rounded,
-                          label: _torchOn ? 'Flash On' : 'Flash',
+                          label: AppLocalizations.tr(_torchOn ? 'Flash On' : 'Flash'),
                           onTap: () async {
                             await _scannerController.toggleTorch();
                             if (mounted) {
@@ -354,7 +363,7 @@ class _SafiQrScannerSheetState extends State<SafiQrScannerSheet> {
                         const SizedBox(width: 12),
                         _CameraPillButton(
                           icon: Icons.cameraswitch_rounded,
-                          label: 'Flip',
+                          label: AppLocalizations.tr('Flip'),
                           onTap: () => _scannerController.switchCamera(),
                         ),
                       ],
@@ -380,8 +389,8 @@ class _SafiQrScannerSheetState extends State<SafiQrScannerSheet> {
                 Expanded(
                   child: TextField(
                     controller: _manualCtrl,
-                    decoration: const InputDecoration(
-                      hintText: 'Or paste https://safipay.net/pay?... or wallet',
+                    decoration: InputDecoration(
+                      hintText: AppLocalizations.tr('Or paste https://safipay.net/pay?... or wallet'),
                       border: InputBorder.none,
                       enabledBorder: InputBorder.none,
                       focusedBorder: InputBorder.none,
@@ -399,7 +408,7 @@ class _SafiQrScannerSheetState extends State<SafiQrScannerSheet> {
                       _acceptPayload(text);
                     }
                   },
-                  child: const Text('Paste'),
+                  child: Text(AppLocalizations.tr('Paste')),
                 ),
                 ElevatedButton(
                   style: ElevatedButton.styleFrom(
@@ -410,7 +419,7 @@ class _SafiQrScannerSheetState extends State<SafiQrScannerSheet> {
                     minimumSize: Size.zero,
                   ),
                   onPressed: () => _acceptPayload(_manualCtrl.text),
-                  child: const Text('Use'),
+                  child: Text(AppLocalizations.tr('Use')),
                 ),
               ],
             ),

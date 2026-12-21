@@ -7,20 +7,23 @@
 // ==============================================================================
 
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import '../../../app/localization/app_localizations.dart';
 import '../../../app/theme/app_theme.dart';
+import '../../../shared/services/app_providers.dart';
 import '../../../shared/widgets/desktop_auth_shell.dart';
 import '../../../shared/widgets/safipay_components.dart';
 import '../../../shared/widgets/safipay_illustrations.dart';
 
-class WelcomeScreen extends StatefulWidget {
+class WelcomeScreen extends ConsumerStatefulWidget {
   const WelcomeScreen({super.key});
 
   @override
-  State<WelcomeScreen> createState() => _WelcomeScreenState();
+  ConsumerState<WelcomeScreen> createState() => _WelcomeScreenState();
 }
 
-class _WelcomeScreenState extends State<WelcomeScreen> {
+class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
   final _pageController = PageController();
   int _currentSlide = 0;
 
@@ -96,6 +99,8 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
 
   @override
   Widget build(BuildContext context) {
+    ref.watch(localeProvider);
+    ref.watch(themeModeProvider);
     final isLast = _currentSlide == _slides.length - 1;
     if (isDesktopViewport(context)) {
       return _buildDesktopWelcome(context, isLast);
@@ -115,15 +120,15 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    const Row(
+                    Expanded(child: Row(
                       children: [
                         SafiPayBrandMark(size: 40),
                         SizedBox(width: 10),
-                        Column(
+                        Flexible(child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              'SafiPay',
+                              context.t('appName'),
                               style: TextStyle(
                                 fontSize: 20,
                                 fontWeight: FontWeight.w800,
@@ -132,7 +137,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                               ),
                             ),
                             Text(
-                              'SAFI INTERNATIONAL CAPITAL',
+                              context.tr('SAFI INTERNATIONAL CAPITAL'),
                               style: TextStyle(
                                 fontSize: 9,
                                 fontWeight: FontWeight.w700,
@@ -141,27 +146,35 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                               ),
                             ),
                           ],
-                        ),
+                        )),
+                      ],
+                    )),
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        _WelcomeQuickControls(ref: ref),
+                        if (!isLast) ...[
+                          const SizedBox(width: 4),
+                          TextButton(
+                            onPressed: () {
+                              _pageController.animateToPage(
+                                _slides.length - 1,
+                                duration: const Duration(milliseconds: 420),
+                                curve: Curves.easeOutCubic,
+                              );
+                            },
+                            child: Text(
+                              context.tr('Skip'),
+                              style: TextStyle(
+                                color: AppColors.textSecondary,
+                                fontWeight: FontWeight.w700,
+                                fontSize: 13,
+                              ),
+                            ),
+                          ),
+                        ],
                       ],
                     ),
-                    if (!isLast)
-                      TextButton(
-                        onPressed: () {
-                          _pageController.animateToPage(
-                            _slides.length - 1,
-                            duration: const Duration(milliseconds: 420),
-                            curve: Curves.easeOutCubic,
-                          );
-                        },
-                        child: const Text(
-                          'Skip',
-                          style: TextStyle(
-                            color: AppColors.textSecondary,
-                            fontWeight: FontWeight.w700,
-                            fontSize: 13,
-                          ),
-                        ),
-                      ),
                   ],
                 ),
                 const SizedBox(height: 10),
@@ -205,14 +218,14 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                                 color: AppColors.secondarySurface,
                                 borderRadius: BorderRadius.circular(20),
                                 border: Border.all(
-                                  color: Colors.white.withValues(alpha: 0.9),
+                                  color: AppColors.border,
                                   width: 1.2,
                                 ),
                                 boxShadow: AppShadows.softCard,
                               ),
                               child: Text(
-                                '${index + 1}/5 • ${slide.badge}',
-                                style: const TextStyle(
+                                '${index + 1}/5 • ${context.tr(slide.badge)}',
+                                style: TextStyle(
                                   fontSize: 10,
                                   fontWeight: FontWeight.w800,
                                   color: AppColors.primary,
@@ -223,9 +236,9 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                             const SizedBox(height: 14),
 
                             Text(
-                              slide.title,
+                              context.tr(slide.title),
                               textAlign: TextAlign.center,
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 28,
                                 fontWeight: FontWeight.w800,
                                 color: AppColors.textPrimary,
@@ -236,9 +249,9 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                             const SizedBox(height: 10),
 
                             Text(
-                              slide.description,
+                              context.tr(slide.description),
                               textAlign: TextAlign.center,
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 14,
                                 color: AppColors.textSecondary,
                                 height: 1.48,
@@ -273,8 +286,8 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                                             const SizedBox(width: 12),
                                             Expanded(
                                               child: Text(
-                                                b.text,
-                                                style: const TextStyle(
+                                                context.tr(b.text),
+                                                style: TextStyle(
                                                   fontSize: 13,
                                                   fontWeight: FontWeight.w600,
                                                   color: AppColors.textPrimary,
@@ -328,7 +341,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                 // Claymorphic Action Buttons (Sign Up & Log In)
                 if (!isLast)
                   SafiClayButton(
-                    label: 'Next',
+                    label: AppLocalizations.tr('Next'),
                     icon: Icons.arrow_forward_rounded,
                     onPressed: () {
                       _pageController.nextPage(
@@ -339,13 +352,13 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                   )
                 else
                   SafiClayButton(
-                    label: 'Get Started — Create Account',
+                    label: AppLocalizations.tr('Get Started — Create Account'),
                     icon: Icons.person_add_alt_1_rounded,
                     onPressed: () => context.go('/auth/register'),
                   ),
                 const SizedBox(height: 10),
                 SafiClayButton(
-                  label: 'I Already Have an Account',
+                  label: AppLocalizations.tr('I Already Have an Account'),
                   isSecondary: true,
                   onPressed: () => context.go('/auth/login'),
                 ),
@@ -390,13 +403,13 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
               // Desktop Navigation Header (No language selector)
               Center(
                 child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 1200),
+                  constraints: const BoxConstraints(maxWidth: 1320),
                   child: Padding(
-                    padding: const EdgeInsets.fromLTRB(32, 20, 32, 12),
+                    padding: const EdgeInsets.fromLTRB(24, 18, 24, 12),
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        const Row(
+                        Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             SafiPayBrandMark(size: 42),
@@ -405,7 +418,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
-                                  'SafiPay',
+                                  AppLocalizations.tr('SafiPay'),
                                   style: TextStyle(
                                     fontSize: 21,
                                     fontWeight: FontWeight.w900,
@@ -414,7 +427,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                                   ),
                                 ),
                                 Text(
-                                  'SAFI INTERNATIONAL CAPITAL',
+                                  AppLocalizations.tr('SAFI INTERNATIONAL CAPITAL'),
                                   style: TextStyle(
                                     fontSize: 9.5,
                                     fontWeight: FontWeight.w700,
@@ -429,11 +442,11 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                         // 5-Chapter Pill Selector
                         Flexible(
                           child: Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 14),
+                            padding: const EdgeInsets.symmetric(horizontal: 10),
                             child: SingleChildScrollView(
                               scrollDirection: Axis.horizontal,
                               child: Container(
-                                padding: const EdgeInsets.all(5),
+                                padding: const EdgeInsets.all(4),
                                 decoration: BoxDecoration(
                                   color: AppColors.surface,
                                   borderRadius: BorderRadius.circular(18),
@@ -450,29 +463,24 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                                       child: AnimatedContainer(
                                         duration: const Duration(milliseconds: 200),
                                         padding: const EdgeInsets.symmetric(
-                                          horizontal: 12,
-                                          vertical: 8,
+                                          horizontal: 10,
+                                          vertical: 7,
                                         ),
                                         decoration: BoxDecoration(
                                           gradient: active
-                                              ? const LinearGradient(
-                                                  colors: [
-                                                    Color(0xFF2EA08A),
-                                                    Color(0xFF173C37),
-                                                  ],
-                                                )
+                                              ? AppColors.primaryGradient
                                               : null,
                                           borderRadius: BorderRadius.circular(13),
                                         ),
                                         child: Text(
-                                          _desktopNavLabels[i],
+                                          context.tr(_desktopNavLabels[i]),
                                           style: TextStyle(
                                             fontSize: 12,
                                             fontWeight: active
                                                 ? FontWeight.w800
                                                 : FontWeight.w600,
                                             color: active
-                                                ? Colors.white
+                                                ? AppColors.onPrimary
                                                 : AppColors.textSecondary,
                                           ),
                                         ),
@@ -487,12 +495,14 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                         Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
+                            _WelcomeQuickControls(ref: ref),
+                            const SizedBox(width: 8),
                             OutlinedButton(
                           onPressed: () => context.go('/auth/login'),
                           style: OutlinedButton.styleFrom(
                             minimumSize: const Size(0, 44),
                             foregroundColor: AppColors.primaryDark,
-                            side: const BorderSide(color: AppColors.border),
+                            side: BorderSide(color: AppColors.border),
                             backgroundColor: AppColors.surface,
                             padding: const EdgeInsets.symmetric(
                               horizontal: 18,
@@ -502,9 +512,9 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                               borderRadius: BorderRadius.circular(14),
                             ),
                           ),
-                          child: const Text(
-                            'Log In',
-                            style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13),
+                          child: Text(
+                            context.tr('Sign In'),
+                            style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13),
                           ),
                         ),
                         const SizedBox(width: 10),
@@ -512,8 +522,8 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                           onPressed: () => context.go('/auth/register'),
                           style: ElevatedButton.styleFrom(
                             minimumSize: const Size(0, 44),
-                            backgroundColor: AppColors.primaryDark,
-                            foregroundColor: Colors.white,
+                            backgroundColor: AppColors.primary,
+                            foregroundColor: AppColors.onPrimary,
                             padding: const EdgeInsets.symmetric(
                               horizontal: 20,
                               vertical: 13,
@@ -522,9 +532,9 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                               borderRadius: BorderRadius.circular(14),
                             ),
                           ),
-                          child: const Text(
-                            'Create Account',
-                            style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13),
+                          child: Text(
+                            context.tr('Create Account'),
+                            style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13),
                           ),
                         ),
                           ],
@@ -563,14 +573,14 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                                       color: AppColors.secondarySurface,
                                       borderRadius: BorderRadius.circular(20),
                                       border: Border.all(
-                                        color: Colors.white.withValues(alpha: 0.9),
+                                        color: AppColors.border,
                                         width: 1.2,
                                       ),
                                       boxShadow: AppShadows.softCard,
                                     ),
                                     child: Text(
-                                      '${_currentSlide + 1}/5 • ${slide.badge}',
-                                      style: const TextStyle(
+                                      '${_currentSlide + 1}/5 • ${context.tr(slide.badge)}',
+                                      style: TextStyle(
                                         fontSize: 11,
                                         fontWeight: FontWeight.w800,
                                         color: AppColors.primary,
@@ -581,8 +591,8 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                                   const SizedBox(height: 18),
 
                                   Text(
-                                    slide.title.replaceAll('\n', ' '),
-                                    style: const TextStyle(
+                                    context.tr(slide.title).replaceAll('\n', ' '),
+                                    style: TextStyle(
                                       fontSize: 42,
                                       fontWeight: FontWeight.w900,
                                       color: AppColors.textPrimary,
@@ -592,8 +602,8 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                                   ),
                                   const SizedBox(height: 14),
                                   Text(
-                                    slide.description,
-                                    style: const TextStyle(
+                                    context.tr(slide.description),
+                                    style: TextStyle(
                                       fontSize: 15.5,
                                       color: AppColors.textSecondary,
                                       height: 1.55,
@@ -631,8 +641,8 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                                                   const SizedBox(width: 14),
                                                   Expanded(
                                                     child: Text(
-                                                      b.text,
-                                                      style: const TextStyle(
+                                                      context.tr(b.text),
+                                                      style: TextStyle(
                                                         fontSize: 14,
                                                         fontWeight: FontWeight.w700,
                                                         color: AppColors.textPrimary,
@@ -656,13 +666,13 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                                         width: 280,
                                         child: !isLast
                                             ? SafiClayButton(
-                                                label: 'Next',
+                                                label: AppLocalizations.tr('Next'),
                                                 icon: Icons.arrow_forward_rounded,
                                                 onPressed: () =>
                                                     _selectSlide(_currentSlide + 1),
                                               )
                                             : SafiClayButton(
-                                                label: 'Get Started — Create Account',
+                                                label: AppLocalizations.tr('Get Started — Create Account'),
                                                 icon: Icons.person_add_alt_1_rounded,
                                                 onPressed: () =>
                                                     context.go('/auth/register'),
@@ -671,7 +681,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                                       SizedBox(
                                         width: 270,
                                         child: SafiClayButton(
-                                          label: 'I Already Have an Account',
+                                          label: AppLocalizations.tr('I Already Have an Account'),
                                           isSecondary: true,
                                           onPressed: () => context.go('/auth/login'),
                                         ),
@@ -691,7 +701,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                                             child: AnimatedContainer(
                                               duration:
                                                   const Duration(milliseconds: 220),
-                                              margin: const EdgeInsets.only(right: 8),
+                                              margin: const EdgeInsetsDirectional.only(end: 8),
                                               width: active ? 32 : 10,
                                               height: 8,
                                               decoration: BoxDecoration(
@@ -709,8 +719,8 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                                         TextButton(
                                           onPressed: () =>
                                               _selectSlide(_slides.length - 1),
-                                          child: const Text(
-                                            'Skip to Final Step',
+                                          child: Text(
+                                            context.tr('Skip to Final Step'),
                                             style: TextStyle(
                                               color: AppColors.textSecondary,
                                               fontWeight: FontWeight.w700,
@@ -732,19 +742,20 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                             child: Container(
                               padding: const EdgeInsets.all(28),
                               decoration: BoxDecoration(
-                                gradient: const LinearGradient(
-                                  begin: Alignment.topLeft,
-                                  end: Alignment.bottomRight,
-                                  colors: [
-                                    Color(0xFF1E5248),
-                                    Color(0xFF153932),
-                                    Color(0xFF0E2723),
-                                  ],
-                                ),
+                                gradient: AppColors.heroShowcaseGradient,
                                 borderRadius: BorderRadius.circular(36),
+                                border: AppColors.isDark
+                                    ? Border.all(
+                                        color: AppColors.darkAccentPrimary
+                                            .withValues(alpha: 0.25),
+                                      )
+                                    : null,
                                 boxShadow: [
                                   BoxShadow(
-                                    color: AppColors.primaryDark.withValues(alpha: 0.22),
+                                    color: (AppColors.isDark
+                                            ? Colors.black
+                                            : AppColors.primaryDark)
+                                        .withValues(alpha: 0.30),
                                     blurRadius: 42,
                                     offset: const Offset(0, 22),
                                   ),
@@ -829,7 +840,7 @@ class _HeroMetricChip extends StatelessWidget {
         borderRadius: BorderRadius.circular(18),
         border: Border.all(
           color: active
-              ? const Color(0xFF7BE3CA)
+              ? AppColors.accentMint
               : Colors.white.withValues(alpha: 0.16),
         ),
       ),
@@ -838,10 +849,81 @@ class _HeroMetricChip extends StatelessWidget {
         style: TextStyle(
           fontSize: 10.5,
           fontWeight: FontWeight.w800,
-          color: active ? const Color(0xFF9DF2DC) : Colors.white.withValues(alpha: 0.85),
+          color: active
+              ? (AppColors.isDark
+                  ? AppColors.darkAccentBright
+                  : const Color(0xFF9DF2DC))
+              : Colors.white.withValues(alpha: 0.85),
           letterSpacing: 0.5,
         ),
       ),
+    );
+  }
+}
+
+class _WelcomeQuickControls extends StatelessWidget {
+  final WidgetRef ref;
+  const _WelcomeQuickControls({required this.ref});
+
+  @override
+  Widget build(BuildContext context) {
+    final currentLocale = ref.watch(localeProvider);
+    final isDark = context.isDarkMode;
+    final langLabel = switch (currentLocale) {
+      'fa_af' => 'دری',
+      'ps' => 'پښتو',
+      _ => 'EN',
+    };
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        IconButton(
+          tooltip: context.tr('Appearance & Theme'),
+          onPressed: () {
+            ref
+                .read(themeModeProvider.notifier)
+                .setThemeMode(isDark ? ThemeMode.light : ThemeMode.dark);
+          },
+          icon: Icon(
+            isDark ? Icons.light_mode_rounded : Icons.dark_mode_rounded,
+            size: 19,
+            color: AppColors.primary,
+          ),
+        ),
+        PopupMenuButton<String>(
+          tooltip: context.tr('Language'),
+          onSelected: (code) =>
+              ref.read(localeProvider.notifier).setLocale(code),
+          itemBuilder: (_) => const [
+            PopupMenuItem(value: 'en', child: Text('English (US)')),
+            PopupMenuItem(value: 'fa_af', child: Text('دری (افغانستان)')),
+            PopupMenuItem(value: 'ps', child: Text('پښتو (افغانستان)')),
+          ],
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+            decoration: BoxDecoration(
+              color: AppColors.secondarySurface,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: AppColors.border),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(Icons.language_rounded, size: 15, color: AppColors.primary),
+                const SizedBox(width: 5),
+                Text(
+                  langLabel,
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.primaryDark,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ],
     );
   }
 }

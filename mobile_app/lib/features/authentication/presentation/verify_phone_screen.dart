@@ -12,6 +12,7 @@ import '../../../core/errors/app_exception.dart';
 import '../../../shared/widgets/safipay_components.dart';
 import '../../../shared/widgets/safipay_illustrations.dart';
 
+import '../../../app/localization/app_localizations.dart';
 class VerifyPhoneScreen extends StatefulWidget {
   final String phone;
 
@@ -129,8 +130,8 @@ class _VerifyPhoneScreenState extends State<VerifyPhoneScreen> {
                     ),
                     TextButton(
                       onPressed: () => context.go('/security/create-pin'),
-                      child: const Text(
-                        'Verify Later',
+                      child: Text(
+                        AppLocalizations.tr('Verify Later'),
                         style: TextStyle(color: AppColors.textSecondary, fontWeight: FontWeight.w600),
                       ),
                     ),
@@ -144,8 +145,8 @@ class _VerifyPhoneScreenState extends State<VerifyPhoneScreen> {
                   ),
                 ),
                 const SizedBox(height: 24),
-                const Text(
-                  'Phone Verification',
+                Text(
+                  AppLocalizations.tr('Phone Verification'),
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     fontSize: 26,
@@ -154,8 +155,8 @@ class _VerifyPhoneScreenState extends State<VerifyPhoneScreen> {
                   ),
                 ),
                 const SizedBox(height: 8),
-                const Text(
-                  'Secure your account with SMS verification for transfers and security alerts.',
+                Text(
+                  AppLocalizations.tr('Secure your account with SMS verification for transfers and security alerts.'),
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     fontSize: 14,
@@ -174,8 +175,8 @@ class _VerifyPhoneScreenState extends State<VerifyPhoneScreen> {
                   controller: _phoneCtrl,
                   keyboardType: TextInputType.phone,
                   enabled: !_codeSent,
-                  decoration: const InputDecoration(
-                    labelText: 'Phone Number (with country code)',
+                  decoration: InputDecoration(
+                    labelText: AppLocalizations.tr('Phone Number (with country code)'),
                     hintText: '+93 700 000 000',
                     prefixIcon: Icon(Icons.phone_outlined, size: 20),
                   ),
@@ -187,8 +188,8 @@ class _VerifyPhoneScreenState extends State<VerifyPhoneScreen> {
                     controller: _otpCtrl,
                     keyboardType: TextInputType.number,
                     maxLength: 6,
-                    decoration: const InputDecoration(
-                      labelText: '6-Digit SMS OTP',
+                    decoration: InputDecoration(
+                      labelText: AppLocalizations.tr('6-Digit SMS OTP'),
                       counterText: '',
                       prefixIcon: Icon(Icons.sms_outlined, size: 20),
                     ),
@@ -201,12 +202,14 @@ class _VerifyPhoneScreenState extends State<VerifyPhoneScreen> {
                       ? null
                       : (_codeSent ? _confirmPhone : _sendSmsCode),
                   child: _isLoading
-                      ? const SizedBox(
+                      ? SizedBox(
                           width: 20,
                           height: 20,
-                          child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                          child: CircularProgressIndicator(
+                              strokeWidth: 2, color: AppColors.onPrimary),
                         )
-                      : Text(_codeSent ? 'Verify Phone Number' : 'Send SMS Code'),
+                      : Text(AppLocalizations.tr(
+                          _codeSent ? 'Verify Phone Number' : 'Send SMS Code')),
                 ),
 
                 if (_codeSent) ...[
@@ -218,16 +221,16 @@ class _VerifyPhoneScreenState extends State<VerifyPhoneScreen> {
                         onPressed: _resendSeconds == 0 ? _sendSmsCode : null,
                         child: Text(
                           _resendSeconds > 0
-                              ? 'Resend in ${_resendSeconds}s'
-                              : 'Resend SMS',
+                              ? '${AppLocalizations.tr('Resend in')} ${_resendSeconds}s'
+                              : AppLocalizations.tr('Resend SMS'),
                           style: const TextStyle(fontWeight: FontWeight.w700),
                         ),
                       ),
-                      const Text('•', style: TextStyle(color: AppColors.textMuted)),
+                      Text('•', style: TextStyle(color: AppColors.textMuted)),
                       TextButton(
                         onPressed: () => setState(() => _codeSent = false),
-                        child: const Text(
-                          'Change Number',
+                        child: Text(
+                          AppLocalizations.tr('Change Number'),
                           style: TextStyle(color: AppColors.textSecondary),
                         ),
                       ),

@@ -1,0 +1,17 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>SafiPay | Notes</title>
+<style>body{margin:0;background:#f7f9f8;color:#173c37;font:16px system-ui}main{max-width:640px;margin:auto;padding:24px}textarea,input,button{box-sizing:border-box;font:inherit;border:1px solid #cbdcd6;border-radius:12px;padding:12px}textarea,input{width:100%;margin:8px 0 16px}button{background:#187765;color:white;cursor:pointer}a{color:#187765}</style>
+<main><a href="/">← SafiPay</a><h1>New note</h1><p>Write a note for your own records. Download it before closing this page.</p>
+<label>Title<input id="title" maxlength="100" placeholder="Note title"></label>
+<label>Note<textarea id="body" rows="12" maxlength="20000" placeholder="Write your note"></textarea></label>
+<button id="save">Download note</button><p id="status" role="status"></p></main>
+<script>
+document.getElementById('save').onclick = () => {
+ const title = document.getElementById('title').value.trim();
+ const body = document.getElementById('body').value;
+ if (!title && !body.trim()) { document.getElementById('status').textContent = 'Write a note first.'; return; }
+ const url = URL.createObjectURL(new Blob([title + '\n\n' + body], {type:'text/plain;charset=utf-8'}));
+ const link = document.createElement('a'); link.href = url; link.download = (title.replace(/[^a-zA-Z0-9 _-]/g,'').slice(0,60) || 'SafiPay note') + '.txt'; link.click();
+ setTimeout(() => URL.revokeObjectURL(url), 1000);
+ document.getElementById('status').textContent = 'Download requested.';
+};
+</script></html>

@@ -9,7 +9,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../app/localization/app_localizations.dart';
 import '../../app/theme/app_theme.dart';
+import '../../core/security/app_security.dart';
 import '../services/app_providers.dart';
 
 bool isDesktopAppViewport(BuildContext context) =>
@@ -21,7 +23,6 @@ class _SidebarNavItem {
   final IconData icon;
   final IconData activeIcon;
   final String route;
-  final int? branchIndex;
 
   const _SidebarNavItem({
     required this.keyId,
@@ -29,21 +30,16 @@ class _SidebarNavItem {
     required this.icon,
     required this.activeIcon,
     required this.route,
-    this.branchIndex,
   });
 }
 
 class DesktopAppShell extends ConsumerWidget {
   final String currentPath;
-  final int? activeBranchIndex;
-  final ValueChanged<int>? onBranchSelect;
   final Widget child;
 
   const DesktopAppShell({
     super.key,
     required this.currentPath,
-    this.activeBranchIndex,
-    this.onBranchSelect,
     required this.child,
   });
 
@@ -54,7 +50,6 @@ class DesktopAppShell extends ConsumerWidget {
       icon: Icons.home_outlined,
       activeIcon: Icons.home_rounded,
       route: '/home',
-      branchIndex: 0,
     ),
     _SidebarNavItem(
       keyId: 'cards',
@@ -62,7 +57,6 @@ class DesktopAppShell extends ConsumerWidget {
       icon: Icons.credit_card_outlined,
       activeIcon: Icons.credit_card_rounded,
       route: '/cards',
-      branchIndex: 1,
     ),
     _SidebarNavItem(
       keyId: 'contacts',
@@ -70,7 +64,6 @@ class DesktopAppShell extends ConsumerWidget {
       icon: Icons.people_outline_rounded,
       activeIcon: Icons.people_rounded,
       route: '/contacts',
-      branchIndex: 2,
     ),
     _SidebarNavItem(
       keyId: 'activity',
@@ -78,7 +71,6 @@ class DesktopAppShell extends ConsumerWidget {
       icon: Icons.receipt_long_outlined,
       activeIcon: Icons.receipt_long_rounded,
       route: '/activity',
-      branchIndex: 3,
     ),
     _SidebarNavItem(
       keyId: 'profile',
@@ -86,7 +78,6 @@ class DesktopAppShell extends ConsumerWidget {
       icon: Icons.person_outline_rounded,
       activeIcon: Icons.person_rounded,
       route: '/profile',
-      branchIndex: 4,
     ),
   ];
 
@@ -136,15 +127,12 @@ class DesktopAppShell extends ConsumerWidget {
   ];
 
   String _resolveActiveKey() {
-    if (activeBranchIndex != null &&
-        activeBranchIndex! >= 0 &&
-        activeBranchIndex! < _primaryTabs.length) {
-      return _primaryTabs[activeBranchIndex!].keyId;
-    }
     final p = currentPath;
     if (p.startsWith('/wallet')) return 'wallet';
     if (p.startsWith('/funding')) return 'funding';
-    if (p.startsWith('/transfers') || p.startsWith('/pay') || p.startsWith('/visa-direct')) {
+    if (p.startsWith('/transfers') ||
+        p.startsWith('/pay') ||
+        p.startsWith('/visa-direct')) {
       return 'transfers';
     }
     if (p.startsWith('/receive')) return 'receive';
@@ -159,11 +147,6 @@ class DesktopAppShell extends ConsumerWidget {
     }
     if (p.startsWith('/profile') || p.startsWith('/security')) return 'profile';
     return 'home';
-  }
-
-  bool get _isRootTab {
-    const roots = {'/home', '/cards', '/contacts', '/activity', '/profile'};
-    return roots.contains(currentPath);
   }
 
   String _resolvePageTitle() {
@@ -197,10 +180,6 @@ class DesktopAppShell extends ConsumerWidget {
   }
 
   void _navigateTo(BuildContext context, _SidebarNavItem item) {
-    if (item.branchIndex != null && onBranchSelect != null) {
-      onBranchSelect!(item.branchIndex!);
-      return;
-    }
     if (currentPath == item.route) return;
     context.go(item.route);
   }
@@ -211,6 +190,9 @@ class DesktopAppShell extends ConsumerWidget {
       return child;
     }
 
+    final width = MediaQuery.sizeOf(context).width;
+    final compact = width < 1180;
+    final railWidth = compact ? 76.0 : 256.0;
     final activeKey = _resolveActiveKey();
     final profile = ref.watch(userProfileProvider).valueOrNull;
     final unreadNotifs = (ref.watch(notificationsProvider).valueOrNull ?? [])
@@ -230,374 +212,242 @@ class DesktopAppShell extends ConsumerWidget {
       backgroundColor: AppColors.background,
       body: Row(
         children: [
-          // ------------------------------------------------------------------
-          // PERSISTENT EMERALD CLAYMORPHIC SIDEBAR
-          // ------------------------------------------------------------------
-          Container(
-            width: 264,
-            height: double.infinity,
+          AnimatedContainer(
+            duration: const Duration(milliseconds: 220),
+            curve: Curves.easeOutCubic,
+            width: railWidth,
             decoration: BoxDecoration(
               color: AppColors.surface,
-              border: Border(
-                right: BorderSide(color: AppColors.border.withValues(alpha: 0.9)),
+              border: BorderDirectional(
+                end: BorderSide(color: AppColors.border),
               ),
-              boxShadow: [
-                BoxShadow(
-                  color: AppColors.primaryDark.withValues(alpha: 0.05),
-                  blurRadius: 24,
-                  offset: const Offset(6, 0),
-                ),
-              ],
             ),
-            child: CustomScrollView(
-              slivers: [
-                SliverPadding(
-                  padding: const EdgeInsets.fromLTRB(16, 22, 16, 18),
-                  sliver: SliverFillRemaining(
-                    hasScrollBody: false,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        // Brand header
-                        InkWell(
-                          borderRadius: BorderRadius.circular(16),
-                          onTap: () => context.go('/home'),
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 4,
-                              vertical: 4,
+            child: SafeArea(
+              child: Column(
+                children: [
+                  Padding(
+                    padding: EdgeInsets.fromLTRB(
+                        compact ? 12 : 20, 20, compact ? 12 : 20, 24),
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(16),
+                      onTap: () => context.go('/home'),
+                      child: Row(
+                        mainAxisAlignment: compact
+                            ? MainAxisAlignment.center
+                            : MainAxisAlignment.start,
+                        children: [
+                          Container(
+                            width: 42,
+                            height: 42,
+                            padding: const EdgeInsets.all(6),
+                            decoration: BoxDecoration(
+                              color: AppColors.secondarySurface,
+                              borderRadius: BorderRadius.circular(14),
                             ),
-                            child: Row(
+                            child: Image.asset('assets/images/bgr_logo.png',
+                                fit: BoxFit.contain),
+                          ),
+                          if (!compact) ...[
+                            const SizedBox(width: 12),
+                            Expanded(child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Container(
-                                  width: 42,
-                                  height: 42,
-                                  padding: const EdgeInsets.all(6),
-                                  decoration: BoxDecoration(
-                                    color: AppColors.secondarySurface,
-                                    borderRadius: BorderRadius.circular(14),
-                                  ),
-                                  child: Image.asset(
-                                    'assets/images/bgr_logo.png',
-                                    fit: BoxFit.contain,
-                                  ),
-                                ),
-                                const SizedBox(width: 12),
-                                const Expanded(
-                                  child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        'SafiPay',
-                                        style: TextStyle(
-                                          fontSize: 18,
-                                          fontWeight: FontWeight.w900,
-                                          color: AppColors.primaryDark,
-                                          letterSpacing: -0.3,
-                                        ),
-                                      ),
-                                      Text(
-                                        'Digital Wallet & Visa',
-                                        style: TextStyle(
-                                          fontSize: 11,
-                                          fontWeight: FontWeight.w600,
-                                          color: AppColors.textSecondary,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
+                                Text(context.t('appName'),
+                                    style: TextStyle(
+                                        fontSize: 18,
+                                        fontWeight: FontWeight.w800,
+                                        color: AppColors.primaryDark,
+                                        letterSpacing: -0.5)),
+                                Text(context.t('tagline'),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                        fontSize: 11,
+                                        color: AppColors.textSecondary)),
                               ],
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: 22),
-
-                        const Padding(
-                          padding: EdgeInsets.symmetric(horizontal: 10),
-                          child: Text(
-                            'NAVIGATION',
-                            style: TextStyle(
-                              fontSize: 10,
-                              fontWeight: FontWeight.w800,
-                              color: AppColors.textMuted,
-                              letterSpacing: 1.1,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: 8),
-                        ..._primaryTabs.map(
-                          (item) => _SidebarButton(
-                            item: item,
-                            selected: activeKey == item.keyId,
-                            onTap: () => _navigateTo(context, item),
-                          ),
-                        ),
-
-                        const SizedBox(height: 16),
-                        const Padding(
-                          padding: EdgeInsets.symmetric(horizontal: 10),
-                          child: Text(
-                            'BANKING MODULES',
-                            style: TextStyle(
-                              fontSize: 10,
-                              fontWeight: FontWeight.w800,
-                              color: AppColors.textMuted,
-                              letterSpacing: 1.1,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: 8),
-                        ..._bankingModules.map(
-                          (item) => _SidebarButton(
-                            item: item,
-                            selected: activeKey == item.keyId,
-                            onTap: () => _navigateTo(context, item),
-                            compact: true,
-                          ),
-                        ),
-
-                        const Spacer(),
-                        const SizedBox(height: 16),
-                        Container(
-                          padding: const EdgeInsets.all(14),
-                          decoration: BoxDecoration(
-                            color: AppColors.secondarySurface,
-                            borderRadius: BorderRadius.circular(18),
-                          ),
-                          child: const Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                'SAFI INTERNATIONAL CAPITAL LTD',
-                                style: TextStyle(
-                                  fontSize: 10,
-                                  fontWeight: FontWeight.w800,
-                                  color: AppColors.primaryDark,
-                                ),
-                              ),
-                              SizedBox(height: 4),
-                              Text(
-                                'Tatum MPC Vault & Virtual Visa Banking',
-                                style: TextStyle(
-                                  fontSize: 10.5,
-                                  color: AppColors.textSecondary,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
+                            )),
+                          ],
+                        ],
+                      ),
+                    ),
+                  ),
+                  Expanded(
+                    child: ListView(
+                      padding:
+                          EdgeInsets.symmetric(horizontal: compact ? 10 : 14),
+                      children: [
+                        _NavigationCaption(label: AppLocalizations.tr('OVERVIEW'), compact: compact),
+                        ..._primaryTabs.map((item) => _SidebarButton(
+                              item: item,
+                              selected: activeKey == item.keyId,
+                              onTap: () => _navigateTo(context, item),
+                              collapsed: compact,
+                            )),
+                        const SizedBox(height: 20),
+                        _NavigationCaption(
+                            label: AppLocalizations.tr('YOUR MONEY'), compact: compact),
+                        ..._bankingModules.map((item) => _SidebarButton(
+                              item: item,
+                              selected: activeKey == item.keyId,
+                              onTap: () => _navigateTo(context, item),
+                              compact: true,
+                              collapsed: compact,
+                            )),
                       ],
                     ),
                   ),
-                ),
-              ],
+                  Padding(
+                    padding: EdgeInsets.fromLTRB(
+                        compact ? 10 : 18, 12, compact ? 10 : 18, 18),
+                    child: compact
+                        ? Tooltip(
+                            message: AppLocalizations.tr('Secure account'),
+                            child: _SecureBadge(compact: true))
+                        : const _SecureBadge(compact: false),
+                  ),
+                ],
+              ),
             ),
           ),
-
-          // ------------------------------------------------------------------
-          // RIGHT CONTENT WORKSPACE (TOP BAR + CENTERED MAX-WIDTH 1120 VIEWPORT)
-          // ------------------------------------------------------------------
           Expanded(
             child: Column(
               children: [
                 Container(
-                  height: 64,
-                  padding: const EdgeInsets.symmetric(horizontal: 24),
+                  height: 72,
+                  padding: EdgeInsets.symmetric(horizontal: compact ? 18 : 32),
                   decoration: BoxDecoration(
-                    color: AppColors.surface.withValues(alpha: 0.94),
-                    border: Border(
-                      bottom: BorderSide(
-                        color: AppColors.border.withValues(alpha: 0.85),
-                      ),
-                    ),
+                    color: AppColors.surface,
+                    border: Border(bottom: BorderSide(color: AppColors.border)),
                   ),
                   child: Row(
                     children: [
-                      if (!_isRootTab) ...[
-                        InkWell(
-                          borderRadius: BorderRadius.circular(12),
-                          onTap: () {
-                            if (context.canPop()) {
-                              context.pop();
-                            } else {
-                              context.go('/home');
-                            }
-                          },
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 10,
-                              vertical: 7,
-                            ),
-                            decoration: BoxDecoration(
-                              color: AppColors.background,
-                              borderRadius: BorderRadius.circular(12),
-                              border: Border.all(color: AppColors.border),
-                            ),
-                            child: const Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Icon(
-                                  Icons.arrow_back_rounded,
-                                  size: 16,
-                                  color: AppColors.primaryDark,
-                                ),
-                                SizedBox(width: 5),
-                                Text(
-                                  'Back',
-                                  style: TextStyle(
-                                    fontSize: 12,
+                      Expanded(
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(context.tr(_resolvePageTitle()),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                    fontSize: 16,
                                     fontWeight: FontWeight.w700,
-                                    color: AppColors.primaryDark,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
+                                    color: AppColors.textPrimary,
+                                    letterSpacing: -0.25)),
+                            if (!compact)
+                              Text(context.t('tagline'),
+                                  style: TextStyle(
+                                      fontSize: 11,
+                                      color: AppColors.textMuted)),
+                          ],
                         ),
+                      ),
+                      if (width >= 1030) ...[
+                        _HeaderAction(
+                            icon: Icons.add_rounded,
+                            label: compact ? null : context.t('addFunds'),
+                            filled: false,
+                            onTap: () => context.go('/funding')),
+                        const SizedBox(width: 8),
+                        _HeaderAction(
+                            icon: Icons.arrow_upward_rounded,
+                            label: compact ? null : context.t('send'),
+                            filled: true,
+                            onTap: () => context.go('/transfers')),
                         const SizedBox(width: 12),
                       ],
-                      Expanded(
-                        child: Text(
-                          _resolvePageTitle(),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w800,
-                            color: AppColors.primaryDark,
+                      _HeaderIconButton(
+                        icon: context.isDarkMode
+                            ? Icons.light_mode_rounded
+                            : Icons.dark_mode_rounded,
+                        tooltip: context.tr('Appearance & Theme'),
+                        onTap: () => ref
+                            .read(themeModeProvider.notifier)
+                            .setThemeMode(context.isDarkMode
+                                ? ThemeMode.light
+                                : ThemeMode.dark),
+                      ),
+                      PopupMenuButton<String>(
+                        tooltip: context.tr('Language'),
+                        onSelected: (code) =>
+                            ref.read(localeProvider.notifier).setLocale(code),
+                        itemBuilder: (_) => const [
+                          PopupMenuItem(
+                              value: 'en', child: Text('English (US)')),
+                          PopupMenuItem(
+                              value: 'fa_af', child: Text('دری (افغانستان)')),
+                          PopupMenuItem(
+                              value: 'ps', child: Text('پښتو (افغانستان)')),
+                        ],
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 6),
+                          child: Icon(
+                            Icons.language_rounded,
+                            size: 20,
+                            color: AppColors.textSecondary,
                           ),
                         ),
+                      ),
+                      _HeaderIconButton(
+                        icon: Icons.notifications_none_rounded,
+                        badge: unreadNotifs > 0,
+                        tooltip: context.tr('Notifications'),
+                        onTap: () => context.go('/notifications'),
+                      ),
+                      _HeaderIconButton(
+                        icon: Icons.lock_outline_rounded,
+                        tooltip: AppLocalizations.tr('Lock SafiPay'),
+                        onTap: () {
+                          AppSecurity.lockSession();
+                          context.go('/auth/login?unlock=true');
+                        },
                       ),
                       const SizedBox(width: 12),
-                      OutlinedButton.icon(
-                        style: OutlinedButton.styleFrom(
-                          minimumSize: const Size(0, 38),
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 14,
-                            vertical: 8,
-                          ),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                        ),
-                        onPressed: () => context.go('/funding'),
-                        icon: const Icon(Icons.add_rounded, size: 16),
-                        label: const Text(
-                          'Add Funds',
-                          style: TextStyle(fontSize: 12.5),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      ElevatedButton.icon(
-                        style: ElevatedButton.styleFrom(
-                          minimumSize: const Size(0, 38),
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 14,
-                            vertical: 8,
-                          ),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                        ),
-                        onPressed: () => context.go('/transfers'),
-                        icon: const Icon(Icons.north_east_rounded, size: 15),
-                        label: const Text(
-                          'Send',
-                          style: TextStyle(fontSize: 12.5),
-                        ),
-                      ),
-                      const SizedBox(width: 10),
                       InkWell(
-                        borderRadius: BorderRadius.circular(12),
-                        onTap: () => context.go('/notifications'),
-                        child: Container(
-                          width: 38,
-                          height: 38,
-                          decoration: BoxDecoration(
-                            color: AppColors.background,
-                            borderRadius: BorderRadius.circular(12),
-                            border: Border.all(color: AppColors.border),
-                          ),
-                          child: Stack(
-                            alignment: Alignment.center,
-                            children: [
-                              const Icon(
-                                Icons.notifications_none_rounded,
-                                size: 20,
-                                color: AppColors.primaryDark,
-                              ),
-                              if (unreadNotifs > 0)
-                                Positioned(
-                                  top: 7,
-                                  right: 8,
-                                  child: Container(
-                                    width: 8,
-                                    height: 8,
-                                    decoration: const BoxDecoration(
-                                      color: AppColors.error,
-                                      shape: BoxShape.circle,
-                                    ),
-                                  ),
-                                ),
-                            ],
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      InkWell(
-                        borderRadius: BorderRadius.circular(14),
+                        borderRadius: BorderRadius.circular(28),
                         onTap: () => context.go('/profile'),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 10,
-                            vertical: 5,
-                          ),
-                          decoration: BoxDecoration(
-                            color: AppColors.secondarySurface,
-                            borderRadius: BorderRadius.circular(14),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              CircleAvatar(
-                                radius: 13,
-                                backgroundColor: AppColors.primaryDark,
-                                child: Text(
-                                  initialChar,
-                                  style: const TextStyle(
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w800,
-                                    color: Colors.white,
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(width: 8),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            CircleAvatar(
+                                radius: 18,
+                                backgroundColor: AppColors.secondarySurface,
+                                child: Text(initialChar,
+                                    style: TextStyle(
+                                        fontSize: 13,
+                                        fontWeight: FontWeight.w800,
+                                        color: AppColors.primaryDark))),
+                            if (width >= 1120) ...[
+                              const SizedBox(width: 9),
                               ConstrainedBox(
-                                constraints: const BoxConstraints(maxWidth: 140),
-                                child: Text(
-                                  displayTag,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w700,
-                                    color: AppColors.primaryDark,
-                                  ),
-                                ),
+                                constraints:
+                                    const BoxConstraints(maxWidth: 130),
+                                child: Text(displayTag,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w700,
+                                        color: AppColors.textPrimary)),
                               ),
+                              const SizedBox(width: 5),
+                              Icon(Icons.keyboard_arrow_down_rounded,
+                                  size: 18, color: AppColors.textMuted),
                             ],
-                          ),
+                          ],
                         ),
                       ),
                     ],
                   ),
                 ),
                 Expanded(
-                  child: Center(
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 1120),
-                      child: child,
+                  child: ColoredBox(
+                    color: AppColors.background,
+                    child: Center(
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 1400),
+                        child: SizedBox(width: double.infinity, child: child),
+                      ),
                     ),
                   ),
                 ),
@@ -610,77 +460,229 @@ class DesktopAppShell extends ConsumerWidget {
   }
 }
 
+class _NavigationCaption extends StatelessWidget {
+  const _NavigationCaption({required this.label, required this.compact});
+  final String label;
+  final bool compact;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: EdgeInsets.fromLTRB(compact ? 0 : 12, 0, 0, 9),
+        child: compact
+            ? Divider(height: 1, color: AppColors.divider)
+            : Text(label,
+                style: TextStyle(
+                    fontSize: 10,
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.textMuted,
+                    letterSpacing: 1.05)),
+      );
+}
+
+class _SecureBadge extends StatelessWidget {
+  const _SecureBadge({required this.compact});
+  final bool compact;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: EdgeInsets.all(compact ? 10 : 13),
+        decoration: BoxDecoration(
+            color: AppColors.secondarySurface,
+            borderRadius: BorderRadius.circular(16)),
+        child: Row(
+          mainAxisAlignment:
+              compact ? MainAxisAlignment.center : MainAxisAlignment.start,
+          children: [
+            Icon(Icons.verified_user_outlined,
+                size: 18, color: AppColors.primary),
+            if (!compact) ...[
+              const SizedBox(width: 9),
+              Expanded(
+                  child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                    Text(AppLocalizations.tr('Your account'),
+                        style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.textPrimary)),
+                    Text(AppLocalizations.tr('Protected & secure'),
+                        style: TextStyle(
+                            fontSize: 10, color: AppColors.textSecondary)),
+                  ])),
+              Icon(Icons.check_circle_rounded,
+                  size: 16, color: AppColors.success),
+            ],
+          ],
+        ),
+      );
+}
+
+class _HeaderAction extends StatelessWidget {
+  const _HeaderAction(
+      {required this.icon,
+      required this.label,
+      required this.filled,
+      required this.onTap});
+  final IconData icon;
+  final String? label;
+  final bool filled;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    if (label == null) {
+      return IconButton(
+        tooltip: AppLocalizations.tr(filled ? 'Send money' : 'Add funds'),
+        onPressed: onTap,
+        style: IconButton.styleFrom(
+          minimumSize: const Size(40, 40),
+          backgroundColor: filled ? AppColors.primary : AppColors.surface,
+          foregroundColor: filled ? AppColors.onPrimary : AppColors.primaryDark,
+          side: filled
+              ? BorderSide.none
+              : BorderSide(color: AppColors.border),
+          shape:
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        ),
+        icon: Icon(icon, size: 18),
+      );
+    }
+    final style = filled
+        ? ElevatedButton.styleFrom(
+            minimumSize: const Size(42, 40),
+            padding: EdgeInsets.symmetric(horizontal: label == null ? 11 : 14),
+            shape:
+                RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+          )
+        : OutlinedButton.styleFrom(
+            minimumSize: const Size(42, 40),
+            padding: EdgeInsets.symmetric(horizontal: label == null ? 11 : 14),
+            shape:
+                RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+          );
+    return filled
+        ? ElevatedButton.icon(
+            onPressed: onTap,
+            style: style,
+            icon: Icon(icon, size: 17),
+            label: Text(label!, style: const TextStyle(fontSize: 12)))
+        : OutlinedButton.icon(
+            onPressed: onTap,
+            style: style,
+            icon: Icon(icon, size: 17),
+            label: Text(label!, style: const TextStyle(fontSize: 12)));
+  }
+}
+
+class _HeaderIconButton extends StatelessWidget {
+  const _HeaderIconButton(
+      {required this.icon,
+      required this.tooltip,
+      required this.onTap,
+      this.badge = false});
+  final IconData icon;
+  final String tooltip;
+  final VoidCallback onTap;
+  final bool badge;
+
+  @override
+  Widget build(BuildContext context) => Tooltip(
+        message: tooltip,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(12),
+          child: Container(
+            width: 40,
+            height: 40,
+            decoration: BoxDecoration(
+                color: AppColors.background,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: AppColors.border)),
+            child: Stack(alignment: Alignment.center, children: [
+              Icon(icon, size: 20, color: AppColors.textSecondary),
+              if (badge)
+                PositionedDirectional(
+                    end: 9,
+                    top: 8,
+                    child: CircleAvatar(
+                        radius: 3, backgroundColor: AppColors.error)),
+            ]),
+          ),
+        ),
+      );
+}
+
 class _SidebarButton extends StatelessWidget {
   final _SidebarNavItem item;
   final bool selected;
   final VoidCallback onTap;
   final bool compact;
+  final bool collapsed;
 
   const _SidebarButton({
     required this.item,
     required this.selected,
     required this.onTap,
     this.compact = false,
+    this.collapsed = false,
   });
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: EdgeInsets.only(bottom: compact ? 4 : 6),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(14),
-        onTap: onTap,
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 180),
-          padding: EdgeInsets.symmetric(
-            horizontal: 13,
-            vertical: compact ? 10 : 12,
-          ),
-          decoration: BoxDecoration(
-            gradient: selected
-                ? const LinearGradient(
-                    colors: [Color(0xFF2EA08A), Color(0xFF173C37)],
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                  )
-                : null,
-            color: selected ? null : Colors.transparent,
-            borderRadius: BorderRadius.circular(14),
-            boxShadow: selected
-                ? [
-                    BoxShadow(
-                      color: AppColors.primary.withValues(alpha: 0.22),
-                      blurRadius: 12,
-                      offset: const Offset(0, 5),
-                    ),
-                  ]
-                : null,
-          ),
-          child: Row(
-            children: [
-              Icon(
-                selected ? item.activeIcon : item.icon,
-                size: compact ? 18 : 20,
-                color: selected ? Colors.white : AppColors.textSecondary,
-              ),
+    final control = InkWell(
+      borderRadius: BorderRadius.circular(13),
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 180),
+        curve: Curves.easeOutCubic,
+        margin: EdgeInsets.only(bottom: compact ? 3 : 5),
+        padding: EdgeInsets.symmetric(
+            horizontal: collapsed ? 0 : 12,
+            vertical: collapsed ? 12 : (compact ? 10 : 11)),
+        decoration: BoxDecoration(
+          color: selected ? AppColors.secondarySurface : Colors.transparent,
+          borderRadius: BorderRadius.circular(13),
+          border: Border.all(
+              color: selected
+                  ? AppColors.primary.withValues(alpha: 0.35)
+                  : Colors.transparent),
+        ),
+        child: Row(
+          mainAxisAlignment:
+              collapsed ? MainAxisAlignment.center : MainAxisAlignment.start,
+          children: [
+            Icon(selected ? item.activeIcon : item.icon,
+                size: compact ? 19 : 20,
+                color: selected ? AppColors.primary : AppColors.textSecondary),
+            if (!collapsed) ...[
               const SizedBox(width: 11),
               Expanded(
-                child: Text(
-                  item.label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: compact ? 13 : 13.5,
-                    fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
-                    color: selected ? Colors.white : AppColors.textPrimary,
-                  ),
-                ),
+                child: Text(context.tr(item.label),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                        fontSize: compact ? 12.5 : 13,
+                        fontWeight:
+                            selected ? FontWeight.w700 : FontWeight.w500,
+                        color: selected
+                            ? AppColors.primaryDark
+                            : AppColors.textPrimary)),
               ),
+              if (selected)
+                Container(
+                    width: 5,
+                    height: 5,
+                    decoration: BoxDecoration(
+                        color: AppColors.primary, shape: BoxShape.circle)),
             ],
-          ),
+          ],
         ),
       ),
     );
+    return collapsed
+        ? Tooltip(message: context.tr(item.label), child: control)
+        : control;
   }
 }
 

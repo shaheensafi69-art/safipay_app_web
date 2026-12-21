@@ -9,18 +9,24 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_stripe/flutter_stripe.dart';
+import 'package:firebase_core/firebase_core.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'app/app.dart';
 import 'app/constants/app_config.dart';
 import 'app/theme/app_theme.dart';
+import 'core/notifications/push_notification_service.dart';
+import 'firebase_options.dart';
 
 const String _webPublicEnv = '''
 SUPABASE_URL=https://ooggxsdzislttjgktqxq.supabase.co
 SUPABASE_PUBLISHABLE_KEY=sb_publishable_K9o4dwcnqjfaeoIxplnVIg_x-IbKyVx
-SUPABASE_ANON_KEY=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im9vZ2d4c2R6aXNsdHRqZ2t0cXhxIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzg0NDExNTMsImV4cCI6MjA5NDAxNzE1M30.7jBG09gmNET4eU6q9j-rrbyYV3iIL16Bq0DNWyG5mb0
+KYC_UPLOAD_API_URL=https://safipay-kyc-r2-upload.shaheensafi09.workers.dev/v1
 SAFIPAY_API_BASE_URL=https://adminpanelmanage.safipay.net
+STRIPE_PUBLISHABLE_KEY=pk_live_51TVYvgHSGmJUtsTTaP8jCiE3bR6KDKQaVT5Wm0R7CQkQAu1t7W9vkIOaEAZ5tKKJuB4hfA8TlMNDvDhP7RBFfsSe00SXyYj3NU
 KTAP_API_BASE_URL=https://virtual.ktap.io/api/partner/v1
+KTAP_API_KEY=SERVER_MANAGED
 DEFAULT_CARD_ISSUANCE_FEE_USD=8.00
 DEFAULT_MIN_INITIAL_LOAD_USD=10.00
 DEFAULT_TOPUP_FEE_PERCENT=3.25
@@ -36,7 +42,7 @@ Future<void> main() async {
   // Light-mode status bar and navigation bar styling
   if (!kIsWeb) {
     SystemChrome.setSystemUIOverlayStyle(
-      const SystemUiOverlayStyle(
+      SystemUiOverlayStyle(
         statusBarColor: Colors.transparent,
         statusBarIconBrightness: Brightness.dark,
         systemNavigationBarColor: AppColors.surface,
@@ -45,14 +51,21 @@ Future<void> main() async {
     );
   }
 
-  // Load environment variables (Web uses strictly non-secret public configuration in memory)
+  // Use only public client configuration. Server credentials must never enter a mobile/web bundle.
   try {
-    if (kIsWeb) {
-      dotenv.testLoad(fileInput: _webPublicEnv);
-    } else {
-      await dotenv.load(fileName: '.env');
-    }
+    dotenv.testLoad(fileInput: _webPublicEnv);
   } catch (_) {}
+
+  // Initialize Stripe SDK for native Card, Google Pay, and Apple Pay sheets.
+  if (!kIsWeb && AppConfig.stripePublishableKey.isNotEmpty) {
+    try {
+      Stripe.publishableKey = AppConfig.stripePublishableKey;
+      Stripe.merchantIdentifier = 'merchant.net.safipay.app';
+      await Stripe.instance.applySettings();
+    } catch (error) {
+      debugPrint('Stripe initialization warning: $error');
+    }
+  }
 
   // Initialize Supabase Client
   await Supabase.initialize(
@@ -61,6 +74,22 @@ Future<void> main() async {
         ? AppConfig.supabasePublishableKey
         : AppConfig.supabaseAnonKey,
   );
+
+  // Initialize Firebase & Push Notifications for Android, iOS, and Web.
+  if (kIsWeb ||
+      defaultTargetPlatform == TargetPlatform.android ||
+      defaultTargetPlatform == TargetPlatform.iOS) {
+    try {
+      await Firebase.initializeApp(
+        options: DefaultFirebaseOptions.currentPlatform,
+      );
+      await PushNotificationService.instance.initialize();
+    } catch (error, stack) {
+      debugPrint(
+          'Push notifications are not configured on this device: $error');
+      debugPrintStack(stackTrace: stack);
+    }
+  }
 
   runApp(
     const ProviderScope(

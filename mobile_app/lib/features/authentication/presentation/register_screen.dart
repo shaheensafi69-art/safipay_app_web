@@ -18,6 +18,7 @@ import '../../../shared/widgets/desktop_auth_shell.dart';
 import '../../../shared/widgets/safipay_components.dart';
 import '../../../shared/widgets/safipay_illustrations.dart';
 
+import '../../../app/localization/app_localizations.dart';
 class RegisterScreen extends ConsumerStatefulWidget {
   const RegisterScreen({super.key});
 
@@ -80,6 +81,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
   final _resStateCtrl = TextEditingController();
   final _resPostalCtrl = TextEditingController();
   bool _billingSameAsResidential = true;
+  bool _hasForeignResidence = false;
   final _billStreetCtrl = TextEditingController();
   final _billCityCtrl = TextEditingController();
   final _billStateCtrl = TextEditingController();
@@ -127,7 +129,8 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
     _tagDebounce = Timer(const Duration(milliseconds: 350), () async {
       if (!mounted) return;
       setState(() => _checkingTag = true);
-      final uniqueTag = await SupabaseService().generateUniqueSafiTag(first, last);
+      final uniqueTag =
+          await SupabaseService().generateUniqueSafiTag(first, last);
       if (!mounted || _manualTagEdited) return;
       _safiTagCtrl.text = uniqueTag;
       setState(() {
@@ -174,12 +177,19 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
       builder: (ctx, child) {
         return Theme(
           data: Theme.of(ctx).copyWith(
-            colorScheme: const ColorScheme.light(
-              primary: AppColors.primary,
-              onPrimary: Colors.white,
-              surface: AppColors.surface,
-              onSurface: AppColors.textPrimary,
-            ),
+            colorScheme: AppColors.isDark
+                ? ColorScheme.dark(
+                    primary: AppColors.primary,
+                    onPrimary: AppColors.onPrimary,
+                    surface: AppColors.surface,
+                    onSurface: AppColors.textPrimary,
+                  )
+                : ColorScheme.light(
+                    primary: AppColors.primary,
+                    onPrimary: AppColors.onPrimary,
+                    surface: AppColors.surface,
+                    onSurface: AppColors.textPrimary,
+                  ),
           ),
           child: child!,
         );
@@ -192,13 +202,29 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
     }
   }
 
+  Future<void> _selectForeignResidence() async {
+    final picked = await showCountryPickerSheet(
+      context: context,
+      title: AppLocalizations.tr('Country of Legal Residence'),
+      selectedIso2: _residenceIso2 == 'AF' ? null : _residenceIso2,
+      excludedIso2: const {'AF'},
+    );
+    if (picked == null || !mounted) return;
+    setState(() {
+      _hasForeignResidence = true;
+      _residenceIso2 = picked.iso2;
+      _userChangedResidence = true;
+    });
+  }
+
   Future<void> _nextStep() async {
     setState(() => _error = null);
     final valid = _stepFormKeys[_step].currentState?.validate() ?? true;
     if (!valid) return;
 
     if (_step == 0) {
-      final cleanTag = _safiTagCtrl.text.trim().toLowerCase().replaceFirst('@', '');
+      final cleanTag =
+          _safiTagCtrl.text.trim().toLowerCase().replaceFirst('@', '');
       setState(() => _checkingTag = true);
       final available = await SupabaseService().isSafiTagAvailable(cleanTag);
       if (!mounted) return;
@@ -207,7 +233,8 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
         _tagAvailable = available;
       });
       if (!available) {
-        setState(() => _error = 'This @SafiTag is already taken. Every user must have a unique tag.');
+        setState(() => _error =
+            'This @SafiTag is already taken. Every user must have a unique tag.');
         return;
       }
     }
@@ -230,7 +257,8 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
 
   Future<void> _submitRegistration() async {
     if (!_acceptedTerms) {
-      setState(() => _error = 'Please accept the Terms & Conditions and Privacy Policy.');
+      setState(() =>
+          _error = 'Please accept the Terms & Conditions and Privacy Policy.');
       return;
     }
 
@@ -240,17 +268,23 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
     });
 
     try {
+      if (_idType != 'PASSPORT' && _residenceIso2 == 'AF') {
+        throw const AppException(
+            'A residence permit must be issued by a country other than Afghanistan.');
+      }
       final firstName = _firstNameCtrl.text.trim();
       final lastName = _lastNameCtrl.text.trim();
       final email = _emailCtrl.text.trim();
       final dialCode = WorldCountries.byIso2(_phoneCountryIso2).dialCode;
       final fullPhone = '$dialCode${_phoneCtrl.text.trim()}';
-      var cleanTag = _safiTagCtrl.text.trim().toLowerCase().replaceFirst('@', '');
+      var cleanTag =
+          _safiTagCtrl.text.trim().toLowerCase().replaceFirst('@', '');
 
       // Final uniqueness guarantee before signUp
       final stillFree = await SupabaseService().isSafiTagAvailable(cleanTag);
       if (!stillFree) {
-        cleanTag = await SupabaseService().generateUniqueSafiTag(firstName, lastName);
+        cleanTag =
+            await SupabaseService().generateUniqueSafiTag(firstName, lastName);
       }
 
       final residentialJson = {
@@ -274,7 +308,8 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
       final profilePayload = <String, dynamic>{
         'first_name': firstName,
         'last_name': lastName,
-        'date_of_birth': _dobCtrl.text.trim().isNotEmpty ? _dobCtrl.text.trim() : null,
+        'date_of_birth':
+            _dobCtrl.text.trim().isNotEmpty ? _dobCtrl.text.trim() : null,
         'safi_tag': cleanTag,
         'email': email,
         'phone_number': fullPhone,
@@ -287,9 +322,15 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
         'id_type': _idType,
         'passport_or_id_number': _docNumberCtrl.text.trim(),
         'personal_number': _personalNumberCtrl.text.trim(),
-        'id_issue_date': _issueDateCtrl.text.trim().isNotEmpty ? _issueDateCtrl.text.trim() : null,
-        'id_expiry_date': _expiryDateCtrl.text.trim().isNotEmpty ? _expiryDateCtrl.text.trim() : null,
-        'referral_code': _referralCtrl.text.trim().isNotEmpty ? _referralCtrl.text.trim() : null,
+        'id_issue_date': _issueDateCtrl.text.trim().isNotEmpty
+            ? _issueDateCtrl.text.trim()
+            : null,
+        'id_expiry_date': _expiryDateCtrl.text.trim().isNotEmpty
+            ? _expiryDateCtrl.text.trim()
+            : null,
+        'referral_code': _referralCtrl.text.trim().isNotEmpty
+            ? _referralCtrl.text.trim()
+            : null,
         'preferred_language': 'en',
         'kyc_status': 'NOT_SUBMITTED',
       };
@@ -312,7 +353,12 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
       if (!mounted) return;
       context.go('/auth/verify-email?email=${Uri.encodeComponent(email)}');
     } catch (e) {
-      setState(() => _error = AppException.readable(e));
+      final message = e.toString().toUpperCase();
+      setState(() {
+        _error = message.contains('SAFIPAY_DUPLICATE_IDENTITY')
+            ? 'An account already uses this phone number or identity details. Please sign in to your existing account or contact support.'
+            : AppException.readable(e);
+      });
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }
@@ -366,19 +412,22 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
       children: [
         // Animated Claymorphic Step Progress Header
         Padding(
-          padding: EdgeInsets.fromLTRB(isDesktop ? 8 : 22, 6, isDesktop ? 8 : 22, 12),
+          padding: EdgeInsets.fromLTRB(
+              isDesktop ? 8 : 22, 6, isDesktop ? 8 : 22, 12),
           child: SafiClayContainer(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
             radius: 18,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                Wrap(
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  alignment: WrapAlignment.spaceBetween,
                   children: [
                     Text(
-                      'Step ${_step + 1} of 5 • ${_stepTitles[_step]}',
-                      style: const TextStyle(
+                      AppLocalizations.localizeSystemMessage(
+                          'Step ${_step + 1} of 5 • ${_stepTitles[_step]}'),
+                      style: TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w800,
                         color: AppColors.primary,
@@ -386,7 +435,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                     ),
                     Text(
                       '${(progress * 100).toInt()}%',
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w800,
                         color: AppColors.textMuted,
@@ -411,7 +460,8 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
 
         Expanded(
           child: SingleChildScrollView(
-            padding: EdgeInsets.fromLTRB(isDesktop ? 8 : 22, 4, isDesktop ? 8 : 22, 24),
+            padding: EdgeInsets.fromLTRB(
+                isDesktop ? 8 : 22, 4, isDesktop ? 8 : 22, 24),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -419,7 +469,6 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                   SafiErrorBanner(message: _error!),
                   const SizedBox(height: 14),
                 ],
-
                 AnimatedSwitcher(
                   duration: const Duration(milliseconds: 280),
                   switchInCurve: Curves.easeOutCubic,
@@ -429,16 +478,14 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                     child: _buildCurrentStepCard(phoneCountry),
                   ),
                 ),
-
                 const SizedBox(height: 22),
-
                 Row(
                   children: [
                     if (isDesktop && _step > 0) ...[
                       Expanded(
                         flex: 4,
                         child: SafiClayButton(
-                          label: 'Back',
+                          label: AppLocalizations.tr('Back'),
                           icon: Icons.arrow_back_rounded,
                           isSecondary: true,
                           onPressed: _prevStep,
@@ -449,7 +496,8 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                     Expanded(
                       flex: 7,
                       child: SafiClayButton(
-                        label: _step < 4 ? 'Continue' : 'Create SafiPay Account',
+                        label:
+                            _step < 4 ? 'Continue' : 'Create SafiPay Account',
                         icon: _step < 4
                             ? Icons.arrow_forward_rounded
                             : Icons.verified_user_outlined,
@@ -460,11 +508,10 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                   ],
                 ),
                 const SizedBox(height: 12),
-
                 TextButton(
                   onPressed: () => context.go('/auth/login'),
-                  child: const Text(
-                    'Already have an account? Log In',
+                  child: Text(
+                    AppLocalizations.tr('Already have an account? Log In'),
                     style: TextStyle(
                       color: AppColors.primary,
                       fontWeight: FontWeight.w700,
@@ -480,10 +527,10 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
 
     if (isDesktop) {
       return DesktopAuthSplitShell(
-        badge: '5-STEP ONBOARDING WIZARD',
+        badge: AppLocalizations.tr('5-STEP ONBOARDING WIZARD'),
         headline: 'Create Your Global\nSafiPay Account.',
         subtitle:
-            'Complete your legal profile once to reserve your unique @SafiTag, unlock your TRON & Polygon vaults, and prepare KYC verification.',
+            AppLocalizations.tr('Complete your legal profile once to reserve your unique @SafiTag, unlock your TRON & Polygon vaults, and prepare KYC verification.'),
         leftShowcase: Container(
           padding: const EdgeInsets.all(18),
           decoration: BoxDecoration(
@@ -497,7 +544,8 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
               final done = idx < _step;
               final active = idx == _step;
               return Padding(
-                padding: EdgeInsets.only(bottom: idx == _stepTitles.length - 1 ? 0 : 12),
+                padding: EdgeInsets.only(
+                    bottom: idx == _stepTitles.length - 1 ? 0 : 12),
                 child: Row(
                   children: [
                     Container(
@@ -507,13 +555,14 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                         color: done
                             ? const Color(0xFF249B69)
                             : (active
-                                ? const Color(0xFF7BE3CA)
+                                ? AppColors.accentMint
                                 : Colors.white.withValues(alpha: 0.12)),
                         borderRadius: BorderRadius.circular(9),
                       ),
                       child: Center(
                         child: done
-                            ? const Icon(Icons.check_rounded, size: 16, color: Colors.white)
+                            ? const Icon(Icons.check_rounded,
+                                size: 16, color: Colors.white)
                             : Text(
                                 '${idx + 1}',
                                 style: TextStyle(
@@ -529,10 +578,11 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                     const SizedBox(width: 12),
                     Expanded(
                       child: Text(
-                        _stepTitles[idx],
+                        AppLocalizations.tr(_stepTitles[idx]),
                         style: TextStyle(
                           fontSize: 13,
-                          fontWeight: active ? FontWeight.w800 : FontWeight.w600,
+                          fontWeight:
+                              active ? FontWeight.w800 : FontWeight.w600,
                           color: active || done
                               ? Colors.white
                               : Colors.white.withValues(alpha: 0.65),
@@ -541,17 +591,18 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                     ),
                     if (active)
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 8, vertical: 3),
                         decoration: BoxDecoration(
-                          color: const Color(0xFF7BE3CA).withValues(alpha: 0.2),
+                          color: AppColors.accentMint.withValues(alpha: 0.2),
                           borderRadius: BorderRadius.circular(10),
                         ),
-                        child: const Text(
-                          'Active',
+                        child: Text(
+                          AppLocalizations.tr('Active'),
                           style: TextStyle(
                             fontSize: 10,
                             fontWeight: FontWeight.w800,
-                            color: Color(0xFF7BE3CA),
+                            color: AppColors.accentMint,
                           ),
                         ),
                       ),
@@ -561,16 +612,18 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
             }),
           ),
         ),
-        highlights: const [
+        highlights: [
           DesktopTrustItem(
             icon: Icons.alternate_email_rounded,
-            title: 'Automatic Unique @SafiTag',
-            subtitle: 'Live availability verification with zero duplicate tags.',
+            title: AppLocalizations.tr('Automatic Unique @SafiTag'),
+            subtitle:
+                AppLocalizations.tr('Live availability verification with zero duplicate tags.'),
           ),
           DesktopTrustItem(
             icon: Icons.public_rounded,
-            title: 'Auto-Detected Country & Official SVG Flags',
-            subtitle: 'Pre-filled from network geolocation and editable at any time.',
+            title: AppLocalizations.tr('Auto-Detected Country & Official SVG Flags'),
+            subtitle:
+                AppLocalizations.tr('Pre-filled from network geolocation and editable at any time.'),
           ),
         ],
         maxFormWidth: 580,
@@ -578,8 +631,8 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
         backLabel: _step == 0 ? 'Back to Welcome' : 'Previous Step',
         topRightAction: TextButton(
           onPressed: () => context.go('/auth/login'),
-          child: const Text(
-            'Already registered? Log In',
+          child: Text(
+            AppLocalizations.tr('Already registered? Log In'),
             style: TextStyle(
               color: AppColors.primary,
               fontWeight: FontWeight.w800,
@@ -601,12 +654,12 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
           icon: const Icon(Icons.arrow_back_rounded),
           onPressed: _prevStep,
         ),
-        title: const Row(
+        title: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
             SafiPayBrandMark(size: 24, showContainer: false),
             SizedBox(width: 8),
-            Text('Create Account'),
+            Flexible(child: Text(AppLocalizations.tr('Create Account'))),
           ],
         ),
       ),
@@ -626,23 +679,25 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const Text(
-                  'Legal Identity Details',
+                Text(
+                  AppLocalizations.tr('Legal Identity Details'),
                   style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800),
                 ),
                 const SizedBox(height: 4),
-                const Text(
-                  'Your unique @SafiTag is generated automatically from your legal name.',
-                  style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
+                Text(
+                  AppLocalizations.tr('Your unique @SafiTag is generated automatically from your legal name.'),
+                  style:
+                      TextStyle(fontSize: 12, color: AppColors.textSecondary),
                 ),
                 const SizedBox(height: 18),
                 TextFormField(
                   controller: _firstNameCtrl,
                   textCapitalization: TextCapitalization.words,
                   onChanged: (_) => _onNameChanged(),
-                  validator: (v) => AppValidators.requiredField(v, label: 'First name'),
-                  decoration: const InputDecoration(
-                    labelText: 'First Name *',
+                  validator: (v) =>
+                      AppValidators.requiredField(v, label: AppLocalizations.tr('First name')),
+                  decoration: InputDecoration(
+                    labelText: AppLocalizations.tr('First Name *'),
                     prefixIcon: Icon(Icons.person_outline_rounded, size: 20),
                   ),
                 ),
@@ -651,9 +706,10 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                   controller: _lastNameCtrl,
                   textCapitalization: TextCapitalization.words,
                   onChanged: (_) => _onNameChanged(),
-                  validator: (v) => AppValidators.requiredField(v, label: 'Last name'),
-                  decoration: const InputDecoration(
-                    labelText: 'Last Name *',
+                  validator: (v) =>
+                      AppValidators.requiredField(v, label: AppLocalizations.tr('Last name')),
+                  decoration: InputDecoration(
+                    labelText: AppLocalizations.tr('Last Name *'),
                     prefixIcon: Icon(Icons.person_outline_rounded, size: 20),
                   ),
                 ),
@@ -661,15 +717,17 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                 TextFormField(
                   controller: _dobCtrl,
                   readOnly: true,
-                  validator: (v) => AppValidators.requiredField(v, label: 'Date of birth'),
+                  validator: (v) =>
+                      AppValidators.requiredField(v, label: AppLocalizations.tr('Date of birth')),
                   onTap: () => _pickDate(
                     _dobCtrl,
                     initial: DateTime(1996, 1, 1),
                     first: DateTime(1930, 1, 1),
-                    last: DateTime.now().subtract(const Duration(days: 365 * 18)),
+                    last:
+                        DateTime.now().subtract(const Duration(days: 365 * 18)),
                   ),
-                  decoration: const InputDecoration(
-                    labelText: 'Date of Birth *',
+                  decoration: InputDecoration(
+                    labelText: AppLocalizations.tr('Date of Birth *'),
                     hintText: 'YYYY-MM-DD',
                     prefixIcon: Icon(Icons.cake_outlined, size: 20),
                     suffixIcon: Icon(Icons.calendar_today_outlined, size: 18),
@@ -682,30 +740,33 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                   validator: (v) {
                     final clean = (v ?? '').trim().replaceFirst('@', '');
                     if (clean.length < 3) {
-                      return 'SafiTag must be at least 3 characters';
+                      return AppLocalizations.tr('SafiTag must be at least 3 characters');
                     }
                     if (!RegExp(r'^[a-zA-Z0-9._]+$').hasMatch(clean)) {
-                      return 'Use letters, numbers, dots, or underscores only';
+                      return AppLocalizations.tr('Use letters, numbers, dots, or underscores only');
                     }
                     return null;
                   },
                   decoration: InputDecoration(
-                    labelText: 'Unique @SafiTag *',
+                    labelText: AppLocalizations.tr('Unique @SafiTag *'),
                     hintText: 'ahmad.safi',
                     prefixText: '@',
                     helperText: _tagAvailable == true
-                        ? 'Available — exclusively yours'
+                        ? AppLocalizations.tr('Available — exclusively yours')
                         : (_tagAvailable == false
-                            ? 'Already taken — choose another'
-                            : 'Auto-generated from your name'),
+                            ? AppLocalizations.tr('Already taken — choose another')
+                            : AppLocalizations.tr('Auto-generated from your name')),
                     helperStyle: TextStyle(
                       fontSize: 11,
                       fontWeight: FontWeight.w600,
                       color: _tagAvailable == true
                           ? AppColors.success
-                          : (_tagAvailable == false ? AppColors.error : AppColors.textMuted),
+                          : (_tagAvailable == false
+                              ? AppColors.error
+                              : AppColors.textMuted),
                     ),
-                    prefixIcon: const Icon(Icons.alternate_email_rounded, size: 20),
+                    prefixIcon:
+                        const Icon(Icons.alternate_email_rounded, size: 20),
                     suffixIcon: _checkingTag
                         ? const Padding(
                             padding: EdgeInsets.all(14),
@@ -718,8 +779,12 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                         : (_tagAvailable == null
                             ? null
                             : Icon(
-                                _tagAvailable! ? Icons.check_circle_rounded : Icons.cancel_rounded,
-                                color: _tagAvailable! ? AppColors.success : AppColors.error,
+                                _tagAvailable!
+                                    ? Icons.check_circle_rounded
+                                    : Icons.cancel_rounded,
+                                color: _tagAvailable!
+                                    ? AppColors.success
+                                    : AppColors.error,
                               )),
                   ),
                 ),
@@ -735,24 +800,25 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const Text(
-                  'Country & Contact Details',
+                Text(
+                  AppLocalizations.tr('Country & Contact Details'),
                   style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800),
                 ),
                 const SizedBox(height: 4),
-                const Text(
-                  'Select your nationality, country of residence, email, and phone number.',
-                  style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
+                Text(
+                  AppLocalizations.tr('Select your nationality, country of residence, email, and phone number.'),
+                  style:
+                      TextStyle(fontSize: 12, color: AppColors.textSecondary),
                 ),
                 const SizedBox(height: 18),
                 CountrySelectorField(
-                  label: 'Nationality *',
+                  label: AppLocalizations.tr('Nationality *'),
                   selectedIso2: _nationalityIso2,
                   onSelected: (c) => setState(() => _nationalityIso2 = c.iso2),
                 ),
                 const SizedBox(height: 14),
                 CountrySelectorField(
-                  label: 'Country of Residence *',
+                  label: AppLocalizations.tr('Country of Residence *'),
                   selectedIso2: _residenceIso2,
                   onSelected: (c) => setState(() {
                     _userChangedResidence = true;
@@ -766,7 +832,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                   const SizedBox(height: 8),
                   Row(
                     children: [
-                      const Icon(
+                      Icon(
                         Icons.public_rounded,
                         size: 14,
                         color: AppColors.primary,
@@ -774,8 +840,9 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                       const SizedBox(width: 6),
                       Expanded(
                         child: Text(
-                          'Auto-selected from your IP location ($_detectedLocationBadge) — tap above to change.',
-                          style: const TextStyle(
+                          AppLocalizations.localizeSystemMessage(
+                              'Auto-selected from your IP location ($_detectedLocationBadge) — tap above to change.'),
+                          style: TextStyle(
                             fontSize: 11,
                             fontWeight: FontWeight.w600,
                             color: AppColors.primary,
@@ -790,8 +857,8 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                   controller: _emailCtrl,
                   keyboardType: TextInputType.emailAddress,
                   validator: AppValidators.email,
-                  decoration: const InputDecoration(
-                    labelText: 'Email Address *',
+                  decoration: InputDecoration(
+                    labelText: AppLocalizations.tr('Email Address *'),
                     prefixIcon: Icon(Icons.mail_outline_rounded, size: 20),
                   ),
                 ),
@@ -803,7 +870,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                       onTap: () async {
                         final picked = await showCountryPickerSheet(
                           context: context,
-                          title: 'Select Phone Dial Code',
+                          title: AppLocalizations.tr('Select Phone Dial Code'),
                           selectedIso2: _phoneCountryIso2,
                           showDialCode: true,
                         );
@@ -814,24 +881,29 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                           });
                         }
                       },
-                      borderRadius: BorderRadius.circular(AppSpacing.radiusInput),
+                      borderRadius:
+                          BorderRadius.circular(AppSpacing.radiusInput),
                       child: Container(
                         height: 54,
                         padding: const EdgeInsets.symmetric(horizontal: 12),
                         decoration: BoxDecoration(
                           color: AppColors.surface,
-                          borderRadius: BorderRadius.circular(AppSpacing.radiusInput),
+                          borderRadius:
+                              BorderRadius.circular(AppSpacing.radiusInput),
                           border: Border.all(color: AppColors.border),
                         ),
                         child: Row(
                           children: [
-                            CircularCountryFlag(isoCode: phoneCountry.iso2, size: 24),
+                            CircularCountryFlag(
+                                isoCode: phoneCountry.iso2, size: 24),
                             const SizedBox(width: 8),
                             Text(
                               phoneCountry.dialCode,
-                              style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
+                              style: const TextStyle(
+                                  fontWeight: FontWeight.w700, fontSize: 14),
                             ),
-                            const Icon(Icons.keyboard_arrow_down_rounded, size: 18),
+                            const Icon(Icons.keyboard_arrow_down_rounded,
+                                size: 18),
                           ],
                         ),
                       ),
@@ -842,8 +914,8 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                         controller: _phoneCtrl,
                         keyboardType: TextInputType.phone,
                         validator: AppValidators.phone,
-                        decoration: const InputDecoration(
-                          labelText: 'Phone Number *',
+                        decoration: InputDecoration(
+                          labelText: AppLocalizations.tr('Phone Number *'),
                           hintText: '700 123 456',
                         ),
                       ),
@@ -865,9 +937,10 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    const Text(
-                      'Residential Address',
-                      style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800),
+                    Text(
+                      AppLocalizations.tr('Residential Address'),
+                      style:
+                          TextStyle(fontSize: 19, fontWeight: FontWeight.w800),
                     ),
                     Row(
                       children: [
@@ -875,7 +948,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                         const SizedBox(width: 6),
                         Text(
                           _residenceIso2,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontWeight: FontWeight.w700,
                             fontSize: 12,
                             color: AppColors.textSecondary,
@@ -886,11 +959,74 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                   ],
                 ),
                 const SizedBox(height: 16),
+                if (_residenceIso2 == 'AF' || _hasForeignResidence) ...[
+                  AnimatedSwitcher(
+                    duration: const Duration(milliseconds: 260),
+                    child: _hasForeignResidence
+                        ? Column(
+                            key: const ValueKey('foreign-residence'),
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              SafiClayContainer(
+                                radius: 16,
+                                color: AppColors.softBlueSurface,
+                                child: Row(
+                                  children: [
+                                    Icon(Icons.public_rounded,
+                                        color: AppColors.primary),
+                                    const SizedBox(width: 10),
+                                    Expanded(
+                                      child: Text(
+                                        '${AppLocalizations.tr('Legal residence')}: ${WorldCountries.byIso2(_residenceIso2).name}',
+                                        style: const TextStyle(
+                                            fontWeight: FontWeight.w700),
+                                      ),
+                                    ),
+                                    IconButton(
+                                      tooltip: AppLocalizations.tr('Change country'),
+                                      onPressed: _selectForeignResidence,
+                                      icon: const Icon(Icons.edit_outlined),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              const SizedBox(height: 8),
+                              Text(
+                                AppLocalizations.tr('Country eligibility is subject to card issuer requirements and document review.'),
+                                style: TextStyle(
+                                    fontSize: 11,
+                                    color: AppColors.textSecondary),
+                              ),
+                              TextButton.icon(
+                                onPressed: () => setState(() {
+                                  _hasForeignResidence = false;
+                                  _residenceIso2 = 'AF';
+                                }),
+                                icon: const Icon(Icons.location_on_outlined,
+                                    size: 18),
+                                label: Text(AppLocalizations.tr('Use my Afghanistan address')),
+                              ),
+                            ],
+                          )
+                        : SizedBox(
+                            key: const ValueKey('afghanistan-residence'),
+                            width: double.infinity,
+                            child: OutlinedButton.icon(
+                              onPressed: _selectForeignResidence,
+                              icon: const Icon(Icons.flight_takeoff_rounded),
+                              label: Text(
+                                  AppLocalizations.tr('I have legal residence in another country')),
+                            ),
+                          ),
+                  ),
+                  const SizedBox(height: 14),
+                ],
                 TextFormField(
                   controller: _resStreetCtrl,
-                  validator: (v) => AppValidators.requiredField(v, label: 'Street address'),
-                  decoration: const InputDecoration(
-                    labelText: 'Street Address *',
+                  validator: (v) =>
+                      AppValidators.requiredField(v, label: AppLocalizations.tr('Street address')),
+                  decoration: InputDecoration(
+                    labelText: AppLocalizations.tr('Street Address *'),
                     prefixIcon: Icon(Icons.home_outlined, size: 20),
                   ),
                 ),
@@ -900,15 +1036,17 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                     Expanded(
                       child: TextFormField(
                         controller: _resCityCtrl,
-                        validator: (v) => AppValidators.requiredField(v, label: 'City'),
-                        decoration: const InputDecoration(labelText: 'City *'),
+                        validator: (v) =>
+                            AppValidators.requiredField(v, label: AppLocalizations.tr('City')),
+                        decoration: InputDecoration(labelText: AppLocalizations.tr('City *')),
                       ),
                     ),
                     const SizedBox(width: 12),
                     Expanded(
                       child: TextFormField(
                         controller: _resStateCtrl,
-                        decoration: const InputDecoration(labelText: 'State / Province'),
+                        decoration: InputDecoration(
+                            labelText: AppLocalizations.tr('State / Province')),
                       ),
                     ),
                   ],
@@ -916,21 +1054,23 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                 const SizedBox(height: 14),
                 TextFormField(
                   controller: _resPostalCtrl,
-                  decoration: const InputDecoration(
-                    labelText: 'Postal / ZIP Code',
-                    prefixIcon: Icon(Icons.markunread_mailbox_outlined, size: 20),
+                  decoration: InputDecoration(
+                    labelText: AppLocalizations.tr('Postal / ZIP Code'),
+                    prefixIcon:
+                        Icon(Icons.markunread_mailbox_outlined, size: 20),
                   ),
                 ),
                 const Divider(height: 28),
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
                   activeThumbColor: AppColors.primary,
-                  title: const Text(
-                    'Billing address same as residential',
+                  title: Text(
+                    AppLocalizations.tr('Billing address same as residential'),
                     style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
                   ),
                   value: _billingSameAsResidential,
-                  onChanged: (v) => setState(() => _billingSameAsResidential = v),
+                  onChanged: (v) =>
+                      setState(() => _billingSameAsResidential = v),
                 ),
                 if (!_billingSameAsResidential) ...[
                   const SizedBox(height: 12),
@@ -938,8 +1078,10 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                     controller: _billStreetCtrl,
                     validator: (v) => _billingSameAsResidential
                         ? null
-                        : AppValidators.requiredField(v, label: 'Billing street'),
-                    decoration: const InputDecoration(labelText: 'Billing Street Address *'),
+                        : AppValidators.requiredField(v,
+                            label: AppLocalizations.tr('Billing street')),
+                    decoration: InputDecoration(
+                        labelText: AppLocalizations.tr('Billing Street Address *')),
                   ),
                   const SizedBox(height: 12),
                   Row(
@@ -949,15 +1091,18 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                           controller: _billCityCtrl,
                           validator: (v) => _billingSameAsResidential
                               ? null
-                              : AppValidators.requiredField(v, label: 'Billing city'),
-                          decoration: const InputDecoration(labelText: 'Billing City *'),
+                              : AppValidators.requiredField(v,
+                                  label: AppLocalizations.tr('Billing city')),
+                          decoration: InputDecoration(
+                              labelText: AppLocalizations.tr('Billing City *')),
                         ),
                       ),
                       const SizedBox(width: 12),
                       Expanded(
                         child: TextFormField(
                           controller: _billPostalCtrl,
-                          decoration: const InputDecoration(labelText: 'Billing Postal'),
+                          decoration: InputDecoration(
+                              labelText: AppLocalizations.tr('Billing Postal')),
                         ),
                       ),
                     ],
@@ -975,69 +1120,88 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const Text(
-                  'Financial & Document Profile',
+                Text(
+                  AppLocalizations.tr('Financial & Document Profile'),
                   style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800),
                 ),
                 const SizedBox(height: 4),
-                const Text(
-                  'Required for international card compliance & account profiling.',
-                  style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
+                Text(
+                  AppLocalizations.tr('Required for international card compliance & account profiling.'),
+                  style:
+                      TextStyle(fontSize: 12, color: AppColors.textSecondary),
                 ),
                 const SizedBox(height: 18),
                 TextFormField(
                   controller: _occupationCtrl,
-                  validator: (v) => AppValidators.requiredField(v, label: 'Occupation'),
-                  decoration: const InputDecoration(
-                    labelText: 'Occupation / Profession *',
-                    hintText: 'e.g. Software Engineer, Business Owner',
+                  validator: (v) =>
+                      AppValidators.requiredField(v, label: AppLocalizations.tr('Occupation')),
+                  decoration: InputDecoration(
+                    labelText: AppLocalizations.tr('Occupation / Profession *'),
+                    hintText: AppLocalizations.tr('e.g. Software Engineer, Business Owner'),
                     prefixIcon: Icon(Icons.work_outline_rounded, size: 20),
                   ),
                 ),
                 const SizedBox(height: 14),
                 DropdownButtonFormField<String>(
                   initialValue: _incomeRange,
-                  decoration: const InputDecoration(
-                    labelText: 'Estimated Annual Income Range *',
+                  decoration: InputDecoration(
+                    labelText: AppLocalizations.tr('Estimated Annual Income Range *'),
                     prefixIcon: Icon(Icons.payments_outlined, size: 20),
                   ),
-                  items: const [
-                    DropdownMenuItem(value: 'Under \$10,000', child: Text('Under \$10,000')),
-                    DropdownMenuItem(value: '\$10,000 - \$25,000', child: Text('\$10,000 – \$25,000')),
-                    DropdownMenuItem(value: '\$25,000 - \$50,000', child: Text('\$25,000 – \$50,000')),
-                    DropdownMenuItem(value: '\$50,000 - \$100,000', child: Text('\$50,000 – \$100,000')),
-                    DropdownMenuItem(value: '\$100,000+', child: Text('\$100,000+')),
+                  items: [
+                    DropdownMenuItem(
+                        value: 'Under \$10,000',
+                        child: Text(AppLocalizations.tr('Under \$10,000'))),
+                    const DropdownMenuItem(
+                        value: '\$10,000 - \$25,000',
+                        child: Text('\$10,000 – \$25,000')),
+                    const DropdownMenuItem(
+                        value: '\$25,000 - \$50,000',
+                        child: Text('\$25,000 – \$50,000')),
+                    const DropdownMenuItem(
+                        value: '\$50,000 - \$100,000',
+                        child: Text('\$50,000 – \$100,000')),
+                    const DropdownMenuItem(
+                        value: '\$100,000+', child: Text('\$100,000+')),
                   ],
-                  onChanged: (v) => setState(() => _incomeRange = v ?? _incomeRange),
+                  onChanged: (v) =>
+                      setState(() => _incomeRange = v ?? _incomeRange),
                 ),
                 const SizedBox(height: 14),
                 DropdownButtonFormField<String>(
                   initialValue: _idType,
-                  decoration: const InputDecoration(
-                    labelText: 'Primary Identity Document Type *',
+                  decoration: InputDecoration(
+                    labelText: AppLocalizations.tr('Primary Identity Document Type *'),
                     prefixIcon: Icon(Icons.badge_outlined, size: 20),
                   ),
-                  items: const [
-                    DropdownMenuItem(value: 'PASSPORT', child: Text('International Passport')),
-                    DropdownMenuItem(value: 'RESIDENCE_PERMIT', child: Text('Residence Permit')),
-                    DropdownMenuItem(value: 'NATIONAL_ID', child: Text('National ID / Tazkira')),
+                  items: [
+                    DropdownMenuItem(
+                        value: 'PASSPORT',
+                        child: Text(AppLocalizations.tr('International Passport'))),
+                    DropdownMenuItem(
+                        value: 'RESIDENCE_PERMIT',
+                        child: Text(AppLocalizations.tr('Residence Permit'))),
+                    DropdownMenuItem(
+                        value: 'NATIONAL_ID',
+                        child: Text(AppLocalizations.tr('National ID / Tazkira'))),
                   ],
                   onChanged: (v) => setState(() => _idType = v ?? 'PASSPORT'),
                 ),
                 const SizedBox(height: 14),
                 TextFormField(
                   controller: _docNumberCtrl,
-                  validator: (v) => AppValidators.requiredField(v, label: 'Document number'),
-                  decoration: const InputDecoration(
-                    labelText: 'Passport / ID Number *',
+                  validator: (v) =>
+                      AppValidators.requiredField(v, label: AppLocalizations.tr('Document number')),
+                  decoration: InputDecoration(
+                    labelText: AppLocalizations.tr('Passport / ID Number *'),
                     prefixIcon: Icon(Icons.numbers_rounded, size: 20),
                   ),
                 ),
                 const SizedBox(height: 14),
                 TextFormField(
                   controller: _personalNumberCtrl,
-                  decoration: const InputDecoration(
-                    labelText: 'Personal / Tazkira Number (Optional)',
+                  decoration: InputDecoration(
+                    labelText: AppLocalizations.tr('Personal / Tazkira Number (Optional)'),
                     prefixIcon: Icon(Icons.fingerprint_rounded, size: 20),
                   ),
                 ),
@@ -1054,7 +1218,8 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                           first: DateTime(1990, 1, 1),
                           last: DateTime.now(),
                         ),
-                        decoration: const InputDecoration(labelText: 'Issue Date'),
+                        decoration:
+                            InputDecoration(labelText: AppLocalizations.tr('Issue Date')),
                       ),
                     ),
                     const SizedBox(width: 12),
@@ -1068,7 +1233,8 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                           first: DateTime.now(),
                           last: DateTime(2050, 1, 1),
                         ),
-                        decoration: const InputDecoration(labelText: 'Expiry Date'),
+                        decoration: InputDecoration(
+                            labelText: AppLocalizations.tr('Expiry Date')),
                       ),
                     ),
                   ],
@@ -1076,8 +1242,8 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                 const SizedBox(height: 14),
                 TextFormField(
                   controller: _referralCtrl,
-                  decoration: const InputDecoration(
-                    labelText: 'Referral Code (Optional)',
+                  decoration: InputDecoration(
+                    labelText: AppLocalizations.tr('Referral Code (Optional)'),
                     prefixIcon: Icon(Icons.card_giftcard_rounded, size: 20),
                   ),
                 ),
@@ -1093,14 +1259,15 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const Text(
-                  'Secure Your Account',
+                Text(
+                  AppLocalizations.tr('Secure Your Account'),
                   style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800),
                 ),
                 const SizedBox(height: 4),
-                const Text(
-                  'Create a strong password with at least 8 characters, uppercase, numbers, and symbols.',
-                  style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
+                Text(
+                  AppLocalizations.tr('Create a strong password with at least 8 characters, uppercase, numbers, and symbols.'),
+                  style:
+                      TextStyle(fontSize: 12, color: AppColors.textSecondary),
                 ),
                 const SizedBox(height: 18),
                 TextFormField(
@@ -1109,14 +1276,18 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                   onChanged: (_) => setState(() {}),
                   validator: AppValidators.password,
                   decoration: InputDecoration(
-                    labelText: 'Password *',
-                    prefixIcon: const Icon(Icons.lock_outline_rounded, size: 20),
+                    labelText: AppLocalizations.tr('Password *'),
+                    prefixIcon:
+                        const Icon(Icons.lock_outline_rounded, size: 20),
                     suffixIcon: IconButton(
                       icon: Icon(
-                        _obscurePass ? Icons.visibility_outlined : Icons.visibility_off_outlined,
+                        _obscurePass
+                            ? Icons.visibility_outlined
+                            : Icons.visibility_off_outlined,
                         size: 20,
                       ),
-                      onPressed: () => setState(() => _obscurePass = !_obscurePass),
+                      onPressed: () =>
+                          setState(() => _obscurePass = !_obscurePass),
                     ),
                   ),
                 ),
@@ -1126,10 +1297,14 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                     final strength = _passwordStrength(_passwordCtrl.text);
                     final color = strength < 0.45
                         ? AppColors.error
-                        : (strength < 0.8 ? AppColors.warning : AppColors.success);
+                        : (strength < 0.8
+                            ? AppColors.warning
+                            : AppColors.success);
                     final label = strength < 0.45
-                        ? 'Weak'
-                        : (strength < 0.8 ? 'Good' : 'Strong');
+                        ? AppLocalizations.tr('Weak')
+                        : (strength < 0.8
+                            ? AppLocalizations.tr('Good')
+                            : AppLocalizations.tr('Strong'));
                     return Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
@@ -1144,7 +1319,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                         ),
                         const SizedBox(height: 4),
                         Text(
-                          'Password strength: $label',
+                          '${AppLocalizations.tr('Password strength')}: $label',
                           style: TextStyle(
                             fontSize: 11,
                             fontWeight: FontWeight.w700,
@@ -1161,25 +1336,30 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                   obscureText: _obscureConfirm,
                   validator: (v) {
                     if (v != _passwordCtrl.text) {
-                      return 'Passwords do not match';
+                      return AppLocalizations.tr('Passwords do not match');
                     }
                     return null;
                   },
                   decoration: InputDecoration(
-                    labelText: 'Confirm Password *',
-                    prefixIcon: const Icon(Icons.lock_outline_rounded, size: 20),
+                    labelText: AppLocalizations.tr('Confirm Password *'),
+                    prefixIcon:
+                        const Icon(Icons.lock_outline_rounded, size: 20),
                     suffixIcon: IconButton(
                       icon: Icon(
-                        _obscureConfirm ? Icons.visibility_outlined : Icons.visibility_off_outlined,
+                        _obscureConfirm
+                            ? Icons.visibility_outlined
+                            : Icons.visibility_off_outlined,
                         size: 20,
                       ),
-                      onPressed: () => setState(() => _obscureConfirm = !_obscureConfirm),
+                      onPressed: () =>
+                          setState(() => _obscureConfirm = !_obscureConfirm),
                     ),
                   ),
                 ),
                 const SizedBox(height: 18),
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                   decoration: BoxDecoration(
                     color: AppColors.background,
                     borderRadius: BorderRadius.circular(14),
@@ -1190,10 +1370,14 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                     activeColor: AppColors.primary,
                     contentPadding: EdgeInsets.zero,
                     controlAffinity: ListTileControlAffinity.leading,
-                    onChanged: (v) => setState(() => _acceptedTerms = v ?? false),
-                    title: const Text(
-                      'I confirm all details are accurate and accept SafiPay Terms & Conditions, Cardholder Policy, and Privacy Policy.',
-                      style: TextStyle(fontSize: 12, color: AppColors.textSecondary, height: 1.4),
+                    onChanged: (v) =>
+                        setState(() => _acceptedTerms = v ?? false),
+                    title: Text(
+                      AppLocalizations.tr('I confirm all details are accurate and accept SafiPay Terms & Conditions, Cardholder Policy, and Privacy Policy.'),
+                      style: TextStyle(
+                          fontSize: 12,
+                          color: AppColors.textSecondary,
+                          height: 1.4),
                     ),
                   ),
                 ),

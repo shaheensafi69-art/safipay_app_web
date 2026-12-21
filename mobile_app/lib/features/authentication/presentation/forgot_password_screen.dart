@@ -18,6 +18,7 @@ import '../../../shared/widgets/desktop_auth_shell.dart';
 import '../../../shared/widgets/safipay_components.dart';
 import '../../../shared/widgets/safipay_illustrations.dart';
 
+import '../../../app/localization/app_localizations.dart';
 class ForgotPasswordScreen extends ConsumerStatefulWidget {
   const ForgotPasswordScreen({super.key});
 
@@ -189,8 +190,8 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
                     ),
                   ),
                   const SizedBox(height: 28),
-                  const Text(
-                    'Password Updated & Signed In',
+                  Text(
+                    AppLocalizations.tr('Password Updated & Signed In'),
                     textAlign: TextAlign.center,
                     style: TextStyle(
                       fontSize: 24,
@@ -199,13 +200,13 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
                     ),
                   ),
                   const SizedBox(height: 10),
-                  const Text(
-                    'Signing you into your SafiPay account automatically...',
+                  Text(
+                    AppLocalizations.tr('Signing you into your SafiPay account automatically...'),
                     textAlign: TextAlign.center,
                     style: TextStyle(fontSize: 14, color: AppColors.textSecondary, height: 1.5),
                   ),
                   const SizedBox(height: 26),
-                  const Center(child: CircularProgressIndicator(color: AppColors.primary)),
+                  Center(child: CircularProgressIndicator(color: AppColors.primary)),
                 ],
               ),
             ),
@@ -234,17 +235,21 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
           const SizedBox(height: 22),
         ],
         Text(
-          _step == 0 ? 'Forgot Password?' : 'Enter Code & New Password',
-          textAlign: isDesktopViewport(context) ? TextAlign.left : TextAlign.center,
+          AppLocalizations.tr(
+              _step == 0 ? 'Forgot Password?' : 'Enter Code & New Password'),
+          textAlign:
+              isDesktopViewport(context) ? TextAlign.start : TextAlign.center,
           style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w800),
         ),
         const SizedBox(height: 8),
         Text(
           _step == 0
-              ? 'Enter your registered email address and we will send a 6-digit verification code.'
-              : 'Enter the 6-digit code sent to ${_emailCtrl.text.trim()} and choose your new password to log in automatically.',
-          textAlign: isDesktopViewport(context) ? TextAlign.left : TextAlign.center,
-          style: const TextStyle(fontSize: 13, color: AppColors.textSecondary, height: 1.45),
+              ? AppLocalizations.tr(
+                  'Enter your registered email address and we will send a 6-digit verification code.')
+              : '${AppLocalizations.tr('Enter the 6-digit code sent to')} ${_emailCtrl.text.trim()} ${AppLocalizations.tr('and choose your new password to log in automatically.')}',
+          textAlign:
+              isDesktopViewport(context) ? TextAlign.start : TextAlign.center,
+          style: TextStyle(fontSize: 13, color: AppColors.textSecondary, height: 1.45),
         ),
         const SizedBox(height: 22),
 
@@ -264,15 +269,15 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
                       TextField(
                         controller: _emailCtrl,
                         keyboardType: TextInputType.emailAddress,
-                        decoration: const InputDecoration(
-                          labelText: 'Registered Email Address',
+                        decoration: InputDecoration(
+                          labelText: AppLocalizations.tr('Registered Email Address'),
                           hintText: 'you@safipay.net',
                           prefixIcon: Icon(Icons.mail_outline_rounded, size: 20),
                         ),
                       ),
                       const SizedBox(height: 20),
                       SafiClayButton(
-                        label: 'Send Recovery Code',
+                        label: AppLocalizations.tr('Send Recovery Code'),
                         icon: Icons.send_rounded,
                         isLoading: _isLoading,
                         onPressed: _sendRecoveryCode,
@@ -285,8 +290,8 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      const Text(
-                        '6-Digit Email Code',
+                      Text(
+                        AppLocalizations.tr('6-Digit Email Code'),
                         style: TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w700,
@@ -330,7 +335,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
                         controller: _newPassCtrl,
                         obscureText: _obscurePass,
                         decoration: InputDecoration(
-                          labelText: 'New Password',
+                          labelText: AppLocalizations.tr('New Password'),
                           prefixIcon: const Icon(Icons.lock_outline_rounded, size: 20),
                           suffixIcon: IconButton(
                             icon: Icon(
@@ -347,14 +352,14 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
                       TextField(
                         controller: _confirmPassCtrl,
                         obscureText: _obscurePass,
-                        decoration: const InputDecoration(
-                          labelText: 'Confirm New Password',
+                        decoration: InputDecoration(
+                          labelText: AppLocalizations.tr('Confirm New Password'),
                           prefixIcon: Icon(Icons.lock_outline_rounded, size: 20),
                         ),
                       ),
                       const SizedBox(height: 20),
                       SafiClayButton(
-                        label: 'Update Password & Log In',
+                        label: AppLocalizations.tr('Update Password & Log In'),
                         icon: Icons.check_circle_outline_rounded,
                         isLoading: _isLoading,
                         onPressed: _verifyResetAndAutoLogin,
@@ -383,20 +388,20 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
 
     if (isDesktopViewport(context)) {
       return DesktopAuthSplitShell(
-        badge: 'ACCOUNT RECOVERY',
+        badge: AppLocalizations.tr('ACCOUNT RECOVERY'),
         headline: 'Restore access\nin seconds.',
         subtitle:
-            'We verify your registered email with a time-limited 6-digit recovery token and keep your PIN and biometric lock safely intact.',
-        highlights: const [
+            AppLocalizations.tr('We verify your registered email with a time-limited 6-digit recovery token and keep your PIN and biometric lock safely intact.'),
+        highlights: [
           DesktopTrustItem(
             icon: Icons.mark_email_read_outlined,
-            title: '6-Digit Email OTP',
-            subtitle: 'Single-use encrypted code delivered via SafiPay SMTP.',
+            title: AppLocalizations.tr('6-Digit Email OTP'),
+            subtitle: AppLocalizations.tr('Single-use encrypted code delivered via SafiPay SMTP.'),
           ),
           DesktopTrustItem(
             icon: Icons.lock_reset_rounded,
-            title: 'Instant Password Reset',
-            subtitle: 'Update credentials and re-enter your vault seamlessly.',
+            title: AppLocalizations.tr('Instant Password Reset'),
+            subtitle: AppLocalizations.tr('Update credentials and re-enter your vault seamlessly.'),
           ),
         ],
         backLabel: _step == 1 ? 'Change Email' : 'Back to Login',
@@ -430,12 +435,12 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
             }
           },
         ),
-        title: const Row(
+        title: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
             SafiPayBrandMark(size: 24, showContainer: false),
             SizedBox(width: 8),
-            Text('Reset Password'),
+            Flexible(child: Text(AppLocalizations.tr('Reset Password'))),
           ],
         ),
       ),

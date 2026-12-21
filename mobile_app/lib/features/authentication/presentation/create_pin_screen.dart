@@ -4,11 +4,13 @@
 // ==============================================================================
 
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
 import 'package:go_router/go_router.dart';
 import '../../../app/theme/app_theme.dart';
 import '../../../core/security/app_security.dart';
 import '../../../shared/widgets/safipay_components.dart';
 
+import '../../../app/localization/app_localizations.dart';
 class CreatePinScreen extends StatefulWidget {
   const CreatePinScreen({super.key});
 
@@ -70,7 +72,7 @@ class _CreatePinScreenState extends State<CreatePinScreen> {
     AppSecurity.markSessionUnlocked();
     final bioRecorded = await AppSecurity.hasBiometricChoiceRecorded();
     if (!mounted) return;
-    if (bioRecorded) {
+    if (kIsWeb || bioRecorded) {
       context.go(AppSecurity.consumePendingDeepLink() ?? '/home');
     } else {
       context.go('/security/biometric');
@@ -82,7 +84,7 @@ class _CreatePinScreenState extends State<CreatePinScreen> {
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
-        title: Text(_confirming ? 'Confirm PIN' : 'Create PIN'),
+        title: Text(AppLocalizations.tr(_confirming ? 'Confirm PIN' : 'Create PIN')),
       ),
       body: SafeArea(
         child: Padding(
@@ -100,7 +102,7 @@ class _CreatePinScreenState extends State<CreatePinScreen> {
                       color: AppColors.secondarySurface,
                       borderRadius: BorderRadius.circular(18),
                     ),
-                    child: const Icon(
+                    child: Icon(
                       Icons.pin_outlined,
                       size: 30,
                       color: AppColors.primary,
@@ -108,19 +110,22 @@ class _CreatePinScreenState extends State<CreatePinScreen> {
                   ),
                   const SizedBox(height: 20),
                   Text(
-                    _confirming ? 'Confirm Your 6-Digit PIN' : 'Create a 6-Digit Security PIN',
+                    _confirming
+                        ? 'Confirm Your 6-Digit PIN'
+                        : 'Create a 6-Digit Security PIN',
                     textAlign: TextAlign.center,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 22,
                       fontWeight: FontWeight.w800,
                       color: AppColors.textPrimary,
                     ),
                   ),
                   const SizedBox(height: 8),
-                  const Text(
-                    'Required for unlocking SafiPay, revealing card numbers, and authorizing transfers.',
+                  Text(
+                    AppLocalizations.tr('Required for unlocking SafiPay, revealing card numbers, and authorizing transfers.'),
                     textAlign: TextAlign.center,
-                    style: TextStyle(fontSize: 13, color: AppColors.textSecondary),
+                    style:
+                        TextStyle(fontSize: 13, color: AppColors.textSecondary),
                   ),
                   if (_error != null) ...[
                     const SizedBox(height: 18),

@@ -6,6 +6,7 @@
 // ==============================================================================
 
 import 'package:flutter/material.dart';
+import '../../app/localization/app_localizations.dart';
 import '../../app/theme/app_theme.dart';
 import 'safipay_illustrations.dart';
 
@@ -63,27 +64,25 @@ class DesktopAuthSplitShell extends StatelessWidget {
       backgroundColor: AppColors.background,
       body: Row(
         children: [
-          // Left Column: Deep Emerald Brand & Security Showcase Panel
+          // Left Column: Brand & Security Showcase Panel (Emerald in Light, Midnight Obsidian in Dark)
           Container(
             width: leftWidth,
             height: double.infinity,
-            decoration: const BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [
-                  Color(0xFF1A473F),
-                  Color(0xFF143630),
-                  Color(0xFF0D2521),
-                ],
-              ),
+            decoration: BoxDecoration(
+              gradient: AppColors.heroShowcaseGradient,
+              border: AppColors.isDark
+                  ? BorderDirectional(
+                      end: BorderSide(
+                        color: AppColors.darkAccentPrimary.withValues(alpha: 0.18),
+                      ),
+                    )
+                  : null,
             ),
             child: Stack(
               children: [
-                // Subtle radial Emerald Clay highlights
-                Positioned(
+                PositionedDirectional(
                   top: -90,
-                  right: -70,
+                  end: -70,
                   child: Container(
                     width: 280,
                     height: 280,
@@ -91,16 +90,16 @@ class DesktopAuthSplitShell extends StatelessWidget {
                       shape: BoxShape.circle,
                       gradient: RadialGradient(
                         colors: [
-                          AppColors.primary.withValues(alpha: 0.32),
+                          AppColors.primary.withValues(alpha: 0.30),
                           AppColors.primary.withValues(alpha: 0.0),
                         ],
                       ),
                     ),
                   ),
                 ),
-                Positioned(
+                PositionedDirectional(
                   bottom: -110,
-                  left: -80,
+                  start: -80,
                   child: Container(
                     width: 320,
                     height: 320,
@@ -108,7 +107,10 @@ class DesktopAuthSplitShell extends StatelessWidget {
                       shape: BoxShape.circle,
                       gradient: RadialGradient(
                         colors: [
-                          const Color(0xFF34D399).withValues(alpha: 0.16),
+                          (AppColors.isDark
+                                  ? AppColors.darkAccentBright
+                                  : const Color(0xFF34D399))
+                              .withValues(alpha: 0.15),
                           Colors.transparent,
                         ],
                       ),
@@ -153,9 +155,9 @@ class DesktopAuthSplitShell extends StatelessWidget {
                                   Column(
                                     crossAxisAlignment: CrossAxisAlignment.start,
                                     children: [
-                                      const Text(
-                                        'SafiPay',
-                                        style: TextStyle(
+                                      Text(
+                                        context.t('appName'),
+                                        style: const TextStyle(
                                           fontSize: 20,
                                           fontWeight: FontWeight.w900,
                                           color: Colors.white,
@@ -163,7 +165,7 @@ class DesktopAuthSplitShell extends StatelessWidget {
                                         ),
                                       ),
                                       Text(
-                                        'SAFI INTERNATIONAL CAPITAL LTD',
+                                        AppLocalizations.tr('SAFI INTERNATIONAL CAPITAL LTD'),
                                         style: TextStyle(
                                           fontSize: 9.5,
                                           fontWeight: FontWeight.w700,
@@ -190,11 +192,13 @@ class DesktopAuthSplitShell extends StatelessWidget {
                                   ),
                                 ),
                                 child: Text(
-                                  badge,
-                                  style: const TextStyle(
+                                  context.tr(badge),
+                                  style: TextStyle(
                                     fontSize: 10.5,
                                     fontWeight: FontWeight.w800,
-                                    color: Color(0xFF7BE3CA),
+                                    color: AppColors.isDark
+                                        ? AppColors.darkAccentBright
+                                        : const Color(0xFF7BE3CA),
                                     letterSpacing: 0.7,
                                   ),
                                 ),
@@ -202,7 +206,7 @@ class DesktopAuthSplitShell extends StatelessWidget {
                               const SizedBox(height: 16),
 
                               Text(
-                                headline,
+                                context.tr(headline),
                                 style: const TextStyle(
                                   fontSize: 32,
                                   fontWeight: FontWeight.w900,
@@ -213,7 +217,7 @@ class DesktopAuthSplitShell extends StatelessWidget {
                               ),
                               const SizedBox(height: 10),
                               Text(
-                                subtitle,
+                                context.tr(subtitle),
                                 style: TextStyle(
                                   fontSize: 13.5,
                                   color: Colors.white.withValues(alpha: 0.76),
@@ -252,7 +256,9 @@ class DesktopAuthSplitShell extends StatelessWidget {
                                             child: Icon(
                                               h.icon,
                                               size: 18,
-                                              color: const Color(0xFF7BE3CA),
+                                              color: AppColors.isDark
+                                                  ? AppColors.darkAccentBright
+                                                  : const Color(0xFF7BE3CA),
                                             ),
                                           ),
                                           const SizedBox(width: 12),
@@ -261,7 +267,7 @@ class DesktopAuthSplitShell extends StatelessWidget {
                                               crossAxisAlignment: CrossAxisAlignment.start,
                                               children: [
                                                 Text(
-                                                  h.title,
+                                                  context.tr(h.title),
                                                   style: const TextStyle(
                                                     fontSize: 13,
                                                     fontWeight: FontWeight.w800,
@@ -270,7 +276,7 @@ class DesktopAuthSplitShell extends StatelessWidget {
                                                 ),
                                                 const SizedBox(height: 2),
                                                 Text(
-                                                  h.subtitle,
+                                                  context.tr(h.subtitle),
                                                   style: TextStyle(
                                                     fontSize: 11.5,
                                                     color: Colors.white.withValues(alpha: 0.68),
@@ -292,15 +298,18 @@ class DesktopAuthSplitShell extends StatelessWidget {
                           // Bottom Compliance Strip
                           Row(
                             children: [
-                              const Icon(
+                              Icon(
                                 Icons.verified_user_outlined,
                                 size: 15,
-                                color: Color(0xFF7BE3CA),
+                                color: AppColors.isDark
+                                    ? AppColors.darkAccentBright
+                                    : const Color(0xFF7BE3CA),
                               ),
                               const SizedBox(width: 8),
                               Expanded(
                                 child: Text(
-                                  'UK Reg. Co. No. 17063286 • Encrypted KYC & Double-Entry Ledger',
+                                  context.tr(
+                                      'UK Reg. Co. No. 17063286 • Encrypted KYC & Double-Entry Ledger'),
                                   style: TextStyle(
                                     fontSize: 11,
                                     fontWeight: FontWeight.w600,
@@ -337,7 +346,7 @@ class DesktopAuthSplitShell extends StatelessWidget {
                               onPressed: onBack,
                               icon: const Icon(Icons.arrow_back_rounded, size: 18),
                               label: Text(
-                                backLabel,
+                                context.tr(backLabel),
                                 style: const TextStyle(
                                   fontWeight: FontWeight.w700,
                                   fontSize: 13,
@@ -352,7 +361,7 @@ class DesktopAuthSplitShell extends StatelessWidget {
                                 ),
                                 shape: RoundedRectangleBorder(
                                   borderRadius: BorderRadius.circular(14),
-                                  side: const BorderSide(color: AppColors.border),
+                                  side: BorderSide(color: AppColors.border),
                                 ),
                               ),
                             )
@@ -390,13 +399,20 @@ class DesktopEmeraldVisaPreview extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        gradient: const LinearGradient(
+        gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [Color(0xFF2EA08A), Color(0xFF174F45)],
+          colors: AppColors.isDark
+              ? const [Color(0xFF102428), Color(0xFF0A1118)]
+              : const [Color(0xFF2EA08A), Color(0xFF174F45)],
         ),
         borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.25), width: 1.2),
+        border: Border.all(
+          color: AppColors.isDark
+              ? AppColors.darkAccentBright.withValues(alpha: 0.34)
+              : Colors.white.withValues(alpha: 0.25),
+          width: 1.2,
+        ),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: 0.25),
@@ -420,8 +436,8 @@ class DesktopEmeraldVisaPreview extends StatelessWidget {
                     color: Colors.white,
                   ),
                   const SizedBox(width: 8),
-                  const Text(
-                    'SafiPay Platinum',
+                  Text(
+                    AppLocalizations.tr('SafiPay Platinum'),
                     style: TextStyle(
                       fontSize: 12.5,
                       fontWeight: FontWeight.w800,
@@ -436,8 +452,8 @@ class DesktopEmeraldVisaPreview extends StatelessWidget {
                   color: Colors.white.withValues(alpha: 0.16),
                   borderRadius: BorderRadius.circular(12),
                 ),
-                child: const Text(
-                  'VISA VIRTUAL',
+                child: Text(
+                  AppLocalizations.tr('VISA VIRTUAL'),
                   style: TextStyle(
                     fontSize: 10,
                     fontWeight: FontWeight.w900,
@@ -472,7 +488,7 @@ class DesktopEmeraldVisaPreview extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'FUNDING RAIL',
+                      AppLocalizations.tr('FUNDING RAIL'),
                       style: TextStyle(
                         fontSize: 9,
                         fontWeight: FontWeight.w700,

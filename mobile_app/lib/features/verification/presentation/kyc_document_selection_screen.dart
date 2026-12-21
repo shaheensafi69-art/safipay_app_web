@@ -6,7 +6,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:intl/intl.dart';
 import '../../../app/theme/app_theme.dart';
 import '../../../shared/models/country_data.dart';
 import '../../../shared/services/app_providers.dart';
@@ -14,6 +13,7 @@ import '../../../shared/widgets/country_picker.dart';
 import '../../../shared/widgets/safipay_components.dart';
 import '../../../shared/widgets/safipay_illustrations.dart';
 
+import '../../../app/localization/app_localizations.dart';
 class KycDocumentSelectionScreen extends ConsumerStatefulWidget {
   const KycDocumentSelectionScreen({super.key});
 
@@ -36,29 +36,37 @@ class _KycDocumentSelectionScreenState
   void initState() {
     super.initState();
     final draft = ref.read(kycDraftProvider);
-    _docType = draft.documentType;
-    _docNumberCtrl = TextEditingController(text: draft.documentNumber);
-    _issueDateCtrl = TextEditingController(text: draft.idIssueDate);
-    _expiryDateCtrl = TextEditingController(text: draft.idExpiryDate);
+    final profile = ref.read(userProfileProvider).valueOrNull;
+    final profileIdType = profile?.idType?.toUpperCase();
+    _docType = profileIdType == 'NATIONAL_ID'
+        ? profileIdType!
+        : (profileIdType == 'RESIDENCE_PERMIT'
+            ? profileIdType!
+            : draft.documentType);
+    _docNumberCtrl = TextEditingController(
+      text: draft.documentNumber.isNotEmpty
+          ? draft.documentNumber
+          : (profile?.passportOrIdNumber ?? ''),
+    );
+    _issueDateCtrl = TextEditingController(
+      text: draft.idIssueDate.isNotEmpty
+          ? draft.idIssueDate
+          : (profile?.idIssueDate ?? ''),
+    );
+    _expiryDateCtrl = TextEditingController(
+      text: draft.idExpiryDate.isNotEmpty
+          ? draft.idExpiryDate
+          : (profile?.idExpiryDate ?? ''),
+    );
+    final issuingCountry = profile?.nationality ?? draft.issuingCountry;
     final match = WorldCountries.all.firstWhere(
-      (c) => c.name.toLowerCase() == draft.issuingCountry.toLowerCase(),
+      (c) =>
+          c.name.toLowerCase() == issuingCountry.toLowerCase() ||
+          c.iso2.toLowerCase() == issuingCountry.toLowerCase(),
       orElse: () => WorldCountries.byIso2('AF'),
     );
     _issuingCountryIso = match.iso2;
     _issuingCountryName = match.name;
-  }
-
-  Future<void> _pickDate(TextEditingController ctrl, {required bool isExpiry}) async {
-    final now = DateTime.now();
-    final picked = await showDatePicker(
-      context: context,
-      initialDate: isExpiry ? DateTime(now.year + 3, 1, 1) : DateTime(now.year - 1, 1, 1),
-      firstDate: DateTime(1990),
-      lastDate: DateTime(now.year + 20),
-    );
-    if (picked != null && mounted) {
-      ctrl.text = DateFormat('yyyy-MM-dd').format(picked);
-    }
   }
 
   void _continue() {
@@ -67,7 +75,8 @@ class _KycDocumentSelectionScreenState
       setState(() => _error = 'Please enter a valid document number.');
       return;
     }
-    if (_issueDateCtrl.text.trim().isEmpty || _expiryDateCtrl.text.trim().isEmpty) {
+    if (_issueDateCtrl.text.trim().isEmpty ||
+        _expiryDateCtrl.text.trim().isEmpty) {
       setState(() => _error = 'Please select document issue and expiry dates.');
       return;
     }
@@ -79,6 +88,10 @@ class _KycDocumentSelectionScreenState
       issuingCountry: _issuingCountryName,
       idIssueDate: _issueDateCtrl.text.trim(),
       idExpiryDate: _expiryDateCtrl.text.trim(),
+      clearFrontR2Key: _docType != current.documentType,
+      clearBackR2Key: _docType != current.documentType,
+      clearSelfieR2Key: _docType != current.documentType,
+      clearLivenessVideoR2Key: _docType != current.documentType,
     );
 
     if (_docType == 'AFGHAN_PASSPORT') {
@@ -98,6 +111,55 @@ class _KycDocumentSelectionScreenState
 
   @override
   Widget build(BuildContext context) {
+    final signupDocumentType =
+        ref.watch(userProfileProvider).valueOrNull?.idType;
+    final documentTypeLocked = signupDocumentType?.isNotEmpty == true;
+    ref.listen(userProfileProvider, (previous, next) {
+      final profile = next.valueOrNull;
+      if (profile == null) return;
+      final profileIdType = profile.idType?.toUpperCase();
+      final lockedType = switch (profileIdType) {
+        'NATIONAL_ID' => 'NATIONAL_ID',
+        'RESIDENCE_PERMIT' => 'RESIDENCE_PERMIT',
+        'PASSPORT' => 'AFGHAN_PASSPORT',
+        _ => null,
+      };
+      if (lockedType != null && _docType != lockedType) {
+        setState(() => _docType = lockedType);
+      }
+      if (_docNumberCtrl.text.isEmpty) {
+        _docNumberCtrl.text = profile.passportOrIdNumber ?? '';
+      }
+      if (_issueDateCtrl.text.isEmpty) {
+        _issueDateCtrl.text = profile.idIssueDate ?? '';
+      }
+      if (_expiryDateCtrl.text.isEmpty) {
+        _expiryDateCtrl.text = profile.idExpiryDate ?? '';
+      }
+    });
+    ref.listen(userProfileProvider, (previous, next) {
+      final profile = next.valueOrNull;
+      if (profile == null) return;
+      final profileIdType = profile.idType?.toUpperCase();
+      final lockedType = switch (profileIdType) {
+        'NATIONAL_ID' => 'NATIONAL_ID',
+        'RESIDENCE_PERMIT' => 'RESIDENCE_PERMIT',
+        'PASSPORT' => 'AFGHAN_PASSPORT',
+        _ => null,
+      };
+      if (lockedType != null && _docType != lockedType) {
+        setState(() => _docType = lockedType);
+      }
+      if (_docNumberCtrl.text.isEmpty) {
+        _docNumberCtrl.text = profile.passportOrIdNumber ?? '';
+      }
+      if (_issueDateCtrl.text.isEmpty) {
+        _issueDateCtrl.text = profile.idIssueDate ?? '';
+      }
+      if (_expiryDateCtrl.text.isEmpty) {
+        _expiryDateCtrl.text = profile.idExpiryDate ?? '';
+      }
+    });
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
@@ -105,7 +167,7 @@ class _KycDocumentSelectionScreenState
           icon: const Icon(Icons.arrow_back_rounded),
           onPressed: () => context.go('/kyc/personal-information'),
         ),
-        title: const Text('Select Document'),
+        title: Text(AppLocalizations.tr('Select Document')),
       ),
       body: DedicatedLightSceneBackground(
         tintColor: AppColors.softBlueSurface,
@@ -115,7 +177,7 @@ class _KycDocumentSelectionScreenState
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const LinearProgressIndicator(
+                LinearProgressIndicator(
                   value: 0.45,
                   minHeight: 6,
                   backgroundColor: AppColors.border,
@@ -123,8 +185,8 @@ class _KycDocumentSelectionScreenState
                   borderRadius: BorderRadius.all(Radius.circular(4)),
                 ),
                 const SizedBox(height: 20),
-                const Text(
-                  'Step 2 of 4 • Document Type',
+                Text(
+                  AppLocalizations.tr('Step 2 of 4 • Document Type'),
                   style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w700,
@@ -132,42 +194,46 @@ class _KycDocumentSelectionScreenState
                   ),
                 ),
                 const SizedBox(height: 6),
-                const Text(
-                  'Choose Verification Document',
+                Text(
+                  AppLocalizations.tr('Choose Verification Document'),
                   style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
                 ),
                 const SizedBox(height: 16),
-
                 if (_error != null) ...[
                   SafiErrorBanner(message: _error!),
                   const SizedBox(height: 16),
                 ],
-
                 _DocOptionCard(
                   selected: _docType == 'AFGHAN_PASSPORT',
                   icon: Icons.menu_book_rounded,
-                  title: 'International Passport',
-                  subtitle: 'Bio-data information page only (recommended)',
-                  onTap: () => setState(() => _docType = 'AFGHAN_PASSPORT'),
+                  title: AppLocalizations.tr('International Passport'),
+                  subtitle: AppLocalizations.tr('Bio-data information page only (recommended)'),
+                  onTap: documentTypeLocked
+                      ? null
+                      : () => setState(() => _docType = 'AFGHAN_PASSPORT'),
                 ),
                 const SizedBox(height: 12),
                 _DocOptionCard(
-                  selected: _docType == 'RESIDENCY_PERMIT',
+                  selected: _docType == 'RESIDENCE_PERMIT',
                   icon: Icons.credit_card_outlined,
-                  title: 'Residence Permit',
-                  subtitle: 'Front & back sides required',
-                  onTap: () => setState(() => _docType = 'RESIDENCY_PERMIT'),
+                  title: AppLocalizations.tr('Residence Permit'),
+                  subtitle: AppLocalizations.tr('Front & back sides required'),
+                  onTap: documentTypeLocked
+                      ? null
+                      : () => setState(() => _docType = 'RESIDENCE_PERMIT'),
                 ),
                 const SizedBox(height: 12),
                 _DocOptionCard(
                   selected: _docType == 'NATIONAL_ID',
                   icon: Icons.badge_outlined,
-                  title: 'Government-Issued National ID',
-                  subtitle: 'Electronic Tazkira or national card (front & back)',
-                  onTap: () => setState(() => _docType = 'NATIONAL_ID'),
+                  title: AppLocalizations.tr('Government-Issued National ID'),
+                  subtitle:
+                      AppLocalizations.tr('Electronic Tazkira or national card (front & back)'),
+                  onTap: documentTypeLocked
+                      ? null
+                      : () => setState(() => _docType = 'NATIONAL_ID'),
                 ),
                 const SizedBox(height: 20),
-
                 SafiClayContainer(
                   radius: 24,
                   child: Column(
@@ -176,7 +242,7 @@ class _KycDocumentSelectionScreenState
                         onTap: () async {
                           final picked = await showCountryPickerSheet(
                             context: context,
-                            title: 'Document Issuing Country',
+                            title: AppLocalizations.tr('Document Issuing Country'),
                             selectedIso2: _issuingCountryIso,
                           );
                           if (picked != null && mounted) {
@@ -187,8 +253,8 @@ class _KycDocumentSelectionScreenState
                           }
                         },
                         child: InputDecorator(
-                          decoration: const InputDecoration(
-                            labelText: 'Issuing Country *',
+                          decoration: InputDecoration(
+                            labelText: AppLocalizations.tr('Issuing Country *'),
                           ),
                           child: Row(
                             children: [
@@ -212,9 +278,10 @@ class _KycDocumentSelectionScreenState
                       const SizedBox(height: 14),
                       TextField(
                         controller: _docNumberCtrl,
-                        decoration: const InputDecoration(
-                          labelText: 'Document Number *',
-                          hintText: 'Enter exact ID or passport number',
+                        readOnly: true,
+                        decoration: InputDecoration(
+                          labelText: AppLocalizations.tr('Document Number *'),
+                          helperText: AppLocalizations.tr('Imported from sign-up details'),
                           prefixIcon: Icon(Icons.numbers_rounded, size: 20),
                         ),
                       ),
@@ -225,12 +292,12 @@ class _KycDocumentSelectionScreenState
                             child: TextField(
                               controller: _issueDateCtrl,
                               readOnly: true,
-                              onTap: () =>
-                                  _pickDate(_issueDateCtrl, isExpiry: false),
-                              decoration: const InputDecoration(
-                                labelText: 'Issue Date *',
+                              decoration: InputDecoration(
+                                labelText: AppLocalizations.tr('Issue Date *'),
                                 hintText: 'YYYY-MM-DD',
-                                prefixIcon: Icon(Icons.event_outlined, size: 18),
+                                helperText: AppLocalizations.tr('From sign-up'),
+                                prefixIcon:
+                                    Icon(Icons.event_outlined, size: 18),
                               ),
                             ),
                           ),
@@ -239,13 +306,12 @@ class _KycDocumentSelectionScreenState
                             child: TextField(
                               controller: _expiryDateCtrl,
                               readOnly: true,
-                              onTap: () =>
-                                  _pickDate(_expiryDateCtrl, isExpiry: true),
-                              decoration: const InputDecoration(
-                                labelText: 'Expiry Date *',
+                              decoration: InputDecoration(
+                                labelText: AppLocalizations.tr('Expiry Date *'),
                                 hintText: 'YYYY-MM-DD',
-                                prefixIcon:
-                                    Icon(Icons.event_available_outlined, size: 18),
+                                helperText: AppLocalizations.tr('From sign-up'),
+                                prefixIcon: Icon(Icons.event_available_outlined,
+                                    size: 18),
                               ),
                             ),
                           ),
@@ -255,9 +321,8 @@ class _KycDocumentSelectionScreenState
                   ),
                 ),
                 const SizedBox(height: 24),
-
                 SafiClayButton(
-                  label: 'Continue to Document Scan',
+                  label: AppLocalizations.tr('Continue to Document Scan'),
                   icon: Icons.camera_alt_outlined,
                   onPressed: _continue,
                 ),
@@ -275,7 +340,7 @@ class _DocOptionCard extends StatelessWidget {
   final IconData icon;
   final String title;
   final String subtitle;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
 
   const _DocOptionCard({
     required this.selected,
@@ -303,7 +368,7 @@ class _DocOptionCard extends StatelessWidget {
             ),
             child: Icon(
               icon,
-              color: selected ? Colors.white : AppColors.primary,
+              color: selected ? AppColors.onPrimary : AppColors.primary,
             ),
           ),
           const SizedBox(width: 14),
@@ -313,7 +378,7 @@ class _DocOptionCard extends StatelessWidget {
               children: [
                 Text(
                   title,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontWeight: FontWeight.w700,
                     fontSize: 15,
                     color: AppColors.textPrimary,
@@ -322,7 +387,8 @@ class _DocOptionCard extends StatelessWidget {
                 const SizedBox(height: 3),
                 Text(
                   subtitle,
-                  style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
+                  style: TextStyle(
+                      fontSize: 12, color: AppColors.textSecondary),
                 ),
               ],
             ),

@@ -3,7 +3,12 @@
 // File: lib/shared/services/app_providers.dart
 // ==============================================================================
 
+import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'dart:async';
+import 'dart:typed_data';
+import '../../app/localization/app_localizations.dart';
 import '../../core/api/supabase_service.dart';
 import '../../core/network/device_network_service.dart';
 import '../models/models.dart';
@@ -27,7 +32,8 @@ final stablecoinWalletProvider =
   return ref.read(supabaseServiceProvider).getStablecoinWalletOverview();
 });
 
-final virtualCardsProvider = FutureProvider<List<VirtualCardModel>>((ref) async {
+final virtualCardsProvider =
+    FutureProvider<List<VirtualCardModel>>((ref) async {
   return ref.read(supabaseServiceProvider).getVirtualCards();
 });
 
@@ -36,31 +42,80 @@ final pendingThreeDsChallengesProvider =
   return ref.read(supabaseServiceProvider).getThreeDsChallenges();
 });
 
-final transactionsProvider = FutureProvider<List<TransactionModel>>((ref) async {
+final transactionsProvider =
+    FutureProvider<List<TransactionModel>>((ref) async {
   return ref.read(supabaseServiceProvider).getAllTransactions();
 });
 
-final depositsProvider = FutureProvider<List<Map<String, dynamic>>>((ref) async {
+// Review markers are separate from the immutable transaction status.
+final restrictionTransactionKeysProvider =
+    StreamProvider<Set<String>>((ref) async* {
+  final service = ref.read(supabaseServiceProvider);
+  var active = true;
+  Timer? timer;
+  Completer<void>? waiting;
+  ref.onDispose(() {
+    active = false;
+    timer?.cancel();
+    if (waiting != null && !waiting.isCompleted) waiting.complete();
+  });
+  while (active) {
+    final user = service.currentUser;
+    if (user == null) {
+      yield <String>{};
+    } else {
+      try {
+        final rows = await service.client
+            .from('account_restriction_topics')
+            .select('transaction_source,transaction_id')
+            .eq('user_id', user.id);
+        yield {
+          for (final row in rows)
+            if (row['transaction_source'] != null &&
+                row['transaction_id'] != null)
+              "${row['transaction_source']}:${row['transaction_id']}"
+        };
+      } catch (_) {
+        // Preserve the last known review markers while offline.
+      }
+    }
+    if (!active) break;
+    waiting = Completer<void>();
+    timer = Timer(const Duration(seconds: 20), () => waiting!.complete());
+    await waiting.future;
+  }
+});
+
+final depositsProvider =
+    FutureProvider<List<Map<String, dynamic>>>((ref) async {
   return ref.read(supabaseServiceProvider).getDeposits();
 });
 
-final cryptoWithdrawalsProvider = FutureProvider<List<CryptoWithdrawalModel>>((ref) async {
+final cryptoWithdrawalsProvider =
+    FutureProvider<List<CryptoWithdrawalModel>>((ref) async {
   return ref.read(supabaseServiceProvider).getCryptoWithdrawals();
 });
 
-final platformSettingsProvider = FutureProvider<PlatformSettingsModel>((ref) async {
+final platformSettingsProvider =
+    FutureProvider<PlatformSettingsModel>((ref) async {
   return ref.read(supabaseServiceProvider).getPlatformSettings();
 });
 
-final notificationsProvider = FutureProvider<List<NotificationItemModel>>((ref) async {
+final notificationsProvider =
+    FutureProvider<List<NotificationItemModel>>((ref) async {
+  final timer =
+      Timer.periodic(const Duration(seconds: 20), (_) => ref.invalidateSelf());
+  ref.onDispose(timer.cancel);
   return ref.read(supabaseServiceProvider).getNotifications();
 });
 
-final supportTicketsProvider = FutureProvider<List<SupportTicketModel>>((ref) async {
+final supportTicketsProvider =
+    FutureProvider<List<SupportTicketModel>>((ref) async {
   return ref.read(supabaseServiceProvider).getSupportTickets();
 });
 
-final supportChatThreadsProvider = FutureProvider<List<SupportChatThreadModel>>((ref) async {
+final supportChatThreadsProvider =
+    FutureProvider<List<SupportChatThreadModel>>((ref) async {
   return ref.read(supabaseServiceProvider).getSupportChatThreads();
 });
 
@@ -68,23 +123,28 @@ final recipientsProvider = FutureProvider<List<RecipientModel>>((ref) async {
   return ref.read(supabaseServiceProvider).getRecipients();
 });
 
-final paymentRequestsProvider = FutureProvider<List<PaymentRequestModel>>((ref) async {
+final paymentRequestsProvider =
+    FutureProvider<List<PaymentRequestModel>>((ref) async {
   return ref.read(supabaseServiceProvider).getPaymentRequests();
 });
 
-final addressAppealsProvider = FutureProvider<List<AddressAppealModel>>((ref) async {
+final addressAppealsProvider =
+    FutureProvider<List<AddressAppealModel>>((ref) async {
   return ref.read(supabaseServiceProvider).getAddressAppeals();
 });
 
-final notificationPrefsProvider = FutureProvider<NotificationPrefsModel>((ref) async {
+final notificationPrefsProvider =
+    FutureProvider<NotificationPrefsModel>((ref) async {
   return ref.read(supabaseServiceProvider).getNotificationPrefs();
 });
 
-final privacySettingsProvider = FutureProvider<PrivacySettingsModel>((ref) async {
+final privacySettingsProvider =
+    FutureProvider<PrivacySettingsModel>((ref) async {
   return ref.read(supabaseServiceProvider).getPrivacySettings();
 });
 
-final securityAuditLogsProvider = FutureProvider<List<SecurityAuditLogModel>>((ref) async {
+final securityAuditLogsProvider =
+    FutureProvider<List<SecurityAuditLogModel>>((ref) async {
   return ref.read(supabaseServiceProvider).getSecurityAuditLogs();
 });
 
@@ -92,7 +152,8 @@ final latestKycProvider = FutureProvider<Map<String, dynamic>?>((ref) async {
   return ref.read(supabaseServiceProvider).getLatestKycVerification();
 });
 
-final deviceNetworkInfoProvider = FutureProvider<DeviceNetworkInfo>((ref) async {
+final deviceNetworkInfoProvider =
+    FutureProvider<DeviceNetworkInfo>((ref) async {
   return DeviceNetworkService().detect();
 });
 
@@ -107,7 +168,7 @@ class KycDraft {
   final String city;
   final String postalCode;
   final String additionalAddress;
-  final String documentType; // AFGHAN_PASSPORT, RESIDENCY_PERMIT, NATIONAL_ID
+  final String documentType; // AFGHAN_PASSPORT, RESIDENCE_PERMIT, NATIONAL_ID
   final String documentNumber;
   final String issuingCountry;
   final String idIssueDate;
@@ -118,6 +179,20 @@ class KycDraft {
   final String? backImagePath;
   final String? selfieImagePath;
   final String? addressProofImagePath;
+  final Uint8List? frontImageBytes;
+  final Uint8List? backImageBytes;
+  final Uint8List? selfieImageBytes;
+  final Uint8List? addressProofBytes;
+  final String? addressProofName;
+  final String? addressProofContentType;
+  final String? livenessVideoPath;
+  final Uint8List? livenessVideoBytes;
+  final String? livenessVideoContentType;
+  final String? frontR2Key;
+  final String? backR2Key;
+  final String? selfieR2Key;
+  final String? addressProofR2Key;
+  final String? livenessVideoR2Key;
 
   const KycDraft({
     this.firstName = '',
@@ -140,6 +215,20 @@ class KycDraft {
     this.backImagePath,
     this.selfieImagePath,
     this.addressProofImagePath,
+    this.frontImageBytes,
+    this.backImageBytes,
+    this.selfieImageBytes,
+    this.addressProofBytes,
+    this.addressProofName,
+    this.addressProofContentType,
+    this.livenessVideoPath,
+    this.livenessVideoBytes,
+    this.livenessVideoContentType,
+    this.frontR2Key,
+    this.backR2Key,
+    this.selfieR2Key,
+    this.addressProofR2Key,
+    this.livenessVideoR2Key,
   });
 
   KycDraft copyWith({
@@ -163,6 +252,25 @@ class KycDraft {
     String? backImagePath,
     String? selfieImagePath,
     String? addressProofImagePath,
+    Uint8List? frontImageBytes,
+    Uint8List? backImageBytes,
+    Uint8List? selfieImageBytes,
+    Uint8List? addressProofBytes,
+    String? addressProofName,
+    String? addressProofContentType,
+    String? livenessVideoPath,
+    Uint8List? livenessVideoBytes,
+    String? livenessVideoContentType,
+    String? frontR2Key,
+    String? backR2Key,
+    String? selfieR2Key,
+    String? addressProofR2Key,
+    String? livenessVideoR2Key,
+    bool clearFrontR2Key = false,
+    bool clearBackR2Key = false,
+    bool clearSelfieR2Key = false,
+    bool clearAddressProofR2Key = false,
+    bool clearLivenessVideoR2Key = false,
   }) {
     return KycDraft(
       firstName: firstName ?? this.firstName,
@@ -186,6 +294,26 @@ class KycDraft {
       selfieImagePath: selfieImagePath ?? this.selfieImagePath,
       addressProofImagePath:
           addressProofImagePath ?? this.addressProofImagePath,
+      frontImageBytes: frontImageBytes ?? this.frontImageBytes,
+      backImageBytes: backImageBytes ?? this.backImageBytes,
+      selfieImageBytes: selfieImageBytes ?? this.selfieImageBytes,
+      addressProofBytes: addressProofBytes ?? this.addressProofBytes,
+      addressProofName: addressProofName ?? this.addressProofName,
+      addressProofContentType:
+          addressProofContentType ?? this.addressProofContentType,
+      livenessVideoPath: livenessVideoPath ?? this.livenessVideoPath,
+      livenessVideoBytes: livenessVideoBytes ?? this.livenessVideoBytes,
+      livenessVideoContentType:
+          livenessVideoContentType ?? this.livenessVideoContentType,
+      frontR2Key: clearFrontR2Key ? null : frontR2Key ?? this.frontR2Key,
+      backR2Key: clearBackR2Key ? null : backR2Key ?? this.backR2Key,
+      selfieR2Key: clearSelfieR2Key ? null : selfieR2Key ?? this.selfieR2Key,
+      addressProofR2Key: clearAddressProofR2Key
+          ? null
+          : addressProofR2Key ?? this.addressProofR2Key,
+      livenessVideoR2Key: clearLivenessVideoR2Key
+          ? null
+          : livenessVideoR2Key ?? this.livenessVideoR2Key,
     );
   }
 }
@@ -233,10 +361,13 @@ class CardOrderDraft {
   }
 }
 
-final cardOrderDraftProvider = StateProvider<CardOrderDraft>((ref) => const CardOrderDraft());
+final cardOrderDraftProvider =
+    StateProvider<CardOrderDraft>((ref) => const CardOrderDraft());
 
 /// Shared draft state for Internal Transfers & Visa Direct
 class TransferDraft {
+  final String? recipientId;
+  final String? paymentRequestId;
   final String recipientIdentifier;
   final String recipientName;
   final String recipientTag;
@@ -245,6 +376,8 @@ class TransferDraft {
   final String destinationCardNumber;
 
   const TransferDraft({
+    this.recipientId,
+    this.paymentRequestId,
     this.recipientIdentifier = '',
     this.recipientName = '',
     this.recipientTag = '',
@@ -262,17 +395,90 @@ class TransferDraft {
     String? destinationCardNumber,
   }) {
     return TransferDraft(
+      recipientId: recipientId,
+      paymentRequestId: paymentRequestId,
       recipientIdentifier: recipientIdentifier ?? this.recipientIdentifier,
       recipientName: recipientName ?? this.recipientName,
       recipientTag: recipientTag ?? this.recipientTag,
       amountUsd: amountUsd ?? this.amountUsd,
       note: note ?? this.note,
-      destinationCardNumber: destinationCardNumber ?? this.destinationCardNumber,
+      destinationCardNumber:
+          destinationCardNumber ?? this.destinationCardNumber,
     );
   }
 }
 
-final transferDraftProvider = StateProvider<TransferDraft>((ref) => const TransferDraft());
+final transferDraftProvider =
+    StateProvider<TransferDraft>((ref) => const TransferDraft());
+
+const _prefsStorage = FlutterSecureStorage();
+const _themeStorageKey = 'safipay_theme_mode';
+const _localeStorageKey = 'safipay_locale';
+
+class ThemeModeNotifier extends StateNotifier<ThemeMode> {
+  ThemeModeNotifier() : super(ThemeMode.light) {
+    _load();
+  }
+
+  Future<void> _load() async {
+    try {
+      final saved = await _prefsStorage.read(key: _themeStorageKey);
+      if (saved == 'dark') {
+        state = ThemeMode.dark;
+      } else if (saved == 'system') {
+        state = ThemeMode.system;
+      } else if (saved == 'light') {
+        state = ThemeMode.light;
+      }
+    } catch (_) {}
+  }
+
+  Future<void> setThemeMode(ThemeMode mode) async {
+    state = mode;
+    try {
+      final value = switch (mode) {
+        ThemeMode.dark => 'dark',
+        ThemeMode.system => 'system',
+        ThemeMode.light => 'light',
+      };
+      await _prefsStorage.write(key: _themeStorageKey, value: value);
+    } catch (_) {}
+  }
+}
+
+final themeModeProvider =
+    StateNotifierProvider<ThemeModeNotifier, ThemeMode>((ref) {
+  return ThemeModeNotifier();
+});
+
+class LocaleNotifier extends StateNotifier<String> {
+  LocaleNotifier() : super('en') {
+    _load();
+  }
+
+  Future<void> _load() async {
+    try {
+      final saved = await _prefsStorage.read(key: _localeStorageKey);
+      if (saved != null && AppLocalizations.isSupportedCode(saved)) {
+        AppLocalizations.setLocale(saved);
+        state = AppLocalizations.currentLocale;
+      }
+    } catch (_) {}
+  }
+
+  Future<void> setLocale(String code) async {
+    final normalized = AppLocalizations.normalizeCode(code);
+    AppLocalizations.setLocale(normalized);
+    state = normalized;
+    try {
+      await _prefsStorage.write(key: _localeStorageKey, value: normalized);
+    } catch (_) {}
+  }
+}
+
+final localeProvider = StateNotifierProvider<LocaleNotifier, String>((ref) {
+  return LocaleNotifier();
+});
 
 /// Helper to invalidate financial state globally
 void refreshAllFinancialData(WidgetRef ref) {

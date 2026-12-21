@@ -1,10 +1,14 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:http/http.dart' as http;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:safipay_app/features/cards/presentation/card_crypto_deposit_screen.dart';
 import 'package:safipay_app/app/constants/app_config.dart';
+import 'package:safipay_app/app/localization/app_localizations.dart';
 import 'package:safipay_app/app/theme/app_theme.dart';
 import 'package:safipay_app/core/network/device_network_service.dart';
 import 'package:safipay_app/core/routing/deep_link_parser.dart';
@@ -39,6 +43,30 @@ import 'package:safipay_app/shared/widgets/desktop_app_shell.dart';
 import 'package:safipay_app/shared/widgets/qr_scanner_sheet.dart';
 import 'package:safipay_app/shared/widgets/safipay_components.dart';
 
+void screenTest(String name, WidgetTesterCallback body) {
+  testWidgets(name, (tester) async {
+    const width = int.fromEnvironment('TEST_WIDTH');
+    const height = int.fromEnvironment('TEST_HEIGHT', defaultValue: 568);
+    if (width > 0) {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = Size(width.toDouble(), height.toDouble());
+      addTearDown(tester.view.reset);
+    }
+    await body(tester);
+  });
+}
+
+Future<void> reveal(WidgetTester tester, String label) async {
+  final target = find.text(label);
+  if (target.evaluate().isEmpty) {
+    await tester.scrollUntilVisible(target, 150,
+        scrollable: find.byWidgetPredicate((w) =>
+            w is Scrollable && w.axisDirection == AxisDirection.down).last);
+  }
+  await tester.ensureVisible(target);
+  await tester.pump();
+}
+
 void main() {
   test('SafiPay light theme and formatters work accurately', () {
     final theme = AppTheme.lightTheme(useGoogleFonts: false);
@@ -59,17 +87,28 @@ void main() {
     expect(AppValidators.positiveAmount('25.50', min: 5), isNull);
   });
 
-  testWidgets('All 197 world countries have valid loadable SVG flags', (tester) async {
-    expect(WorldCountries.all.length, greaterThanOrEqualTo(195));
-    await tester.runAsync(() async {
-      for (final c in WorldCountries.all) {
-        final svgText = await rootBundle.loadString(c.flagAsset);
-        expect(svgText.contains('<svg'), isTrue, reason: 'Missing <svg in ${c.iso2}');
-      }
-    });
-  });
+  test('All country SVGs load on the current platform', () async {
+    final countries = WorldCountries.all;
+    expect(countries.length, greaterThanOrEqualTo(195));
+    for (var start = 0; start < countries.length; start += 32) {
+      await Future.wait(countries.skip(start).take(32).map((country) async {
+        // The Chrome test server serves files relative to test/, without
+        // the production asset bundle. flag_assets points to assets/flags.
+        final String svg;
+        if (kIsWeb) {
+          final uri = Uri.base.resolve('/flag_assets/${country.iso2.toLowerCase()}.svg');
+          final response = await http.get(uri).timeout(const Duration(seconds: 15));
+          expect(response.statusCode, 200, reason: country.iso2);
+          svg = response.body;
+        } else {
+          svg = await rootBundle.loadString(country.flagAsset);
+        }
+        expect(svg, contains('<svg'), reason: country.iso2);
+      }));
+    }
+  }, timeout: const Timeout(Duration(minutes: 3)));
 
-  testWidgets('CircularCountryFlag renders AF and US flags cleanly', (tester) async {
+  screenTest('CircularCountryFlag renders AF and US flags cleanly', (tester) async {
     await tester.pumpWidget(
       MaterialApp(
         theme: AppTheme.lightTheme(useGoogleFonts: false),
@@ -88,23 +127,29 @@ void main() {
     expect(find.byType(CircularCountryFlag), findsNWidgets(3));
   });
 
-  testWidgets('WelcomeScreen renders 5-slide Claymorphic UI with no language button', (tester) async {
+  screenTest('WelcomeScreen renders 5-slide Claymorphic UI with language and theme controls', (tester) async {
     await tester.pumpWidget(
-      MaterialApp(
-        theme: AppTheme.lightTheme(useGoogleFonts: false),
-        home: const WelcomeScreen(),
+      ProviderScope(
+        child: MaterialApp(
+          theme: AppTheme.lightTheme(useGoogleFonts: false),
+          home: const WelcomeScreen(),
+        ),
       ),
     );
     expect(find.text('SafiPay'), findsOneWidget);
     expect(find.text('1/5 • WELCOME TO SAFIPAY'), findsOneWidget);
-    expect(find.text('EN'), findsNothing);
+    expect(find.text('EN'), findsOneWidget);
     expect(find.text('Next'), findsOneWidget);
     expect(find.text('I Already Have an Account'), findsOneWidget);
   });
 
-  testWidgets('Auth, 6-digit OTP, Email-only Login, ForgotPassword, ChangePassword & ChangeEmail render cleanly', (tester) async {
+  screenTest('Auth, 6-digit OTP, Email-only Login, ForgotPassword, ChangePassword & ChangeEmail render cleanly', (tester) async {
     await tester.pumpWidget(
       ProviderScope(
+        key: const ValueKey('registration'),
+        overrides: [
+          deviceNetworkInfoProvider.overrideWith((ref) async => const DeviceNetworkInfo()),
+        ],
         child: MaterialApp(
           theme: AppTheme.lightTheme(useGoogleFonts: false),
           home: const RegisterScreen(),
@@ -174,7 +219,7 @@ void main() {
     expect(find.text('Send 6-Digit Verification Code'), findsOneWidget);
   });
 
-  testWidgets('HomeScreen, ContactsScreen, ReceiveMoneyScreen, FundingMethodScreen & 5-tab MainShellScreen render cleanly', (tester) async {
+  screenTest('HomeScreen, ContactsScreen, ReceiveMoneyScreen, FundingMethodScreen & 5-tab MainShellScreen render cleanly', (tester) async {
     dotenv.testLoad(
       fileInput: '''
 SUPABASE_URL=https://ooggxsdzislttjgktqxq.supabase.co
@@ -267,9 +312,11 @@ R2_ACCOUNT_ID=test-account
     );
     await tester.pump();
     expect(find.text('Family & Friends'), findsOneWidget);
+    await reveal(tester, 'Ahmad Safi');
     expect(find.text('Ahmad Safi'), findsOneWidget);
-    expect(find.text('Send Money'), findsOneWidget);
-    expect(find.text('Request'), findsOneWidget);
+    expect(find.byIcon(Icons.north_east_rounded), findsWidgets);
+    expect(find.byIcon(Icons.south_west_rounded), findsWidgets);
+    expect(find.text('Details'), findsOneWidget);
 
     // 3. ReceiveMoneyScreen & VisaDirectReceiveScreen exclude Send to Another Visa Card
     await tester.pumpWidget(
@@ -311,7 +358,7 @@ R2_ACCOUNT_ID=test-account
     );
     await tester.pump();
     expect(find.text('Fund SafiPay USD Wallet'), findsOneWidget);
-    expect(find.text('R2 Vault: Ready'), findsOneWidget);
+    expect(find.textContaining('Secure Upload:'), findsOneWidget);
 
     // 5. Floating 5-tab MainShellScreen renders all 5 tabs
     final shellRouter = GoRouter(
@@ -385,6 +432,21 @@ R2_ACCOUNT_ID=test-account
     await tester.pump();
     expect(find.text('Copy Pay Link'), findsOneWidget);
     expect(find.text('SS'), findsOneWidget);
+    final preset = find.text('Add Preset Amount to Pay Link');
+    await tester.ensureVisible(preset);
+    await tester.tap(preset);
+    await tester.pump();
+    final amountField = find.byWidgetPredicate((w) => w is TextField &&
+        w.decoration?.hintText == 'Preset USD amount (optional)');
+    final copy = find.ancestor(of: find.text('Copy Pay Link'),
+        matching: find.byWidgetPredicate((w) => w is TextButton));
+    await tester.enterText(amountField, '12,50');
+    await tester.pump();
+    expect(tester.widget<TextButton>(copy).onPressed, isNull);
+    expect(find.text('Enter a valid amount to show your QR code.'), findsOneWidget);
+    await tester.enterText(amountField, '۱۲٫۵۰');
+    await tester.pump();
+    expect(tester.widget<TextButton>(copy).onPressed, isNotNull);
     await tester.scrollUntilVisible(
       find.text('AMOUNT TO REQUEST (USD)'),
       250,
@@ -446,7 +508,7 @@ R2_ACCOUNT_ID=test-account
     expect(find.text('sahel@safipay.net'), findsOneWidget);
   });
 
-  testWidgets('PersonalInfo, KycApproved, Language, Notifications, Privacy, Legal, HelpCenter & LiveChat render cleanly', (tester) async {
+  screenTest('PersonalInfo, KycApproved, Language, Notifications, Privacy, Legal, HelpCenter & LiveChat render cleanly', (tester) async {
     const mockProfile = UserProfile(
       id: 'user-1',
       safipayTag: 'safi_founder',
@@ -521,7 +583,7 @@ R2_ACCOUNT_ID=test-account
     );
     await tester.pump();
     expect(find.text('You Are Fully Verified'), findsOneWidget);
-    expect(find.text('Cloudflare R2 Private Vault'), findsOneWidget);
+    expect(find.text('Verification Certificate'), findsOneWidget);
 
     // 12. Language, Notifications, Privacy & Legal Screens render cleanly
     await tester.pumpWidget(
@@ -535,15 +597,12 @@ R2_ACCOUNT_ID=test-account
     );
     await tester.pump();
     expect(find.text('English (United States)'), findsOneWidget);
-    expect(find.text('SOON'), findsNWidgets(6));
-    await tester.tap(find.text('Persian (فارسی)'));
+    expect(find.text('Dari (دری)'), findsOneWidget);
+    expect(find.text('Pashto (پښتو)'), findsOneWidget);
+    await tester.tap(find.text('Dari (دری)'));
     await tester.pump();
-    expect(
-      find.text(
-        'Persian (فارسی) is coming soon. SafiPay is currently available in English only.',
-      ),
-      findsOneWidget,
-    );
+    expect(find.text('دری (افغانستان)'), findsWidgets);
+    AppLocalizations.setLocale('en');
 
     await tester.pumpWidget(
       ProviderScope(
@@ -555,7 +614,8 @@ R2_ACCOUNT_ID=test-account
       ),
     );
     await tester.pump();
-    expect(find.text('Transaction & Card Spend Alerts'), findsOneWidget);
+    expect(find.text('Push Notifications'), findsOneWidget);
+    expect(find.text('Email Receipts & Security Alerts'), findsOneWidget);
 
     await tester.pumpWidget(
       ProviderScope(
@@ -567,6 +627,7 @@ R2_ACCOUNT_ID=test-account
       ),
     );
     await tester.pump();
+    await reveal(tester, 'Request Personal Data Export');
     expect(find.text('Request Personal Data Export'), findsOneWidget);
 
     await tester.pumpWidget(
@@ -629,7 +690,7 @@ R2_ACCOUNT_ID=test-account
     expect(find.text('Live Concierge Support'), findsOneWidget);
   });
 
-  testWidgets('SecurityCenterScreen displays hardware model, OS, public IP & logged-in device history with country flags', (tester) async {
+  screenTest('SecurityCenterScreen displays hardware model, OS, public IP & logged-in device history with country flags', (tester) async {
     const mockDevice = DeviceNetworkInfo(
       ipAddress: '185.44.10.22',
       countryCode: 'TR',
@@ -689,7 +750,7 @@ R2_ACCOUNT_ID=test-account
     expect(find.text('Samsung SM-S928B • Android 15'), findsOneWidget);
   });
 
-  testWidgets('RegisterScreen auto-selects Country of Residence & dial code from IP geolocation', (tester) async {
+  screenTest('RegisterScreen auto-selects Country of Residence & dial code from IP geolocation', (tester) async {
     const mockGermanyIp = DeviceNetworkInfo(
       ipAddress: '89.12.34.56',
       countryCode: 'DE',
@@ -720,7 +781,7 @@ R2_ACCOUNT_ID=test-account
     expect(find.text('Step 1 of 5 • Identity Basics'), findsOneWidget);
   });
 
-  testWidgets('SupportTicketScreen opens Claymorphic category selector sheet', (tester) async {
+  screenTest('SupportTicketScreen opens Claymorphic category selector sheet', (tester) async {
     await tester.pumpWidget(
       ProviderScope(
         child: MaterialApp(
@@ -737,13 +798,14 @@ R2_ACCOUNT_ID=test-account
     await tester.pumpAndSettle();
 
     expect(find.text('Select Ticket Category'), findsOneWidget);
+    await reveal(tester, 'Virtual Visa Card');
     expect(find.text('Virtual Visa Card'), findsOneWidget);
     await tester.tap(find.text('Virtual Visa Card'));
     await tester.pumpAndSettle();
     expect(find.text('Virtual Visa Card'), findsOneWidget);
   });
 
-  testWidgets('DepositHistoryScreen & ChangeEmailScreen render Claymorphic UI cleanly', (tester) async {
+  screenTest('DepositHistoryScreen & ChangeEmailScreen render Claymorphic UI cleanly', (tester) async {
     final deposits = <Map<String, dynamic>>[
       {
         'id': 'dep-1',
@@ -791,7 +853,7 @@ R2_ACCOUNT_ID=test-account
     expect(find.text('Send 6-Digit Verification Code'), findsOneWidget);
   });
 
-  testWidgets('LoginActivityScreen displays current session, audit logs, and logout actions', (tester) async {
+  screenTest('LoginActivityScreen displays current session, audit logs, and logout actions', (tester) async {
     const mockDevice = DeviceNetworkInfo(
       ipAddress: '185.44.10.22',
       countryCode: 'TR',
@@ -844,7 +906,7 @@ R2_ACCOUNT_ID=test-account
     expect(find.text('Log Out From All Devices'), findsOneWidget);
   });
 
-  testWidgets('SafiVisaCardWidget, CardsOverviewScreen & GetVirtualCardScreen render redesigned Clay UI', (tester) async {
+  screenTest('SafiVisaCardWidget, CardsOverviewScreen & GetVirtualCardScreen render redesigned Clay UI', (tester) async {
     const mockCard = VirtualCardModel(
       id: 'card-1',
       ktapCardId: 'ktap-1',
@@ -948,7 +1010,7 @@ TELEGRAM_ADMIN_CHAT_IDS=5195615040, 123456789
     expect(AppConfig.telegramAdminChatIds, ['5195615040', '123456789']);
   });
 
-  testWidgets('Resolved LiveSupportChatScreen locks input and offers Start New Support Chat', (tester) async {
+  screenTest('Resolved LiveSupportChatScreen locks input and offers Start New Support Chat', (tester) async {
     const resolvedThread = SupportChatThreadModel(
       id: 'thread-resolved-1',
       subject: 'Card Topup Verification',
@@ -979,7 +1041,7 @@ TELEGRAM_ADMIN_CHAT_IDS=5195615040, 123456789
     );
   });
 
-  testWidgets('SupportTicketScreen renders category selector and optional R2 attachment picker', (tester) async {
+  screenTest('SupportTicketScreen renders category selector and optional R2 attachment picker', (tester) async {
     await tester.pumpWidget(
       ProviderScope(
         key: UniqueKey(),
@@ -1074,7 +1136,7 @@ TELEGRAM_ADMIN_CHAT_IDS=5195615040, 123456789
     expect(AppSecurity.isSessionUnlocked, isTrue);
   });
 
-  testWidgets('Deep link /pay prefills recipient, amount, note and Pay Link Active banner', (tester) async {
+  screenTest('Deep link /pay prefills recipient, amount, note and Pay Link Active banner', (tester) async {
     await tester.pumpWidget(
       ProviderScope(
         key: UniqueKey(),
@@ -1166,7 +1228,7 @@ TELEGRAM_ADMIN_CHAT_IDS=5195615040, 123456789
     expect(cardFromPublicTable.isActive, isTrue);
   });
 
-  testWidgets('KTAP Latin validators & ThreeDsChallengeSheet states render cleanly', (tester) async {
+  screenTest('KTAP Latin validators & ThreeDsChallengeSheet states render cleanly', (tester) async {
     expect(AppValidators.ktapCardholderName('José García'), isNull);
     expect(AppValidators.ktapCardholderName('شهین صافی'), isNotNull);
     expect(AppValidators.ktapCardholderName('Hans Weiß'), isNotNull);
@@ -1243,7 +1305,7 @@ TELEGRAM_ADMIN_CHAT_IDS=5195615040, 123456789
     expect(find.text('Approve'), findsNothing);
   });
 
-  testWidgets('Fixed TRON/Polygon deposit screens, pending state & Custodial Stablecoin Vault render cleanly', (tester) async {
+  screenTest('Fixed TRON/Polygon deposit screens, pending state & Custodial Stablecoin Vault render cleanly', (tester) async {
     final activeOverview = StablecoinWalletOverviewModel.fromJson({
       'environment': 'testnet',
       'provisioningStatus': 'ACTIVE',
@@ -1364,9 +1426,11 @@ TELEGRAM_ADMIN_CHAT_IDS=5195615040, 123456789
 
     // 1. Desktop WelcomeScreen: 5-chapter top navbar + 2-column showcase stage
     await tester.pumpWidget(
-      MaterialApp(
-        theme: AppTheme.lightTheme(useGoogleFonts: false),
-        home: const WelcomeScreen(),
+      ProviderScope(
+        child: MaterialApp(
+          theme: AppTheme.lightTheme(useGoogleFonts: false),
+          home: const WelcomeScreen(),
+        ),
       ),
     );
     await tester.pump(const Duration(milliseconds: 250));
@@ -1563,8 +1627,8 @@ TELEGRAM_ADMIN_CHAT_IDS=5195615040, 123456789
     );
     await tester.pump(const Duration(milliseconds: 300));
 
-    expect(find.text('NAVIGATION'), findsOneWidget);
-    expect(find.text('BANKING MODULES'), findsOneWidget);
+    expect(find.text('OVERVIEW'), findsOneWidget);
+    expect(find.text('YOUR MONEY'), findsOneWidget);
     expect(find.text('Wallet Vault'), findsOneWidget);
     expect(find.text('Overview Dashboard'), findsOneWidget);
     expect(find.text('Dedicated Tatum Vault'), findsOneWidget);
@@ -1580,9 +1644,256 @@ TELEGRAM_ADMIN_CHAT_IDS=5195615040, 123456789
     }.entries) {
       router.go(entry.key);
       await tester.pump(const Duration(milliseconds: 250));
-      expect(find.text('NAVIGATION'), findsOneWidget);
+      expect(find.text('OVERVIEW'), findsOneWidget);
       expect(find.text('Wallet Vault'), findsOneWidget);
       expect(find.text(entry.value), findsWidgets);
     }
+  });
+
+  screenTest('Dark Midnight Obsidian theme, Dari RTL, and Pashto RTL render cleanly across Home, Activity, and Formatters', (tester) async {
+    final nowIso = DateTime.now().toIso8601String();
+    final sampleTx = TransactionModel(
+      id: 'tx-1',
+      title: 'Spotify Premium',
+      category: 'CARD_PURCHASE',
+      status: 'COMPLETED',
+      amountUsd: 12.99,
+      feeUsd: 0.0,
+      isCredit: false,
+      referenceId: 'REF-1001',
+      createdAt: nowIso,
+    );
+    final sampleDeposit = TransactionModel(
+      id: 'tx-2',
+      title: 'USDT Deposit',
+      category: 'DEPOSIT',
+      status: 'COMPLETED',
+      amountUsd: 250.00,
+      feeUsd: 1.50,
+      isCredit: true,
+      referenceId: 'REF-1002',
+      createdAt: nowIso,
+    );
+
+    final overrides = [
+      userProfileProvider.overrideWith((ref) async => const UserProfile(
+            id: 'demo-1',
+            email: 'founder@safipay.net',
+            fullName: 'Ahmad Safi',
+            firstName: 'Ahmad',
+            lastName: 'Safi',
+            safipayTag: 'ahmad_safi',
+            kycStatus: 'APPROVED',
+          )),
+      walletSummaryProvider.overrideWith((ref) async => const WalletSummary(
+            usdAvailable: 1250.0,
+            usdtAvailable: 300.0,
+            usdcAvailable: 150.0,
+          )),
+      virtualCardsProvider.overrideWith((ref) async => const [
+            VirtualCardModel(
+              id: 'card-home-1',
+              ktapCardId: 'ktap-home-1',
+              last4: '4242',
+              expiryMonth: '12',
+              expiryYear: '2029',
+              label: 'SafiPay Platinum Visa',
+              status: 'ACTIVE',
+              cardBalanceUsd: 840.0,
+              cumulative60dVolume: 200.0,
+              lastActivityAt: '2026-12-20T10:00:00Z',
+              issuedAt: '2026-12-01T10:00:00Z',
+            ),
+          ]),
+      transactionsProvider.overrideWith((ref) async => [sampleDeposit, sampleTx]),
+      notificationsProvider.overrideWith((ref) async => const []),
+      pendingThreeDsChallengesProvider.overrideWith((ref) async => const []),
+      restrictionTransactionKeysProvider
+          .overrideWith((ref) => Stream.value(<String>{})),
+    ];
+
+    AppColors.isDark = true;
+    AppLocalizations.setLocale('fa_af');
+    expect(AppColors.background, AppColors.darkBackground);
+    expect(AppFormatters.dayBucketLabel(nowIso), 'امروز');
+    expect(
+      AppLocalizations.localizeSystemMessage('Step 2 of 5 • Contact & Residence'),
+      contains('مرحله 2 از 5'),
+    );
+    expect(
+      AppLocalizations.localizeSystemMessage('Fund via TRC20, BEP20, or ERC20 • 0.50% fee'),
+      contains('کارمزد 0.50٪'),
+    );
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: overrides,
+        child: MaterialApp(
+          theme: AppTheme.darkTheme(useGoogleFonts: false, isRtl: true),
+          home: const Directionality(
+            textDirection: TextDirection.rtl,
+            child: HomeScreen(),
+          ),
+        ),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 250));
+    expect(find.text('فعالیت‌های اخیر'), findsOneWidget);
+    expect(find.text('افزایش موجودی'), findsOneWidget);
+    expect(find.text('\$840.00'), findsWidgets);
+    expect(find.text('\$450.00'), findsWidgets);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        key: UniqueKey(),
+        overrides: overrides,
+        child: MaterialApp(
+          theme: AppTheme.darkTheme(useGoogleFonts: false, isRtl: true),
+          home: const Directionality(
+            textDirection: TextDirection.rtl,
+            child: TransactionsScreen(),
+          ),
+        ),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 250));
+    expect(find.text('فعالیت‌ها و دفتر کل'), findsOneWidget);
+    expect(find.text('جریان نقدی'), findsOneWidget);
+    expect(find.text('امروز'), findsWidgets);
+    expect(find.text('Filter'), findsNothing);
+
+    AppLocalizations.setLocale('ps');
+    expect(AppFormatters.dayBucketLabel(nowIso), 'نن');
+    await tester.pumpWidget(
+      ProviderScope(
+        key: UniqueKey(),
+        overrides: overrides,
+        child: MaterialApp(
+          theme: AppTheme.darkTheme(useGoogleFonts: false, isRtl: true),
+          home: const Directionality(
+            textDirection: TextDirection.rtl,
+            child: TransactionsScreen(),
+          ),
+        ),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 250));
+    expect(find.text('فعالیتونه او لیجر'), findsOneWidget);
+    expect(find.text('نقدي جریان'), findsOneWidget);
+    expect(find.text('نن'), findsWidgets);
+    expect(find.text('Total Inflow'), findsNothing);
+
+    AppColors.isDark = false;
+    AppLocalizations.setLocale('en');
+  });
+
+  test('Direct card crypto deposit models parse string balances & credit direction', () {
+    final card = VirtualCardModel.fromJson({
+      'id': 'card-1',
+      'ktap_card_id': 'ktap-1',
+      'card_last4': '4242',
+      'status': 'ACTIVE',
+      'card_balance_usd': '75.5000',
+      'cumulative_60d_volume': '200.00',
+      'issued_at': '2026-12-20T10:00:00Z',
+    });
+    expect(card.cardBalanceUsd, 75.5);
+    expect(card.copyWith(cardBalanceUsd: 120.25).cardBalanceUsd, 120.25);
+
+    final depTx = TransactionModel.fromCardTx({
+      'id': 'ct-1',
+      'ktap_tx_id': 'dep_abc123',
+      'tx_type': 'DEPOSIT',
+      'merchant_name': 'Direct Crypto Deposit (USDC • POLYGON)',
+      'billing_amount_usd': '50.0000',
+      'status': 'SETTLED',
+      'occurred_at': '2026-12-21T08:00:00Z',
+    });
+    expect(depTx.isCredit, isTrue);
+    expect(depTx.category, 'CARD_DEPOSIT');
+    expect(depTx.amountUsd, 50.0);
+
+    final ledgerDep = TransactionModel.fromKtapLedgerEntry({
+      'id': 'le-1',
+      'account_code': 'CARD_DIRECT_DEPOSIT',
+      'entry_type': 'CREDIT',
+      'kind': 'funding',
+      'amount_usd': '25.0000',
+      'ktap_reference': '0xhash123',
+      'metadata': {'token': 'USDT', 'network': 'TRON'},
+      'created_at': '2026-12-21T08:05:00Z',
+    });
+    expect(ledgerDep.isCredit, isTrue);
+    expect(ledgerDep.category, 'CARD_DEPOSIT');
+    expect(ledgerDep.amountUsd, 25.0);
+    expect(ledgerDep.title, 'Direct Crypto Deposit (USDT • TRON)');
+  });
+
+  screenTest('Dark Mode CardCryptoDepositScreen & FundingMethodScreen render express rails in EN/Dari', (tester) async {
+    AppColors.isDark = true;
+    AppLocalizations.setLocale('en');
+
+    const card = VirtualCardModel(
+      id: 'card-qr-1',
+      ktapCardId: 'ktap-qr-1',
+      last4: '5413',
+      expiryMonth: '12',
+      expiryYear: '2029',
+      label: 'SafiPay Visa',
+      status: 'ACTIVE',
+      cardBalanceUsd: 100.0,
+      cumulative60dVolume: 100.0,
+      lastActivityAt: '2026-12-21T08:00:00Z',
+      issuedAt: '2026-12-01T10:00:00Z',
+    );
+
+    await tester.pumpWidget(
+      ProviderScope(
+        child: MaterialApp(
+          theme: AppTheme.darkTheme(useGoogleFonts: false),
+          home: const CardCryptoDepositScreen(card: card),
+        ),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 250));
+    expect(find.textContaining('5413'), findsWidgets);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        child: MaterialApp(
+          theme: AppTheme.darkTheme(useGoogleFonts: false),
+          home: const FundingMethodScreen(),
+        ),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 250));
+
+    expect(find.text('Express Wallets & Cards'), findsOneWidget);
+    expect(find.text('PayPal'), findsOneWidget);
+    expect(find.text('Credit / Debit Card'), findsOneWidget);
+    await tester.drag(find.byType(Scrollable).first, const Offset(0, -300));
+    await tester.pump();
+    expect(find.textContaining('USDT'), findsWidgets);
+    expect(find.textContaining('USDC'), findsWidgets);
+
+    AppLocalizations.setLocale('fa_af');
+    await tester.pumpWidget(
+      ProviderScope(
+        child: MaterialApp(
+          theme: AppTheme.darkTheme(useGoogleFonts: false, isRtl: true),
+          home: const Directionality(
+            textDirection: TextDirection.rtl,
+            child: FundingMethodScreen(),
+          ),
+        ),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 250));
+    expect(find.text('Secure Upload: Server Managed'), findsNothing);
+    expect(find.text('Secure Upload: Unavailable'), findsNothing);
+    expect(find.text('پی‌پال'), findsOneWidget);
+
+    AppColors.isDark = false;
+    AppLocalizations.setLocale('en');
   });
 }

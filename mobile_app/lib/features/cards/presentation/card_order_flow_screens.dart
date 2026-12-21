@@ -16,6 +16,7 @@ import '../../../shared/services/app_providers.dart';
 import '../../../shared/widgets/safipay_components.dart';
 import '../../../shared/widgets/safipay_illustrations.dart';
 
+import '../../../app/localization/app_localizations.dart';
 /// Screen 38: Get Your Virtual Card
 class GetVirtualCardScreen extends ConsumerWidget {
   const GetVirtualCardScreen({super.key});
@@ -29,7 +30,7 @@ class GetVirtualCardScreen extends ConsumerWidget {
 
     return Scaffold(
       backgroundColor: AppColors.background,
-      appBar: AppBar(title: const Text('Get Your Virtual Card')),
+      appBar: AppBar(title: Text(AppLocalizations.tr('Get Your Virtual Card'))),
       body: SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(20),
@@ -43,13 +44,13 @@ class GetVirtualCardScreen extends ConsumerWidget {
                 ),
               ),
               const SizedBox(height: 24),
-              const Text(
-                'SafiPay Platinum Virtual Visa',
+              Text(
+                AppLocalizations.tr('SafiPay Platinum Virtual Visa'),
                 style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
               ),
               const SizedBox(height: 6),
-              const Text(
-                'Global online payments, cloud subscriptions, and seamless USD wallet funding.',
+              Text(
+                AppLocalizations.tr('Global online payments, cloud subscriptions, and seamless USD wallet funding.'),
                 style: TextStyle(fontSize: 13, color: AppColors.textSecondary),
               ),
               const SizedBox(height: 18),
@@ -78,17 +79,17 @@ class GetVirtualCardScreen extends ConsumerWidget {
                   radius: 20,
                   child: Row(
                     children: [
-                      const Icon(Icons.verified_user_outlined, color: AppColors.warning),
+                      Icon(Icons.verified_user_outlined, color: AppColors.warning),
                       const SizedBox(width: 12),
-                      const Expanded(
+                      Expanded(
                         child: Text(
-                          'Identity verification (KYC) must be approved before issuing a card.',
+                          AppLocalizations.tr('Identity verification (KYC) must be approved before issuing a card.'),
                           style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
                         ),
                       ),
                       TextButton(
                         onPressed: () => context.push('/kyc/introduction'),
-                        child: const Text('Verify'),
+                        child: Text(AppLocalizations.tr('Verify')),
                       ),
                     ],
                   ),
@@ -96,7 +97,7 @@ class GetVirtualCardScreen extends ConsumerWidget {
               const SizedBox(height: 24),
 
               SafiClayButton(
-                label: 'Continue to Activity Policy',
+                label: AppLocalizations.tr('Continue to Activity Policy'),
                 icon: Icons.arrow_forward_rounded,
                 onPressed: () => context.push('/cards/activity-notice'),
               ),
@@ -135,7 +136,7 @@ class _BenefitRow extends StatelessWidget {
             children: [
               Text(title, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
               const SizedBox(height: 2),
-              Text(subtitle, style: const TextStyle(fontSize: 12, color: AppColors.textSecondary)),
+              Text(subtitle, style: TextStyle(fontSize: 12, color: AppColors.textSecondary)),
             ],
           ),
         ),
@@ -156,7 +157,7 @@ class CardActivityNoticeScreen extends ConsumerWidget {
 
     return Scaffold(
       backgroundColor: AppColors.background,
-      appBar: AppBar(title: const Text('Card Activity Policy')),
+      appBar: AppBar(title: Text(AppLocalizations.tr('Card Activity Policy'))),
       body: SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(20),
@@ -170,13 +171,13 @@ class CardActivityNoticeScreen extends ConsumerWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Row(
+                    Row(
                       children: [
                         Icon(Icons.warning_amber_rounded, color: AppColors.error, size: 26),
                         SizedBox(width: 10),
                         Expanded(
                           child: Text(
-                            'Mandatory 60-Day Activity Requirement',
+                            AppLocalizations.tr('Mandatory 60-Day Activity Requirement'),
                             style: TextStyle(
                               color: AppColors.error,
                               fontSize: 16,
@@ -188,9 +189,11 @@ class CardActivityNoticeScreen extends ConsumerWidget {
                     ),
                     const SizedBox(height: 12),
                     Text(
-                      'Under the card program terms, every virtual Visa card must record at least ${AppFormatters.usd(settings.inactivityMinVolumeUsd)} in cumulative qualifying transactions over every ${settings.inactivityMaxDays} consecutive days.\n\n'
-                      'Cards that remain below ${AppFormatters.usd(settings.inactivityMinVolumeUsd)} after ${settings.inactivityMaxDays} days will receive automated warnings on Day 45 and Day 55, and may be automatically closed on Day ${settings.inactivityMaxDays} to avoid recurring issuer maintenance costs.',
-                      style: const TextStyle(
+                      AppLocalizations.localizeSystemMessage(
+                        'Under the card program terms, every virtual Visa card must record at least ${AppFormatters.usd(settings.inactivityMinVolumeUsd)} in cumulative qualifying transactions over every ${settings.inactivityMaxDays} consecutive days.\n\n'
+                        'Cards that remain below ${AppFormatters.usd(settings.inactivityMinVolumeUsd)} after ${settings.inactivityMaxDays} days will receive automated warnings on Day 45 and Day 55, and may be automatically closed on Day ${settings.inactivityMaxDays} to avoid recurring issuer maintenance costs.',
+                      ),
+                      style: TextStyle(
                         fontSize: 13,
                         color: AppColors.textPrimary,
                         height: 1.5,
@@ -214,7 +217,8 @@ class CardActivityNoticeScreen extends ConsumerWidget {
                         draft.copyWith(accepted60DayPolicy: v ?? false);
                   },
                   title: Text(
-                    'I understand and accept the ${settings.inactivityMaxDays}-day / ${AppFormatters.usd(settings.inactivityMinVolumeUsd)} qualifying activity requirement.',
+                    AppLocalizations.localizeSystemMessage(
+                        'I understand and accept the ${settings.inactivityMaxDays}-day / ${AppFormatters.usd(settings.inactivityMinVolumeUsd)} qualifying activity requirement.'),
                     style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
                   ),
                 ),
@@ -222,7 +226,7 @@ class CardActivityNoticeScreen extends ConsumerWidget {
               const SizedBox(height: 28),
 
               SafiClayButton(
-                label: 'Continue to Order Summary',
+                label: AppLocalizations.tr('Continue to Order Summary'),
                 icon: Icons.arrow_forward_rounded,
                 onPressed: draft.accepted60DayPolicy
                     ? () => context.push('/cards/order-review')
@@ -355,7 +359,7 @@ class _CardOrderSummaryScreenState
         backgroundColor: AppColors.background,
         body: DedicatedLightSceneBackground(
           tintColor: AppColors.secondarySurface,
-          child: const Center(
+          child: Center(
             child: Padding(
               padding: EdgeInsets.all(32),
               child: Column(
@@ -366,13 +370,13 @@ class _CardOrderSummaryScreenState
                   CircularProgressIndicator(color: AppColors.primary),
                   SizedBox(height: 22),
                   Text(
-                    'Issuing Your Virtual Visa Card...',
+                    AppLocalizations.tr('Issuing Your Virtual Visa Card...'),
                     textAlign: TextAlign.center,
                     style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
                   ),
                   SizedBox(height: 8),
                   Text(
-                    'Connecting to Ktap card engine and loading initial balance.',
+                    AppLocalizations.tr('Connecting to Ktap card engine and loading initial balance.'),
                     textAlign: TextAlign.center,
                     style: TextStyle(fontSize: 13, color: AppColors.textSecondary),
                   ),
@@ -409,20 +413,21 @@ class _CardOrderSummaryScreenState
                   const SizedBox(height: 20),
                   Center(child: SafiStatusBadge.fromStatus(_createdCard!.status)),
                   const SizedBox(height: 14),
-                  const Text(
-                    'Card Successfully Created!',
+                  Text(
+                    AppLocalizations.tr('Card Successfully Created!'),
                     textAlign: TextAlign.center,
                     style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800),
                   ),
                   const SizedBox(height: 8),
                   Text(
-                    'Your SafiPay Virtual Visa ending in •••• ${_createdCard!.last4} is ready for immediate use.',
+                    AppLocalizations.localizeSystemMessage(
+                        'Your SafiPay Virtual Visa ending in •••• ${_createdCard!.last4} is ready for immediate use.'),
                     textAlign: TextAlign.center,
-                    style: const TextStyle(fontSize: 14, color: AppColors.textSecondary),
+                    style: TextStyle(fontSize: 14, color: AppColors.textSecondary),
                   ),
                   const SizedBox(height: 32),
                   SafiClayButton(
-                    label: 'View Card',
+                    label: AppLocalizations.tr('View Card'),
                     icon: Icons.credit_card_rounded,
                     onPressed: () => context.go('/cards'),
                   ),
@@ -437,7 +442,7 @@ class _CardOrderSummaryScreenState
     // Screen 40: Order Summary
     return Scaffold(
       backgroundColor: AppColors.background,
-      appBar: AppBar(title: const Text('Card Order Summary')),
+      appBar: AppBar(title: Text(AppLocalizations.tr('Card Order Summary'))),
       body: SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(20),
@@ -449,8 +454,8 @@ class _CardOrderSummaryScreenState
                 const SizedBox(height: 16),
               ],
 
-              const Text(
-                'Select Initial Card Top-Up',
+              Text(
+                AppLocalizations.tr('Select Initial Card Top-Up'),
                 style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
               ),
               const SizedBox(height: 10),
@@ -473,7 +478,7 @@ class _CardOrderSummaryScreenState
                           textAlign: TextAlign.center,
                           style: TextStyle(
                             fontWeight: FontWeight.w800,
-                            color: selected ? Colors.white : AppColors.textPrimary,
+                            color: selected ? AppColors.onPrimary : AppColors.textPrimary,
                           ),
                         ),
                       ),
@@ -490,21 +495,21 @@ class _CardOrderSummaryScreenState
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      const Text(
-                        'Cardholder Details (KTAP Latin Standard)',
+                      Text(
+                        AppLocalizations.tr('Cardholder Details (KTAP Latin Standard)'),
                         style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800),
                       ),
                       const SizedBox(height: 6),
-                      const Text(
-                        'Printed name must use Latin characters only (max 26 characters). Non-Latin scripts cannot be issued.',
+                      Text(
+                        AppLocalizations.tr('Printed name must use Latin characters only (max 26 characters). Non-Latin scripts cannot be issued.'),
                         style: TextStyle(fontSize: 11.5, color: AppColors.textSecondary),
                       ),
                       const SizedBox(height: 12),
                       TextFormField(
                         controller: _nameCtrl,
                         textCapitalization: TextCapitalization.characters,
-                        decoration: const InputDecoration(
-                          labelText: 'Cardholder Name (Latin)',
+                        decoration: InputDecoration(
+                          labelText: AppLocalizations.tr('Cardholder Name (Latin)'),
                           hintText: 'E.g. SHAHEEN SAFI',
                         ),
                         validator: AppValidators.ktapCardholderName,
@@ -517,13 +522,15 @@ class _CardOrderSummaryScreenState
                             child: TextFormField(
                               controller: _countryCodeCtrl,
                               keyboardType: TextInputType.number,
-                              decoration: const InputDecoration(
-                                labelText: 'Code',
+                              decoration: InputDecoration(
+                                labelText: AppLocalizations.tr('Code'),
                                 hintText: '1',
                               ),
                               validator: (v) {
                                 final n = int.tryParse((v ?? '').trim());
-                                return (n == null || n <= 0) ? 'Invalid' : null;
+                                return (n == null || n <= 0)
+                                    ? AppLocalizations.tr('Invalid')
+                                    : null;
                               },
                             ),
                           ),
@@ -532,8 +539,8 @@ class _CardOrderSummaryScreenState
                             child: TextFormField(
                               controller: _phoneCtrl,
                               keyboardType: TextInputType.phone,
-                              decoration: const InputDecoration(
-                                labelText: 'Mobile Digits Only',
+                              decoration: InputDecoration(
+                                labelText: AppLocalizations.tr('Mobile Digits Only'),
                                 hintText: '5551234567',
                               ),
                               validator: AppValidators.ktapSubscriberPhone,
@@ -545,8 +552,8 @@ class _CardOrderSummaryScreenState
                       TextFormField(
                         controller: _emailCtrl,
                         keyboardType: TextInputType.emailAddress,
-                        decoration: const InputDecoration(
-                          labelText: 'Cardholder Email',
+                        decoration: InputDecoration(
+                          labelText: AppLocalizations.tr('Cardholder Email'),
                         ),
                         validator: AppValidators.email,
                       ),
@@ -569,13 +576,13 @@ class _CardOrderSummaryScreenState
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        const Text(
-                          'Total Payable from Wallet',
+                        Text(
+                          AppLocalizations.tr('Total Payable from Wallet'),
                           style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
                         ),
                         Text(
                           AppFormatters.usd(total),
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontWeight: FontWeight.w900,
                             fontSize: 19,
                             color: AppColors.primary,
@@ -590,7 +597,8 @@ class _CardOrderSummaryScreenState
               const SizedBox(height: 28),
 
               SafiClayButton(
-                label: 'Pay ${AppFormatters.usd(total)} & Issue Card',
+                label:
+                    '${AppLocalizations.tr('Pay')} ${AppFormatters.usd(total)} • ${AppLocalizations.tr('Issue Card')}',
                 icon: Icons.credit_score_rounded,
                 onPressed: _submitOrder,
               ),
@@ -613,7 +621,7 @@ class _SummaryRow extends StatelessWidget {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        Text(label, style: const TextStyle(fontSize: 13, color: AppColors.textSecondary)),
+        Text(AppLocalizations.tr(label), style: TextStyle(fontSize: 13, color: AppColors.textSecondary)),
         Text(
           value,
           style: const TextStyle(

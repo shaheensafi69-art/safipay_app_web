@@ -6,6 +6,7 @@
 
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
+import '../../app/localization/app_localizations.dart';
 import '../../app/theme/app_theme.dart';
 import '../models/country_data.dart';
 
@@ -31,9 +32,8 @@ class CircularCountryFlag extends StatelessWidget {
       decoration: BoxDecoration(
         shape: BoxShape.circle,
         color: AppColors.secondarySurface,
-        border: showBorder
-            ? Border.all(color: AppColors.border, width: 1)
-            : null,
+        border:
+            showBorder ? Border.all(color: AppColors.border, width: 1) : null,
       ),
       child: ClipOval(
         child: SvgPicture.asset(
@@ -52,6 +52,7 @@ Future<CountryInfo?> showCountryPickerSheet({
   String title = 'Select Country',
   String? selectedIso2,
   bool showDialCode = false,
+  Set<String> excludedIso2 = const {},
 }) {
   return showModalBottomSheet<CountryInfo>(
     context: context,
@@ -61,6 +62,7 @@ Future<CountryInfo?> showCountryPickerSheet({
       title: title,
       selectedIso2: selectedIso2,
       showDialCode: showDialCode,
+      excludedIso2: excludedIso2,
     ),
   );
 }
@@ -69,11 +71,13 @@ class _CountryPickerSheet extends StatefulWidget {
   final String title;
   final String? selectedIso2;
   final bool showDialCode;
+  final Set<String> excludedIso2;
 
   const _CountryPickerSheet({
     required this.title,
     this.selectedIso2,
     required this.showDialCode,
+    required this.excludedIso2,
   });
 
   @override
@@ -93,9 +97,12 @@ class _CountryPickerSheetState extends State<_CountryPickerSheet> {
   @override
   Widget build(BuildContext context) {
     final q = _query.trim().toLowerCase();
+    final available = WorldCountries.all
+        .where((c) => !widget.excludedIso2.contains(c.iso2))
+        .toList();
     final filtered = q.isEmpty
-        ? WorldCountries.all
-        : WorldCountries.all.where((c) {
+        ? available
+        : available.where((c) {
             return c.name.toLowerCase().contains(q) ||
                 c.iso2.toLowerCase().contains(q) ||
                 c.dialCode.contains(q);
@@ -127,15 +134,16 @@ class _CountryPickerSheetState extends State<_CountryPickerSheet> {
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       Text(
-                        widget.title,
-                        style: const TextStyle(
+                        context.tr(widget.title),
+                        style: TextStyle(
                           fontSize: 18,
                           fontWeight: FontWeight.w800,
                           color: AppColors.textPrimary,
                         ),
                       ),
                       IconButton(
-                        icon: const Icon(Icons.close_rounded, color: AppColors.textSecondary),
+                        icon: Icon(Icons.close_rounded,
+                            color: AppColors.textSecondary),
                         onPressed: () => Navigator.pop(context),
                       ),
                     ],
@@ -145,7 +153,7 @@ class _CountryPickerSheetState extends State<_CountryPickerSheet> {
                     controller: _searchCtrl,
                     onChanged: (v) => setState(() => _query = v),
                     decoration: InputDecoration(
-                      hintText: 'Search country, code, or dial code...',
+                      hintText: context.tr('Search country, code, or dial code...'),
                       prefixIcon: const Icon(Icons.search_rounded, size: 20),
                       suffixIcon: _query.isNotEmpty
                           ? IconButton(
@@ -174,18 +182,21 @@ class _CountryPickerSheetState extends State<_CountryPickerSheet> {
 
                   return ListTile(
                     onTap: () => Navigator.pop(context, country),
-                    leading: CircularCountryFlag(isoCode: country.iso2, size: 32),
+                    leading:
+                        CircularCountryFlag(isoCode: country.iso2, size: 32),
                     title: Text(
                       country.name,
                       style: TextStyle(
-                        fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
+                        fontWeight:
+                            isSelected ? FontWeight.w800 : FontWeight.w600,
                         fontSize: 14,
                         color: AppColors.textPrimary,
                       ),
                     ),
                     subtitle: Text(
                       country.iso2,
-                      style: const TextStyle(fontSize: 11, color: AppColors.textMuted),
+                      style: TextStyle(
+                          fontSize: 11, color: AppColors.textMuted),
                     ),
                     trailing: Row(
                       mainAxisSize: MainAxisSize.min,
@@ -193,7 +204,7 @@ class _CountryPickerSheetState extends State<_CountryPickerSheet> {
                         if (widget.showDialCode)
                           Text(
                             country.dialCode,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontWeight: FontWeight.w700,
                               fontSize: 13,
                               color: AppColors.primaryDark,
@@ -201,7 +212,8 @@ class _CountryPickerSheetState extends State<_CountryPickerSheet> {
                           ),
                         if (isSelected) ...[
                           const SizedBox(width: 8),
-                          const Icon(Icons.check_circle_rounded, color: AppColors.primary, size: 20),
+                          Icon(Icons.check_circle_rounded,
+                              color: AppColors.primary, size: 20),
                         ],
                       ],
                     ),
@@ -245,7 +257,8 @@ class CountrySelectorField extends StatelessWidget {
       child: InputDecorator(
         decoration: InputDecoration(
           labelText: label,
-          suffixIcon: const Icon(Icons.keyboard_arrow_down_rounded, color: AppColors.textSecondary),
+          suffixIcon: Icon(Icons.keyboard_arrow_down_rounded,
+              color: AppColors.textSecondary),
         ),
         child: Row(
           children: [
@@ -254,7 +267,7 @@ class CountrySelectorField extends StatelessWidget {
             Expanded(
               child: Text(
                 '${country.name} (${country.iso2})',
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 14,
                   fontWeight: FontWeight.w600,
                   color: AppColors.textPrimary,

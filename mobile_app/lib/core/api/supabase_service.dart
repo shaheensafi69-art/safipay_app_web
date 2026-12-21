@@ -13,16 +13,24 @@ import '../../app/constants/app_config.dart';
 import '../../shared/models/models.dart';
 import '../errors/app_exception.dart';
 import '../network/device_network_service.dart';
+import '../notifications/push_notification_service.dart';
+
+typedef TransferRecipient = ({String tag, String name});
 
 class SupabaseService {
-  SupabaseService._internal();
+  static String normalizeRecipient(String value) =>
+      value.trim().replaceFirst(RegExp(r'^@'), '');
+
+  SupabaseService._internal() : _client = null;
+  SupabaseService.withClient(SupabaseClient client) : _client = client;
+  final SupabaseClient? _client;
   static final SupabaseService _instance = SupabaseService._internal();
   factory SupabaseService() => _instance;
 
-  SupabaseClient get client => Supabase.instance.client;
+  SupabaseClient get client => _client ?? Supabase.instance.client;
   User? get currentUser {
     try {
-      return Supabase.instance.client.auth.currentUser;
+      return client.auth.currentUser;
     } catch (_) {
       return null;
     }
@@ -92,6 +100,14 @@ class SupabaseService {
           meta['phone_number'] != null) {
         merged['phone_number'] = meta['phone_number'];
       }
+      final latestKyc = await getLatestKycVerification();
+      merged['kyc_status'] = _effectiveKycStatus(
+        merged['kyc_status']?.toString(),
+        latestKyc?['status']?.toString(),
+      );
+      if (latestKyc?['rejection_reason'] != null) {
+        merged['kyc_rejection_reason'] = latestKyc!['rejection_reason'];
+      }
       return UserProfile.fromJson(merged);
     }
 
@@ -115,6 +131,7 @@ class SupabaseService {
       });
     } catch (_) {}
 
+    final latestKyc = await getLatestKycVerification();
     return UserProfile(
       id: user.id,
       safipayTag: tag.isNotEmpty ? tag : 'safipay_user',
@@ -123,8 +140,31 @@ class SupabaseService {
       lastName: last,
       email: user.email ?? '',
       phone: meta['phone_number']?.toString() ?? user.phone,
-      kycStatus: 'NOT_SUBMITTED',
+      kycStatus: _effectiveKycStatus(
+        'NOT_SUBMITTED',
+        latestKyc?['status']?.toString(),
+      ),
     );
+  }
+
+  String _effectiveKycStatus(String? profileStatus, String? submissionStatus) {
+    final status = submissionStatus?.trim().toUpperCase();
+    switch (status) {
+      case 'PENDING':
+      case 'SUBMITTED':
+      case 'IN_REVIEW':
+      case 'UNDER_REVIEW':
+        return 'PENDING';
+      case 'APPROVED':
+      case 'VERIFIED':
+        return 'APPROVED';
+      case 'REJECTED':
+      case 'DENIED':
+        return 'REJECTED';
+    }
+    return profileStatus?.trim().toUpperCase().isNotEmpty == true
+        ? profileStatus!.trim().toUpperCase()
+        : 'NOT_SUBMITTED';
   }
 
   Future<bool> isSafiTagAvailable(String rawTag) async {
@@ -152,9 +192,12 @@ class SupabaseService {
   }
 
   /// Generates a clean unique @safi_tag derived from the user's First & Last Name
-  Future<String> generateUniqueSafiTag(String firstName, String lastName) async {
-    final f = firstName.trim().toLowerCase().replaceAll(RegExp(r'[^a-z0-9]'), '');
-    final l = lastName.trim().toLowerCase().replaceAll(RegExp(r'[^a-z0-9]'), '');
+  Future<String> generateUniqueSafiTag(
+      String firstName, String lastName) async {
+    final f =
+        firstName.trim().toLowerCase().replaceAll(RegExp(r'[^a-z0-9]'), '');
+    final l =
+        lastName.trim().toLowerCase().replaceAll(RegExp(r'[^a-z0-9]'), '');
     var base = [f, l].where((s) => s.isNotEmpty).join('.');
     if (base.length < 3) {
       base = '${base}safi';
@@ -183,6 +226,105 @@ class SupabaseService {
     });
   }
 
+  Future<void> _deleteStoredAvatar(String? raw, String userId) async {
+    final uri = Uri.tryParse(raw ?? '');
+    final worker = Uri.parse(AppConfig.kycUploadApiUrl);
+    if (uri == null ||
+        uri.scheme != 'https' ||
+        uri.host != worker.host ||
+        !uri.path.startsWith('/v1/avatar/$userId/')) {
+      return;
+    }
+    try {
+      await http
+          .delete(uri, headers: _authHeaders())
+          .timeout(const Duration(seconds: 10));
+    } catch (_) {}
+  }
+
+  Future<void> removeProfileAvatar() async {
+    final user = currentUser;
+    if (user == null) throw const AppException('Not authenticated');
+    final previous = await client
+        .from('profiles')
+        .select('image_url')
+        .eq('id', user.id)
+        .maybeSingle();
+    final updated = await client
+        .from('profiles')
+        .update({
+          'image_url': null,
+          'updated_at': DateTime.now().toIso8601String(),
+        })
+        .eq('id', user.id)
+        .select('id')
+        .maybeSingle();
+    if (updated == null) {
+      throw const AppException('Profile could not be updated.');
+    }
+    await _deleteStoredAvatar(previous?['image_url']?.toString(), user.id);
+  }
+
+  Future<void> uploadProfileAvatar(List<int> bytes) async {
+    final user = currentUser;
+    if (user == null) throw const AppException('Not authenticated');
+    if (bytes.isEmpty || bytes.length > 5 * 1024 * 1024) {
+      throw const AppException('Choose an image smaller than 5 MB.');
+    }
+    final String type;
+    if (bytes.length > 3 &&
+        bytes[0] == 0xff &&
+        bytes[1] == 0xd8 &&
+        bytes[2] == 0xff) {
+      type = 'image/jpeg';
+    } else if (bytes.length > 4 &&
+        bytes[0] == 0x89 &&
+        bytes[1] == 0x50 &&
+        bytes[2] == 0x4e &&
+        bytes[3] == 0x47) {
+      type = 'image/png';
+    } else if (bytes.length > 12 &&
+        String.fromCharCodes(bytes.take(4)) == 'RIFF' &&
+        String.fromCharCodes(bytes.skip(8).take(4)) == 'WEBP') {
+      type = 'image/webp';
+    } else {
+      throw const AppException('Choose a JPEG, PNG or WebP image.');
+    }
+    final response = await http.post(
+      Uri.parse('${AppConfig.kycUploadApiUrl}/upload-urls'),
+      headers: _authHeaders(),
+      body: jsonEncode({'purpose': 'avatar', 'contentType': type}),
+    );
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw AppException(_uploadError(response));
+    }
+    final data = jsonDecode(response.body) as Map<String, dynamic>;
+    final upload = data['uploadUrl'] as String?;
+    final avatar = data['avatarUrl'] as String?;
+    if (upload == null || avatar == null) {
+      throw const AppException('Cloudflare did not return an upload URL.');
+    }
+    final previous = await client
+        .from('profiles')
+        .select('image_url')
+        .eq('id', user.id)
+        .maybeSingle();
+    await uploadBytesToPresignedUrl(upload, bytes, contentType: type);
+    final updated = await client
+        .from('profiles')
+        .update({
+          'image_url': avatar,
+          'updated_at': DateTime.now().toIso8601String(),
+        })
+        .eq('id', user.id)
+        .select('id')
+        .maybeSingle();
+    if (updated == null) {
+      throw const AppException('Profile could not be updated.');
+    }
+    await _deleteStoredAvatar(previous?['image_url']?.toString(), user.id);
+  }
+
   Future<void> updateProfile(Map<String, dynamic> fields) async {
     final user = currentUser;
     if (user == null) throw const AppException('Not authenticated');
@@ -197,6 +339,26 @@ class SupabaseService {
         ...fields,
         'updated_at': DateTime.now().toIso8601String(),
       }).eq('id', user.id);
+    }
+  }
+
+  Future<void> _syncKycProfileStatus(String userId, String status) async {
+    try {
+      final updated = await client
+          .from('profiles')
+          .update({'kyc_status': status})
+          .eq('id', userId)
+          .select('id')
+          .maybeSingle();
+      if (updated != null) return;
+    } catch (_) {}
+    try {
+      await client
+          .from('users_profile')
+          .update({'kyc_status': status}).eq('id', userId);
+    } catch (_) {
+      // The verification record remains authoritative if a legacy profile
+      // table is absent or does not include this denormalized field.
     }
   }
 
@@ -227,7 +389,7 @@ class SupabaseService {
           .eq('user_id', user.id)
           .maybeSingle();
       if (walletRes != null) {
-        usd = (walletRes['available_balance'] as num?)?.toDouble() ?? 0.0;
+        usd = balanceValue(walletRes['available_balance']);
       }
     } catch (_) {
       try {
@@ -237,7 +399,7 @@ class SupabaseService {
             .eq('user_id', user.id);
         for (final w in legacyWallets) {
           final code = w['currency_code']?.toString().toUpperCase();
-          final avail = (w['available_balance'] as num?)?.toDouble() ?? 0.0;
+          final avail = balanceValue(w['available_balance']);
           if (code == 'USD') usd = avail;
           if (code == 'USDT') usdt = avail;
           if (code == 'USDC') usdc = avail;
@@ -253,8 +415,8 @@ class SupabaseService {
 
       for (final row in assetRows) {
         final code = row['asset_code']?.toString();
-        final avail = (row['available_balance'] as num?)?.toDouble() ?? 0.0;
-        final pend = (row['pending_balance'] as num?)?.toDouble() ?? 0.0;
+        final avail = balanceValue(row['available_balance']);
+        final pend = balanceValue(row['pending_balance']);
         pending += pend;
         if (code == 'USDT') usdt = avail;
         if (code == 'USDC') usdc = avail;
@@ -269,6 +431,112 @@ class SupabaseService {
       usdcAvailable: usdc,
       pendingBalance: pending,
     );
+  }
+
+  final Map<String, DateTime> _lastCardSyncAt = {};
+  final Map<String, double> _cachedCardBalanceById = {};
+  final Map<String, List<TransactionModel>> _cachedLiveCardTxsByCardId = {};
+
+  /// Syncs a card's live balance and provider transactions via `/api/cards/{id}?sync=true&transactions=true`.
+  Future<Map<String, dynamic>?> syncCardWithProvider(
+    String cardId, {
+    bool includeTransactions = true,
+    bool force = false,
+  }) async {
+    final token = client.auth.currentSession?.accessToken ?? '';
+    final base = AppConfig.backendApiBaseUrl.replaceFirst(RegExp(r'/+$'), '');
+    if (token.isEmpty || !base.startsWith('https://') || cardId.isEmpty) {
+      return null;
+    }
+
+    final last = _lastCardSyncAt[cardId];
+    if (!force &&
+        last != null &&
+        DateTime.now().difference(last) < const Duration(seconds: 10)) {
+      return null;
+    }
+    _lastCardSyncAt[cardId] = DateTime.now();
+
+    try {
+      final res = await http
+          .get(
+            Uri.parse(
+                '$base/api/cards/${Uri.encodeComponent(cardId)}?sync=true&transactions=$includeTransactions'),
+            headers: {
+              'Authorization': 'Bearer $token',
+              'Accept': 'application/json',
+            },
+          )
+          .timeout(const Duration(seconds: 8));
+      if (res.statusCode < 200 || res.statusCode >= 300) return null;
+      final decoded = jsonDecode(res.body);
+      if (decoded is! Map<String, dynamic>) return null;
+
+      final rawBal = decoded['balanceUsd'] ??
+          (decoded['card'] is Map
+              ? (decoded['card'] as Map)['card_balance_usd']
+              : null);
+      if (rawBal != null) {
+        final parsedBal = rawBal is num
+            ? rawBal.toDouble()
+            : double.tryParse(rawBal.toString());
+        if (parsedBal != null) {
+          _cachedCardBalanceById[cardId] = parsedBal;
+        }
+      }
+
+      if (includeTransactions) {
+        final mergedCardTxs = <String, TransactionModel>{};
+        final localRows = decoded['transactions'] as List<dynamic>? ?? const [];
+        for (final row in localRows) {
+          if (row is Map) {
+            final tx =
+                TransactionModel.fromCardTx(Map<String, dynamic>.from(row));
+            final key =
+                tx.referenceId.isNotEmpty ? tx.referenceId : tx.id;
+            if (key.isNotEmpty) mergedCardTxs[key] = tx;
+          }
+        }
+        final providerRows =
+            decoded['providerTransactions'] as List<dynamic>? ?? const [];
+        for (final row in providerRows) {
+          if (row is Map) {
+            final tx =
+                TransactionModel.fromCardTx(Map<String, dynamic>.from(row));
+            final key =
+                tx.referenceId.isNotEmpty ? tx.referenceId : tx.id;
+            if (key.isNotEmpty) mergedCardTxs.putIfAbsent(key, () => tx);
+          }
+        }
+        _cachedLiveCardTxsByCardId[cardId] = mergedCardTxs.values.toList();
+      }
+      return decoded;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> syncAllActiveCards({bool force = false}) async {
+    final user = currentUser;
+    final token = client.auth.currentSession?.accessToken ?? '';
+    if (user == null || token.isEmpty) return;
+    try {
+      final vcRes = await client
+          .from('virtual_cards')
+          .select('id, status')
+          .eq('user_id', user.id);
+      final ids = <String>[];
+      for (final r in (vcRes as List)) {
+        final id = r['id']?.toString() ?? '';
+        final status = r['status']?.toString().toUpperCase() ?? '';
+        if (id.isNotEmpty && status != 'DELETED' && status != 'CLOSED') {
+          ids.add(id);
+        }
+      }
+      await Future.wait(
+        ids.map((id) => syncCardWithProvider(id, force: force)),
+      );
+    } catch (_) {}
   }
 
   // ---------------------------------------------------------------------------
@@ -318,7 +586,9 @@ class SupabaseService {
       }
     } catch (_) {}
 
-    // 3. Ktap `card_transactions` (if table exists)
+    // 3. Ktap `card_transactions` + live provider sync (covers direct crypto card deposits)
+    await syncAllActiveCards();
+    final seenCardRefs = <String>{};
     try {
       final cardRows = await client
           .from('card_transactions')
@@ -329,8 +599,63 @@ class SupabaseService {
       for (final r in cardRows) {
         final model = TransactionModel.fromCardTx(r);
         byId['card_${model.id}'] = model;
+        if (model.referenceId.isNotEmpty) seenCardRefs.add(model.referenceId);
       }
     } catch (_) {}
+
+    // 3b. Merge live provider card transactions & direct crypto deposits cached from `/api/cards/{id}?sync=true`
+    for (final list in _cachedLiveCardTxsByCardId.values) {
+      for (final model in list) {
+        final refKey = model.referenceId;
+        if (refKey.isNotEmpty && seenCardRefs.contains(refKey)) continue;
+        byId['livecard_${refKey.isNotEmpty ? refKey : model.id}'] = model;
+        if (refKey.isNotEmpty) seenCardRefs.add(refKey);
+      }
+    }
+
+    // 3c. Ktap ledger entries (surfaces `CARD_DIRECT_DEPOSIT` / `deposit.credited` even when webhook only logged ledger)
+    try {
+      final ktapLedgerRows = await client
+          .from('ktap_ledger_entries')
+          .select()
+          .eq('user_id', user.id)
+          .inFilter('kind', ['funding'])
+          .eq('account_code', 'CARD_DIRECT_DEPOSIT')
+          .order('created_at', ascending: false)
+          .limit(limit);
+      for (final r in ktapLedgerRows) {
+        final model = TransactionModel.fromKtapLedgerEntry(
+            Map<String, dynamic>.from(r));
+        final depRef = model.referenceId;
+        if (seenCardRefs.contains(depRef) ||
+            seenCardRefs.contains('dep_$depRef')) {
+          continue;
+        }
+        byId['ktapdep_${model.id}'] = model;
+      }
+    } catch (_) {}
+
+    // Atomic transfers and deposits only post to the wallet ledger.
+    final settledRequests = <String>{};
+    try {
+      final rows = await client
+          .from('ledger_entries')
+          .select(
+              'id,tx_group_id,entry_type,amount,category,metadata,created_at')
+          .eq('account_owner_id', user.id)
+          .eq('account_code', 'USER_WALLET')
+          .inFilter('category', ['P2P_SEND', 'P2P_RECEIVE', 'CRYPTO_DEPOSIT'])
+          .order('created_at', ascending: false)
+          .limit(limit);
+      for (final row in rows) {
+        final model = TransactionModel.fromLedgerEntry(row);
+        byId['ledger_${model.id}'] = model;
+        final request = row['metadata']?['request'];
+        if (request is String) settledRequests.add(request);
+      }
+    } on PostgrestException {
+      // Older deployments can still use the legacy sources below.
+    }
 
     // 4. Paid/Pending payment requests settled into Activity context if no tx duplicate
     try {
@@ -342,10 +667,12 @@ class SupabaseService {
           .order('created_at', ascending: false)
           .limit(20);
       for (final r in reqRows) {
+        if (settledRequests.contains(r['id'])) continue;
         final isIncoming = r['requester_id']?.toString() == user.id;
         byId['req_${r['id']}'] = TransactionModel(
           id: r['id']?.toString() ?? '',
-          referenceId: 'REQ-${(r['id']?.toString() ?? '').split('-').first.toUpperCase()}',
+          referenceId:
+              'REQ-${(r['id']?.toString() ?? '').split('-').first.toUpperCase()}',
           title: isIncoming
               ? 'Payment Request Settled (@${r['payer_safi_tag'] ?? 'member'})'
               : 'Paid Payment Request',
@@ -354,7 +681,8 @@ class SupabaseService {
           isCredit: isIncoming,
           status: 'COMPLETED',
           declineReason: r['note']?.toString(),
-          createdAt: r['updated_at']?.toString() ?? r['created_at']?.toString() ?? '',
+          createdAt:
+              r['updated_at']?.toString() ?? r['created_at']?.toString() ?? '',
         );
       }
     } catch (_) {}
@@ -367,21 +695,40 @@ class SupabaseService {
   Future<List<Map<String, dynamic>>> getDeposits() async {
     final user = currentUser;
     if (user == null) return [];
+    final rows = <Map<String, dynamic>>[];
     try {
-      final res = await client
+      rows.addAll(await client
           .from('deposits')
           .select()
           .eq('user_id', user.id)
-          .order('created_at', ascending: false);
-      return List<Map<String, dynamic>>.from(res);
-    } catch (_) {
-      return [];
+          .order('created_at', ascending: false));
+    } on PostgrestException {
+      // Card deposits remain available independently of the crypto table.
     }
+    try {
+      final cardRows = await client
+          .from('stripe_funding')
+          .select('net,state,created_at')
+          .eq('user_id', user.id)
+          .order('created_at', ascending: false);
+      for (final row in cardRows) {
+        rows.add({
+          'asset_code': 'USD',
+          'network':
+              row['state'] == 'review' ? 'Card under review' : 'Card funding',
+          'created_at': row['created_at'],
+          'status': row['state'] == 'credited' ? 'COMPLETED' : 'PENDING',
+          'net_credited_usd': balanceValue(row['net']) / 100,
+        });
+      }
+    } on PostgrestException {
+      // Keep existing deposit history on deployments before migration 023.
+    }
+    rows.sort((a, b) =>
+        b['created_at'].toString().compareTo(a['created_at'].toString()));
+    return rows;
   }
 
-  // ---------------------------------------------------------------------------
-  // VIRTUAL CARDS (KTAP ENGINE + UNIFIED `cards` & `virtual_cards` READ)
-  // ---------------------------------------------------------------------------
   Future<List<VirtualCardModel>> getVirtualCards() async {
     final user = currentUser;
     if (user == null) return [];
@@ -412,9 +759,28 @@ class SupabaseService {
       }
     } catch (_) {}
 
-    final list = byId.values.toList()
+    final rawCards = byId.values.toList()
       ..sort((a, b) => b.issuedAt.compareTo(a.issuedAt));
-    return list;
+
+    // Reconcile live KTAP balance when user has an authenticated backend session.
+    final activeIds = rawCards
+        .where((c) => !c.isClosed)
+        .map((c) => c.id)
+        .toList();
+    if (activeIds.isNotEmpty &&
+        (client.auth.currentSession?.accessToken.isNotEmpty ?? false)) {
+      await Future.wait(
+        activeIds.map((id) => syncCardWithProvider(id)),
+      );
+      return rawCards.map((card) {
+        final liveBal = _cachedCardBalanceById[card.id];
+        if (liveBal != null && liveBal != card.cardBalanceUsd) {
+          return card.copyWith(cardBalanceUsd: liveBal);
+        }
+        return card;
+      }).toList();
+    }
+    return rawCards;
   }
 
   Future<List<ThreeDsChallengeModel>> getThreeDsChallenges() async {
@@ -428,7 +794,8 @@ class SupabaseService {
           .order('created_at', ascending: false)
           .limit(20);
       return (res as List)
-          .map((row) => ThreeDsChallengeModel.fromJson(Map<String, dynamic>.from(row)))
+          .map((row) =>
+              ThreeDsChallengeModel.fromJson(Map<String, dynamic>.from(row)))
           .toList();
     } catch (_) {
       return [];
@@ -440,145 +807,62 @@ class SupabaseService {
     String action,
     Map<String, dynamic> payload,
   ) async {
-    final idempotencyKey = payload['idempotencyKey']?.toString() ?? '';
-    final headers = <String, String>{
-      ..._authHeaders(),
-      if (idempotencyKey.isNotEmpty) 'Idempotency-Key': idempotencyKey,
+    final cardId = Uri.encodeComponent(payload['cardId']?.toString() ?? '');
+    final base = AppConfig.backendApiBaseUrl.replaceFirst(RegExp(r'/+$'), '');
+    final routes = <String, String>{
+      'issue': '/api/cards',
+      if (cardId.isNotEmpty) ...{
+        'load': '/api/cards/$cardId/topup',
+        'unload': '/api/cards/$cardId/unload',
+        'freeze': '/api/cards/$cardId/freeze',
+        'unfreeze': '/api/cards/$cardId/unfreeze',
+        'close': '/api/cards/$cardId/close',
+        'reveal': '/api/cards/$cardId/details',
+        'pan-token': '/api/cards/$cardId/details',
+        '3ds-respond': '/api/cards/$cardId/3ds/respond',
+      },
     };
-
-    // 1. Prefer hosted SafiPay Next.js KTAP API routes when reachable
-    final cardId = payload['cardId']?.toString() ?? '';
-    Uri? backendUri;
-    if (action == 'issue') {
-      backendUri = Uri.parse('${AppConfig.backendApiBaseUrl}/api/cards');
-    } else if (action == 'load' && cardId.isNotEmpty) {
-      backendUri = Uri.parse('${AppConfig.backendApiBaseUrl}/api/cards/$cardId/topup');
-    } else if (action == 'unload' && cardId.isNotEmpty) {
-      backendUri = Uri.parse('${AppConfig.backendApiBaseUrl}/api/cards/$cardId/unload');
-    } else if (action == 'freeze' && cardId.isNotEmpty) {
-      backendUri = Uri.parse('${AppConfig.backendApiBaseUrl}/api/cards/$cardId/freeze');
-    } else if (action == 'unfreeze' && cardId.isNotEmpty) {
-      backendUri = Uri.parse('${AppConfig.backendApiBaseUrl}/api/cards/$cardId/unfreeze');
-    } else if (action == 'close' && cardId.isNotEmpty) {
-      backendUri = Uri.parse('${AppConfig.backendApiBaseUrl}/api/cards/$cardId/close');
-    } else if ((action == 'reveal' || action == 'pan-token') && cardId.isNotEmpty) {
-      backendUri = Uri.parse('${AppConfig.backendApiBaseUrl}/api/cards/$cardId/details');
-    } else if (action == '3ds-respond' && cardId.isNotEmpty) {
-      backendUri = Uri.parse('${AppConfig.backendApiBaseUrl}/api/cards/$cardId/3ds/respond');
+    final route = routes[action];
+    if (route == null || !base.startsWith('https://')) {
+      throw const AppException('Card service is unavailable.');
     }
-
-    if (backendUri != null && AppConfig.backendApiBaseUrl.startsWith('https://')) {
-      try {
-        final backendRes = await http
-            .post(
-              backendUri,
-              headers: headers,
-              body: jsonEncode(payload),
-            )
-            .timeout(const Duration(seconds: 12));
-
-        if (backendRes.statusCode != 404 && backendRes.statusCode != 502) {
-          final parsed = jsonDecode(backendRes.body) as Map<String, dynamic>;
-          if (backendRes.statusCode >= 400) {
-            throw AppException(parsed['error']?.toString() ?? 'Card operation failed');
-          }
-          return parsed;
-        }
-      } on AppException {
-        rethrow;
-      } catch (_) {
-        // Continue to Supabase Edge Function / dev simulation check below
-      }
-    }
-
-    // 2. Fallback to Supabase Edge Function `ktap-card-actions`
-    final url = Uri.parse('${AppConfig.supabaseUrl}/functions/v1/ktap-card-actions/$action');
+    final idempotencyKey = payload['idempotencyKey']?.toString() ?? '';
     try {
       final response = await http
           .post(
-            url,
-            headers: headers,
+            Uri.parse('$base$route'),
+            headers: {
+              ..._authHeaders(),
+              if (idempotencyKey.isNotEmpty) 'Idempotency-Key': idempotencyKey,
+            },
             body: jsonEncode(payload),
           )
-          .timeout(const Duration(seconds: 10));
-
-      if (response.statusCode != 404) {
-        final data = jsonDecode(response.body) as Map<String, dynamic>;
-        if (response.statusCode >= 400) {
-          throw AppException(data['error']?.toString() ?? 'Card operation failed');
-        }
-        return data;
+          .timeout(const Duration(seconds: 30));
+      final decoded = jsonDecode(response.body);
+      if (decoded is! Map<String, dynamic>) {
+        throw const AppException('Card service returned an invalid response.');
       }
+      if (response.statusCode < 200 || response.statusCode >= 300) {
+        throw AppException(
+            decoded['error']?.toString() ?? 'Card operation failed.');
+      }
+      return decoded;
     } on AppException {
       rethrow;
     } catch (_) {
-      if (!AppConfig.isKtapSimulationMode) {
-        throw const AppException('Card service is temporarily unreachable.');
-      }
-    }
-
-    if (!AppConfig.isKtapSimulationMode) {
-      throw const AppException('Card action endpoint is not available.');
-    }
-
-    // 3. Explicit development/simulation fallback ONLY when KTAP key is PENDING_
-    if (action == 'toggle-freeze' && cardId.isNotEmpty) {
-      final res = await client.rpc(
-        'customer_card_state_action',
-        params: {'p_card_id': cardId, 'p_action': 'TOGGLE_FREEZE'},
+      throw const AppException(
+        'Card service could not be reached. Check the operation status before retrying.',
       );
-      return Map<String, dynamic>.from(res as Map);
     }
-
-    if (action == 'close' && cardId.isNotEmpty) {
-      final res = await client.rpc(
-        'customer_card_state_action',
-        params: {'p_card_id': cardId, 'p_action': 'CLOSE'},
-      );
-      return Map<String, dynamic>.from(res as Map);
-    }
-
-    if ((action == 'load' || action == 'unload') && cardId.isNotEmpty) {
-      final amt = (payload['amountUsd'] as num?)?.toDouble() ?? 0.0;
-      final res = await client.rpc(
-        'customer_card_float_transfer',
-        params: {
-          'p_card_id': cardId,
-          'p_direction': action.toUpperCase(),
-          'p_amount_usd': amt,
-        },
-      );
-      return Map<String, dynamic>.from(res as Map);
-    }
-
-    if ((action == 'reveal' || action == 'pan-token') && cardId.isNotEmpty) {
-      final cards = await getVirtualCards();
-      final match = cards.where((c) => c.id == cardId).firstOrNull;
-      if (match == null) {
-        throw const AppException('Card not found.');
-      }
-      final tail = match.last4.padLeft(4, '0');
-      return {
-        'mode': 'simulation',
-        'pan': '453289014402$tail',
-        'cvv': '842',
-        'expiryMonth': match.expiryMonth,
-        'expiryYear': match.expiryYear,
-        'expires_in': 60,
-        'simulation': true,
-      };
-    }
-
-    throw AppException(
-      'Deploy ktap-card-actions Edge Function or enable live KTAP API for "$action".',
-    );
   }
 
   /// Secure Card Details flow per KTAP spec:
   /// 1) Backend mints a single-use 60s `pan-token` URL.
   /// 2) Cardholder device fetches that URL directly over HTTPS so PAN & CVV never pass through SafiPay servers.
-  Future<Map<String, dynamic>> revealCardDetailsDirectPanToken(String cardId) async {
-    final tokenRes = await invokeCardAction('pan-token', {'cardId': cardId, 'mode': 'token'});
+  Future<Map<String, dynamic>> revealCardDetailsDirectPanToken(
+      String cardId) async {
+    final tokenRes = await invokeCardAction(
+        'pan-token', {'cardId': cardId, 'mode': 'token'});
 
     // If backend/simulation returned direct fields in dev fallback
     if (tokenRes['pan'] != null) {
@@ -587,7 +871,8 @@ class SupabaseService {
 
     final singleUseUrl = tokenRes['url']?.toString() ?? '';
     if (singleUseUrl.isEmpty) {
-      throw const AppException('Missing single-use card details URL from backend.');
+      throw const AppException(
+          'Missing single-use card details URL from backend.');
     }
 
     final deviceRes = await http
@@ -600,7 +885,8 @@ class SupabaseService {
       );
     }
     if (deviceRes.statusCode >= 500) {
-      throw const AppException('Card details temporarily unavailable. Please retry in a moment.');
+      throw const AppException(
+          'Card details temporarily unavailable. Please retry in a moment.');
     }
     if (deviceRes.statusCode >= 400) {
       throw const AppException('Could not load sensitive card details.');
@@ -631,29 +917,62 @@ class SupabaseService {
     });
   }
 
+  /// Fetches KTAP direct crypto deposit addresses for a specific virtual card
+  /// (Polygon, BNB Chain, Base, Solana, Tron, Stellar). Separate from Tatum Vault.
+  Future<List<Map<String, dynamic>>> getCardDirectDepositAddresses(
+      String cardId) async {
+    final jwt = client.auth.currentSession?.accessToken ?? '';
+    final res = await http
+        .get(
+          Uri.parse(
+              '${AppConfig.backendApiBaseUrl}/api/cards/$cardId/deposit-addresses'),
+          headers: {
+            'Authorization': 'Bearer $jwt',
+            'Accept': 'application/json',
+          },
+        )
+        .timeout(const Duration(seconds: 20));
+    if (res.statusCode < 200 || res.statusCode >= 300) {
+      String message = 'Could not load card deposit addresses.';
+      try {
+        final err = jsonDecode(res.body) as Map<String, dynamic>;
+        message = err['error']?.toString() ?? message;
+      } catch (_) {}
+      throw AppException(message);
+    }
+    final decoded = jsonDecode(res.body) as Map<String, dynamic>;
+    final rawList = decoded['addresses'] as List<dynamic>? ?? const [];
+    return rawList
+        .map((e) => Map<String, dynamic>.from(e as Map))
+        .toList();
+  }
+
   // ---------------------------------------------------------------------------
   // P2P INTERNAL TRANSFERS, RECIPIENTS (FAMILY & FRIENDS) & PAYMENT REQUESTS
   // ---------------------------------------------------------------------------
   Future<Map<String, dynamic>?> lookupRecipient(String identifier) async {
-    final clean = identifier.trim().replaceFirst('@', '');
+    final clean = normalizeRecipient(identifier);
     if (clean.isEmpty) return null;
 
     try {
       final res = await client
           .from('profiles')
-          .select('id, safi_tag, first_name, last_name, email, phone_number')
+          .select(
+              'id, safi_tag, first_name, last_name, email, phone_number, country_residence')
           .or('safi_tag.ilike.$clean,safi_tag.ilike.@$clean,email.ilike.$clean,phone_number.eq.$clean')
           .maybeSingle();
       if (res != null) {
         final rawTag = res['safi_tag']?.toString() ?? '';
         final tag = rawTag.startsWith('@') ? rawTag.substring(1) : rawTag;
-        final fullName = '${res['first_name'] ?? ''} ${res['last_name'] ?? ''}'.trim();
+        final fullName =
+            '${res['first_name'] ?? ''} ${res['last_name'] ?? ''}'.trim();
         return {
           'id': res['id'],
           'safipay_tag': tag,
           'full_name': fullName.isNotEmpty ? fullName : res['email'],
           'email': res['email'],
           'phone': res['phone_number'],
+          'country_code': res['country_residence'] ?? 'AF',
         };
       }
     } catch (_) {}
@@ -661,7 +980,7 @@ class SupabaseService {
     try {
       final alt = await client
           .from('users_profile')
-          .select('id, safipay_tag, full_name, email')
+          .select('id, safipay_tag, full_name, email, phone, country_code')
           .or('safipay_tag.ilike.$clean,email.ilike.$clean,phone.eq.$clean')
           .maybeSingle();
       return alt;
@@ -672,7 +991,7 @@ class SupabaseService {
 
   /// Searches matching SafiPay user profiles as user types 2+ characters
   Future<List<Map<String, dynamic>>> searchUsers(String query) async {
-    final clean = query.trim().replaceFirst('@', '');
+    final clean = normalizeRecipient(query);
     if (clean.length < 2) return [];
     final me = currentUser?.id;
 
@@ -681,8 +1000,7 @@ class SupabaseService {
           .from('profiles')
           .select(
               'id, safi_tag, first_name, last_name, email, phone_number, country_residence, image_url')
-          .or(
-              'safi_tag.ilike.%$clean%,first_name.ilike.%$clean%,last_name.ilike.%$clean%,email.ilike.%$clean%,phone_number.ilike.%$clean%')
+          .or('safi_tag.ilike.%$clean%,first_name.ilike.%$clean%,last_name.ilike.%$clean%,email.ilike.%$clean%,phone_number.ilike.%$clean%')
           .limit(8);
 
       final List<Map<String, dynamic>> out = [];
@@ -695,7 +1013,8 @@ class SupabaseService {
         out.add({
           'id': res['id'],
           'safipay_tag': tag,
-          'full_name': fullName.isNotEmpty ? fullName : (res['email'] ?? 'SafiPay User'),
+          'full_name':
+              fullName.isNotEmpty ? fullName : (res['email'] ?? 'SafiPay User'),
           'email': res['email'],
           'phone': res['phone_number'],
           'country_code': res['country_residence'] ?? 'AF',
@@ -811,7 +1130,25 @@ class SupabaseService {
     }).eq('id', id);
   }
 
+  Future<TransferRecipient> paymentRequester(
+      PaymentRequestModel request) async {
+    if (currentUser == null ||
+        request.payerId != currentUser?.id ||
+        request.status != 'PENDING' ||
+        request.currency != 'USD') {
+      throw const AppException('This payment request is not available.');
+    }
+    final row = await client
+        .rpc('safipay_requester', params: {'p_request': request.id}).single();
+    final tag = normalizeRecipient(row['safipay_tag']?.toString() ?? '');
+    if (tag.isEmpty) throw const AppException('Cannot verify the requester.');
+    return (tag: tag, name: row['full_name']?.toString() ?? tag);
+  }
+
   Future<Map<String, dynamic>> sendP2PTransfer({
+    required String idempotencyKey,
+    String? recipientId,
+    String? requestId,
     required String recipientIdentifier,
     required double amountUsd,
     String? note,
@@ -822,13 +1159,16 @@ class SupabaseService {
       headers: _authHeaders(),
       body: jsonEncode({
         'recipientIdentifier': recipientIdentifier,
+        'idempotencyKey': idempotencyKey,
+        if (recipientId != null) 'recipientId': recipientId,
+        if (requestId != null) 'requestId': requestId,
         'amountUsd': amountUsd,
         'note': note,
       }),
     );
 
     final data = jsonDecode(response.body) as Map<String, dynamic>;
-    if (response.statusCode >= 400) {
+    if (response.statusCode != 200 || data['success'] != true) {
       throw AppException(data['error']?.toString() ?? 'Transfer failed');
     }
     return data;
@@ -839,7 +1179,8 @@ class SupabaseService {
     required String recipientName,
     required double amountUsd,
   }) async {
-    final url = Uri.parse('${AppConfig.supabaseUrl}/functions/v1/visa-direct-transfer');
+    final url =
+        Uri.parse('${AppConfig.supabaseUrl}/functions/v1/visa-direct-transfer');
     final response = await http.post(
       url,
       headers: _authHeaders(),
@@ -853,7 +1194,8 @@ class SupabaseService {
 
     final data = jsonDecode(response.body) as Map<String, dynamic>;
     if (response.statusCode >= 400) {
-      throw AppException(data['error']?.toString() ?? 'Visa Direct transfer failed');
+      throw AppException(
+          data['error']?.toString() ?? 'Visa Direct transfer failed');
     }
     return data;
   }
@@ -945,24 +1287,40 @@ class SupabaseService {
   // KYC & CLOUDFLARE R2 UPLOAD
   // ---------------------------------------------------------------------------
   Future<Map<String, dynamic>> getKycUploadUrls({
-    required String documentType,
-    required String documentNumber,
     String purpose = 'kyc',
+    String? addressProofContentType,
+    String? addressProofExtension,
+    String? livenessVideoContentType,
+    String? livenessVideoExtension,
   }) async {
-    final url = Uri.parse('${AppConfig.supabaseUrl}/functions/v1/kyc-upload-url');
+    final url = Uri.parse('${AppConfig.kycUploadApiUrl}/upload-urls');
     final response = await http.post(
       url,
       headers: _authHeaders(),
       body: jsonEncode({
         'purpose': purpose,
-        'documentType': documentType,
-        'documentNumber': documentNumber,
+        if (addressProofContentType != null)
+          'addressProofContentType': addressProofContentType,
+        if (addressProofExtension != null)
+          'addressProofExtension': addressProofExtension,
+        if (livenessVideoContentType != null)
+          'livenessVideoContentType': livenessVideoContentType,
+        if (livenessVideoExtension != null)
+          'livenessVideoExtension': livenessVideoExtension,
       }),
     );
 
-    final data = jsonDecode(response.body) as Map<String, dynamic>;
+    dynamic decoded;
+    try {
+      decoded = jsonDecode(response.body);
+    } catch (_) {
+      decoded = null;
+    }
+    final data = decoded is Map<String, dynamic>
+        ? decoded
+        : <String, dynamic>{'error': 'Invalid upload service response'};
     if (response.statusCode >= 400) {
-      throw AppException(data['error']?.toString() ?? 'Failed to initialize R2 upload');
+      throw AppException(_uploadError(response));
     }
     return data;
   }
@@ -979,8 +1337,45 @@ class SupabaseService {
       body: bytes,
     );
     if (res.statusCode >= 400) {
-      throw AppException('Cloudflare R2 upload failed (HTTP ${res.statusCode})');
+      throw AppException(_uploadError(res));
     }
+  }
+
+  Future<void> uploadBytesToPresignedUrl(
+    String presignedUrl,
+    List<int> bytes, {
+    required String contentType,
+  }) async {
+    final res = await http.put(
+      Uri.parse(presignedUrl),
+      headers: {'Content-Type': contentType},
+      body: bytes,
+    );
+    if (res.statusCode < 200 || res.statusCode >= 300) {
+      throw AppException(_uploadError(res));
+    }
+  }
+
+  String _uploadError(http.Response response) {
+    var reason = '';
+    try {
+      final decoded = jsonDecode(response.body);
+      if (decoded is Map<String, dynamic>) {
+        reason = decoded['error']?.toString().toLowerCase() ?? '';
+      }
+    } catch (_) {}
+    if (response.statusCode == 401 || response.statusCode == 403) {
+      return 'Your session has expired. Please sign in again.';
+    }
+    if (response.statusCode == 413 ||
+        reason.contains('size') ||
+        reason.contains('large')) {
+      return 'This file is too large. Choose a smaller file and try again.';
+    }
+    if (response.statusCode >= 500) {
+      return 'Secure upload is temporarily unavailable. Please try again shortly.';
+    }
+    return 'We could not upload this file. Please try again.';
   }
 
   String _guessMime(String ext) {
@@ -1033,7 +1428,8 @@ class SupabaseService {
     ]..sort((a, b) => a.key.compareTo(b.key));
 
     final canonicalQuery = params
-        .map((e) => '${Uri.encodeQueryComponent(e.key)}=${Uri.encodeQueryComponent(e.value)}')
+        .map((e) =>
+            '${Uri.encodeQueryComponent(e.key)}=${Uri.encodeQueryComponent(e.value)}')
         .join('&');
     final canonicalRequest = [
       method.toUpperCase(),
@@ -1059,7 +1455,8 @@ class SupabaseService {
     final kRegion = hmacBytes(kDate, 'auto');
     final kService = hmacBytes(kRegion, 's3');
     final kSigning = hmacBytes(kService, 'aws4_request');
-    final sig = Hmac(sha256, kSigning).convert(utf8.encode(stringToSign)).toString();
+    final sig =
+        Hmac(sha256, kSigning).convert(utf8.encode(stringToSign)).toString();
 
     return '${endpoint.scheme}://${endpoint.authority}$encodedPath?$canonicalQuery&X-Amz-Signature=$sig';
   }
@@ -1084,34 +1481,23 @@ class SupabaseService {
     final ext = dotIdx >= 0 ? fileName.substring(dotIdx + 1) : 'jpg';
     final mime = _guessMime(ext);
 
-    String? supportKey;
-    String? uploadUrl;
-
-    try {
-      final res = await http.post(
-        Uri.parse('${AppConfig.supabaseUrl}/functions/v1/kyc-upload-url'),
-        headers: _authHeaders(),
-        body: jsonEncode({
-          'purpose': 'support',
-          'extension': ext,
-          'contentType': mime,
-        }),
-      );
-      if (res.statusCode >= 200 && res.statusCode < 300) {
-        final data = jsonDecode(res.body) as Map<String, dynamic>;
-        supportKey = data['supportKey']?.toString();
-        uploadUrl = data['supportUploadUrl']?.toString();
-      }
-    } catch (_) {}
-
+    final response = await http.post(
+      Uri.parse('${AppConfig.kycUploadApiUrl}/upload-urls'),
+      headers: _authHeaders(),
+      body: jsonEncode({
+        'purpose': 'support',
+        'extension': ext,
+        'contentType': mime,
+      }),
+    );
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw AppException(_uploadError(response));
+    }
+    final payload = jsonDecode(response.body) as Map<String, dynamic>;
+    final supportKey = payload['supportKey']?.toString();
+    final uploadUrl = payload['supportUploadUrl']?.toString();
     if (supportKey == null || uploadUrl == null || uploadUrl.isEmpty) {
-      supportKey =
-          'support/${user.id}/${DateTime.now().millisecondsSinceEpoch}_$fileName';
-      uploadUrl = _presignR2Url(
-        method: 'PUT',
-        objectKey: supportKey,
-        expiresSeconds: 1200,
-      );
+      throw const AppException('Cloudflare did not return an upload URL');
     }
 
     await uploadFileToPresignedUrl(uploadUrl, file, contentType: mime);
@@ -1120,6 +1506,38 @@ class SupabaseService {
       'name': fileName,
       'mime': mime,
     };
+  }
+
+  Future<void> submitTransactionProof({
+    required String requestId,
+    required List<int> bytes,
+    required String contentType,
+  }) async {
+    if (bytes.isEmpty || bytes.length > 15 * 1024 * 1024) {
+      throw const AppException('Choose a document smaller than 15 MB.');
+    }
+    final response = await http.post(
+      Uri.parse('${AppConfig.kycUploadApiUrl}/upload-urls'),
+      headers: _authHeaders(),
+      body: jsonEncode({
+        'purpose': 'transaction_proof',
+        'requestId': requestId,
+        'contentType': contentType
+      }),
+    );
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw const AppException(
+          'Unable to prepare the document upload. Please try again.');
+    }
+    final data = jsonDecode(response.body) as Map<String, dynamic>;
+    final url = data['proofUploadUrl']?.toString();
+    final key = data['proofKey']?.toString();
+    if (url == null || key == null) {
+      throw const AppException('Unable to prepare the document upload.');
+    }
+    await uploadBytesToPresignedUrl(url, bytes, contentType: contentType);
+    await client.rpc('submit_account_proof',
+        params: {'p_request': requestId, 'p_key': key});
   }
 
   Future<Map<String, dynamic>?> getLatestKycVerification() async {
@@ -1148,10 +1566,22 @@ class SupabaseService {
     String? backR2Key,
     required String selfieR2Key,
     String? addressProofR2Key,
+    String? livenessVideoR2Key,
     required Map<String, dynamic> profileFields,
   }) async {
     final user = currentUser;
     if (user == null) throw const AppException('Not authenticated');
+
+    final normalizedDocumentType = switch (documentType.trim().toUpperCase()) {
+      final type when type.contains('PASSPORT') => 'PASSPORT',
+      final type when type == 'NATIONAL_ID' || type.contains('ID_CARD') =>
+        'NATIONAL_ID',
+      final type when type.contains('DRIVING') || type.contains('DRIVER') =>
+        'DRIVING_LICENSE',
+      final type when type.contains('RESIDENCE') => 'RESIDENCE_PERMIT',
+      final type when type.contains('PROOF_OF_ADDRESS') => 'PROOF_OF_ADDRESS',
+      final type => type,
+    };
 
     final safeProfile = {
       'first_name': profileFields['first_name'],
@@ -1163,8 +1593,10 @@ class SupabaseService {
       'income_range': profileFields['income_range'],
       'id_type': documentType,
       'passport_or_id_number': documentNumber,
-      if (idIssueDate != null && idIssueDate.isNotEmpty) 'id_issue_date': idIssueDate,
-      if (idExpiryDate != null && idExpiryDate.isNotEmpty) 'id_expiry_date': idExpiryDate,
+      if (idIssueDate != null && idIssueDate.isNotEmpty)
+        'id_issue_date': idIssueDate,
+      if (idExpiryDate != null && idExpiryDate.isNotEmpty)
+        'id_expiry_date': idExpiryDate,
       'residential_address': {
         'street': profileFields['street'] ?? '',
         'city': profileFields['city'] ?? '',
@@ -1178,15 +1610,16 @@ class SupabaseService {
       await updateProfile(safeProfile);
     } catch (_) {}
 
-    await client.from('kyc_verifications').insert({
+    final submission = {
       'user_id': user.id,
-      'document_type': documentType,
+      'document_type': normalizedDocumentType,
       'document_number': documentNumber,
       'issuing_country': issuingCountry ?? profileFields['nationality'],
       'front_image_url': frontR2Key,
       'back_image_url': backR2Key,
       'selfie_image_url': selfieR2Key,
       'proof_of_address_url': addressProofR2Key,
+      'liveness_video_url': livenessVideoR2Key,
       'verification_tier': 'TIER_1',
       'status': 'PENDING',
       'submitted_at': DateTime.now().toIso8601String(),
@@ -1198,9 +1631,43 @@ class SupabaseService {
       'country_residence': profileFields['country_residence'],
       'residential_address':
           '${profileFields['street'] ?? ''}, ${profileFields['city'] ?? ''}, ${profileFields['postal_code'] ?? ''}, ${profileFields['country_residence'] ?? ''}',
-      if (idIssueDate != null && idIssueDate.isNotEmpty) 'id_issue_date': idIssueDate,
-      if (idExpiryDate != null && idExpiryDate.isNotEmpty) 'id_expiry_date': idExpiryDate,
-    });
+      if (idIssueDate != null && idIssueDate.isNotEmpty)
+        'id_issue_date': idIssueDate,
+      if (idExpiryDate != null && idExpiryDate.isNotEmpty)
+        'id_expiry_date': idExpiryDate,
+    };
+
+    final latest = await client
+        .from('kyc_verifications')
+        .select('id, status')
+        .eq('user_id', user.id)
+        .order('created_at', ascending: false)
+        .limit(1)
+        .maybeSingle();
+    final latestStatus = latest?['status']?.toString().toUpperCase();
+
+    if (latest != null && latestStatus == 'APPROVED') {
+      throw const AppException(
+          'Your identity verification is already approved.');
+    }
+
+    if (latest != null &&
+        (latestStatus == 'PENDING' || latestStatus == 'IN_REVIEW')) {
+      final retrySubmission = Map<String, dynamic>.from(submission)
+        ..['status'] = latestStatus;
+      await client
+          .from('kyc_verifications')
+          .update(retrySubmission)
+          .eq('id', latest['id'])
+          .eq('user_id', user.id);
+    } else {
+      await client.from('kyc_verifications').insert(submission);
+    }
+
+    // The verification row is the source of truth. Keep the profile flag in sync
+    // when the profile table supports it, but don't undo a saved submission if a
+    // legacy profile schema rejects this optional denormalized status field.
+    await _syncKycProfileStatus(user.id, 'PENDING');
   }
 
   // ---------------------------------------------------------------------------
@@ -1236,8 +1703,6 @@ class SupabaseService {
     String? proofKey;
     if (proofFile != null) {
       final urls = await getKycUploadUrls(
-        documentType: 'ADDRESS_PROOF',
-        documentNumber: 'APPEAL',
         purpose: 'address_appeal',
       );
       proofKey = urls['appealKey']?.toString();
@@ -1409,7 +1874,15 @@ class SupabaseService {
       eventType: 'LOGOUT_ALL_DEVICES',
       severity: 'WARN',
     );
+    try {
+      await client.rpc('unregister_all_push_devices');
+    } catch (_) {}
     await client.auth.signOut(scope: SignOutScope.global);
+  }
+
+  Future<void> signOutCurrentDevice() async {
+    await PushNotificationService.instance.unregisterCurrentDevice();
+    await client.auth.signOut();
   }
 
   // ---------------------------------------------------------------------------
@@ -1418,16 +1891,25 @@ class SupabaseService {
   Future<List<NotificationItemModel>> getNotifications() async {
     final user = currentUser;
     if (user == null) return [];
-    try {
-      final res = await client
-          .from('notifications')
-          .select()
-          .eq('user_id', user.id)
-          .order('created_at', ascending: false);
-      return (res as List).map((e) => NotificationItemModel.fromJson(e)).toList();
-    } catch (_) {
-      return [];
-    }
+    final res = await client
+        .from('notifications')
+        .select()
+        .eq('user_id', user.id)
+        .order('created_at', ascending: false)
+        .limit(100);
+    return res.map((e) => NotificationItemModel.fromJson(e)).toList();
+  }
+
+  Future<NotificationItemModel?> getNotificationById(String id) async {
+    final user = currentUser;
+    if (user == null) return null;
+    final row = await client
+        .from('notifications')
+        .select()
+        .eq('user_id', user.id)
+        .eq('id', id)
+        .maybeSingle();
+    return row == null ? null : NotificationItemModel.fromJson(row);
   }
 
   Future<void> markNotificationRead(String id) async {
@@ -1465,7 +1947,8 @@ class SupabaseService {
       uploaded = await uploadSupportAttachment(attachmentFile);
     }
 
-    final ref = 'SP-${DateTime.now().millisecondsSinceEpoch.toString().substring(6)}';
+    final ref =
+        'SP-${DateTime.now().millisecondsSinceEpoch.toString().substring(6)}';
     await client.from('support_tickets').insert({
       'user_id': user.id,
       'ticket_ref': ref,
@@ -1534,7 +2017,8 @@ class SupabaseService {
         .from('support_chat_threads')
         .stream(primaryKey: ['id'])
         .eq('id', threadId)
-        .map((rows) => rows.isEmpty ? null : SupportChatThreadModel.fromJson(rows.first));
+        .map((rows) =>
+            rows.isEmpty ? null : SupportChatThreadModel.fromJson(rows.first));
   }
 
   Stream<List<SupportChatMessageModel>> watchSupportMessages(String threadId) {
@@ -1543,7 +2027,8 @@ class SupabaseService {
         .stream(primaryKey: ['id'])
         .eq('thread_id', threadId)
         .order('created_at', ascending: true)
-        .map((rows) => rows.map((e) => SupportChatMessageModel.fromJson(e)).toList());
+        .map((rows) =>
+            rows.map((e) => SupportChatMessageModel.fromJson(e)).toList());
   }
 
   Future<void> sendSupportChatMessage({
@@ -1566,8 +2051,7 @@ class SupabaseService {
         .eq('id', threadId)
         .maybeSingle();
 
-    final status =
-        threadState?['status']?.toString().toUpperCase() ?? 'OPEN';
+    final status = threadState?['status']?.toString().toUpperCase() ?? 'OPEN';
     if (status == 'RESOLVED' || status == 'CLOSED') {
       throw const AppException(
         'This support session has been resolved. Please open a new chat.',
@@ -1669,7 +2153,8 @@ class SupabaseService {
     if (targetChatIds.isEmpty) return;
 
     final user = currentUser;
-    final tag = user?.userMetadata?['safi_tag']?.toString().replaceFirst('@', '');
+    final tag =
+        user?.userMetadata?['safi_tag']?.toString().replaceFirst('@', '');
     final email = user?.email ?? '-';
     final text = [
       '🟢 <b>SafiPay Live Support Message</b>',
@@ -1735,11 +2220,13 @@ class SupabaseService {
     try {
       final addrs = await client
           .from('wallet_deposit_addresses')
-          .select('asset_symbol, network_key, contract_address, address, environment')
+          .select(
+              'asset_symbol, network_key, contract_address, address, environment')
           .eq('user_id', user.id);
       final balances = await client
           .from('wallet_assets')
-          .select('asset_symbol, network_key, available_balance, pending_balance, reserved_balance, environment')
+          .select(
+              'asset_symbol, network_key, available_balance, pending_balance, reserved_balance, environment')
           .eq('user_id', user.id);
       final deposits = await client
           .from('wallet_deposits')
@@ -1764,10 +2251,12 @@ class SupabaseService {
           'networkKey': def.networkKey,
           'networkDisplayName': def.networkDisplayName,
           'standard': def.standard,
-          'contractAddress': a['contract_address']?.toString() ?? def.contractAddress,
+          'contractAddress':
+              a['contract_address']?.toString() ?? def.contractAddress,
           'decimals': 6,
           'requiredConfirmations': def.requiredConfirmations,
-          'depositAddress': (addrStr != null && addrStr.isNotEmpty) ? addrStr : null,
+          'depositAddress':
+              (addrStr != null && addrStr.isNotEmpty) ? addrStr : null,
           'availableBalance': b['available_balance']?.toString() ?? '0.000000',
           'pendingBalance': b['pending_balance']?.toString() ?? '0.000000',
           'reservedBalance': b['reserved_balance']?.toString() ?? '0.000000',
@@ -1842,7 +2331,8 @@ class SupabaseService {
     if (token == null || token.isEmpty) {
       throw const AppException('Not authenticated');
     }
-    final uri = Uri.parse('${AppConfig.backendApiBaseUrl}/api/wallet/ktap-fund');
+    final uri =
+        Uri.parse('${AppConfig.backendApiBaseUrl}/api/wallet/ktap-fund');
     final res = await http
         .post(
           uri,

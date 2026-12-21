@@ -4,16 +4,41 @@
 // ==============================================================================
 
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../app/theme/app_theme.dart';
+import '../../../shared/services/app_providers.dart';
 import '../../../shared/widgets/safipay_components.dart';
 import '../../../shared/widgets/safipay_illustrations.dart';
 
-class KycIntroScreen extends StatelessWidget {
+import '../../../app/localization/app_localizations.dart';
+class KycIntroScreen extends ConsumerWidget {
   const KycIntroScreen({super.key});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final status = ref.watch(userProfileProvider).valueOrNull?.kycStatus;
+    final statusRoute = switch (status?.toUpperCase()) {
+      'PENDING' ||
+      'SUBMITTED' ||
+      'IN_REVIEW' ||
+      'UNDER_REVIEW' =>
+        '/kyc/pending',
+      'APPROVED' || 'VERIFIED' => '/kyc/approved',
+      'REJECTED' || 'DENIED' => '/kyc/rejected',
+      _ => null,
+    };
+    if (statusRoute != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (context.mounted) context.go(statusRoute);
+      });
+      return Scaffold(
+        backgroundColor: AppColors.background,
+        body:
+            Center(child: CircularProgressIndicator(color: AppColors.primary)),
+      );
+    }
+
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
@@ -21,7 +46,7 @@ class KycIntroScreen extends StatelessWidget {
           icon: const Icon(Icons.arrow_back_rounded),
           onPressed: () => context.go('/home'),
         ),
-        title: const Text('Identity Verification'),
+        title: Text(AppLocalizations.tr('Identity Verification')),
       ),
       body: DedicatedLightSceneBackground(
         tintColor: AppColors.softBlueSurface,
@@ -38,7 +63,7 @@ class KycIntroScreen extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 24),
-                const Text(
+                Text(
                   'Verify Your Identity',
                   textAlign: TextAlign.center,
                   style: TextStyle(
@@ -48,8 +73,8 @@ class KycIntroScreen extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 10),
-                const Text(
-                  'To protect your account and meet international card program compliance, please complete these quick verification steps.',
+                Text(
+                  AppLocalizations.tr('To protect your account and meet international card program compliance, please complete these quick verification steps.'),
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     fontSize: 14,
@@ -58,57 +83,62 @@ class KycIntroScreen extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 24),
-
                 SafiCardContainer(
                   child: Column(
                     children: [
                       _ChecklistRow(
                         icon: Icons.badge_outlined,
-                        title: 'Government-Issued ID or Passport',
-                        subtitle: 'Valid Afghan Passport, Residence Permit, or National ID.',
+                        title: AppLocalizations.tr('Government-Issued ID or Passport'),
+                        subtitle:
+                            AppLocalizations.tr('Valid Afghan Passport, Residence Permit, or National ID.'),
                       ),
                       const Divider(height: 24),
                       _ChecklistRow(
                         icon: Icons.face_retouching_natural_outlined,
-                        title: 'Selfie Verification',
-                        subtitle: 'Quick live photo to match your document.',
+                        title: AppLocalizations.tr('Selfie Verification'),
+                        subtitle:
+                            AppLocalizations.tr('Voice-guided liveness video and a matching still photo.'),
                       ),
                       const Divider(height: 24),
                       _ChecklistRow(
                         icon: Icons.location_on_outlined,
-                        title: 'Residential Address',
-                        subtitle: 'Current residential street, city, and postal details.',
+                        title: AppLocalizations.tr('Residential Address'),
+                        subtitle:
+                            AppLocalizations.tr('Current residential street, city, and postal details.'),
                       ),
                     ],
                   ),
                 ),
                 const SizedBox(height: 16),
-
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                   decoration: BoxDecoration(
                     color: AppColors.softBlueSurface,
                     borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: const Color(0xFFD6E6F4)),
+                    border: Border.all(color: AppColors.border),
                   ),
-                  child: const Row(
+                  child: Row(
                     children: [
-                      Icon(Icons.info_outline_rounded, color: AppColors.info, size: 20),
+                      Icon(Icons.info_outline_rounded,
+                          color: AppColors.info, size: 20),
                       SizedBox(width: 10),
                       Expanded(
                         child: Text(
-                          'Your documents are encrypted and stored privately in our compliance vault. Status updates once reviewed by our compliance team.',
-                          style: TextStyle(fontSize: 12, color: AppColors.textSecondary, height: 1.4),
+                          AppLocalizations.tr('Your documents are encrypted and stored privately in our compliance vault. Status updates once reviewed by our compliance team.'),
+                          style: TextStyle(
+                              fontSize: 12,
+                              color: AppColors.textSecondary,
+                              height: 1.4),
                         ),
                       ),
                     ],
                   ),
                 ),
                 const SizedBox(height: 28),
-
                 ElevatedButton(
                   onPressed: () => context.go('/kyc/personal-information'),
-                  child: const Text('Start Verification'),
+                  child: Text(AppLocalizations.tr('Start Verification')),
                 ),
               ],
             ),
@@ -150,7 +180,7 @@ class _ChecklistRow extends StatelessWidget {
             children: [
               Text(
                 title,
-                style: const TextStyle(
+                style: TextStyle(
                   fontWeight: FontWeight.w700,
                   fontSize: 14,
                   color: AppColors.textPrimary,
@@ -159,7 +189,8 @@ class _ChecklistRow extends StatelessWidget {
               const SizedBox(height: 3),
               Text(
                 subtitle,
-                style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
+                style: TextStyle(
+                    fontSize: 12, color: AppColors.textSecondary),
               ),
             ],
           ),

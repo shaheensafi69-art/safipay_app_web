@@ -15,6 +15,7 @@ import '../../../shared/services/app_providers.dart';
 import '../../../shared/widgets/desktop_app_shell.dart';
 import '../../../shared/widgets/safipay_components.dart';
 
+import '../../../app/localization/app_localizations.dart';
 class WalletOverviewScreen extends ConsumerWidget {
   const WalletOverviewScreen({super.key});
 
@@ -33,8 +34,8 @@ class WalletOverviewScreen extends ConsumerWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text(
-                'Total Wallet Value',
+              Text(
+                AppLocalizations.tr('Total Wallet Value'),
                 style: TextStyle(fontSize: 13, color: AppColors.textSecondary, fontWeight: FontWeight.w600),
               ),
               const SizedBox(height: 6),
@@ -51,13 +52,13 @@ class WalletOverviewScreen extends ConsumerWidget {
                 children: [
                   Expanded(
                     child: _BalanceMeta(
-                      label: 'Available',
+                      label: AppLocalizations.tr('Available'),
                       value: AppFormatters.usd(wallet.usdAvailable),
                     ),
                   ),
                   Expanded(
                     child: _BalanceMeta(
-                      label: 'Pending',
+                      label: AppLocalizations.tr('Pending'),
                       value: AppFormatters.usd(wallet.pendingBalance),
                     ),
                   ),
@@ -70,7 +71,7 @@ class WalletOverviewScreen extends ConsumerWidget {
                     child: ElevatedButton.icon(
                       onPressed: () => context.push('/funding'),
                       icon: const Icon(Icons.add_rounded, size: 18),
-                      label: const Text('Add Funds'),
+                      label: Text(AppLocalizations.tr('Add Funds')),
                     ),
                   ),
                   const SizedBox(width: 12),
@@ -78,7 +79,7 @@ class WalletOverviewScreen extends ConsumerWidget {
                     child: OutlinedButton.icon(
                       onPressed: () => context.push('/transfers'),
                       icon: const Icon(Icons.send_rounded, size: 18),
-                      label: const Text('Send'),
+                      label: Text(AppLocalizations.tr('Send')),
                     ),
                   ),
                 ],
@@ -88,8 +89,8 @@ class WalletOverviewScreen extends ConsumerWidget {
         ),
         const SizedBox(height: 20),
 
-        const Text(
-          'Supported Assets',
+        Text(
+          AppLocalizations.tr('Supported Assets'),
           style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
         ),
         const SizedBox(height: 10),
@@ -122,26 +123,27 @@ class WalletOverviewScreen extends ConsumerWidget {
         _CustodialStablecoinSection(),
         const SizedBox(height: 22),
 
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        Wrap(
+          crossAxisAlignment: WrapCrossAlignment.center,
+          alignment: WrapAlignment.spaceBetween,
           children: [
-            const Text(
-              'Recent Funding',
+            Text(
+              AppLocalizations.tr('Recent Funding'),
               style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
             ),
             TextButton(
               onPressed: () => context.push('/funding/history'),
-              child: const Text(
-                'History',
+              child: Text(
+                AppLocalizations.tr('History'),
                 style: TextStyle(color: AppColors.primary, fontWeight: FontWeight.w700),
               ),
             ),
           ],
         ),
         if (deposits.isEmpty)
-          const SafiCardContainer(
+          SafiCardContainer(
             child: Text(
-              'No deposits recorded yet.',
+              AppLocalizations.tr('No deposits recorded yet.'),
               textAlign: TextAlign.center,
               style: TextStyle(color: AppColors.textSecondary, fontSize: 13),
             ),
@@ -164,7 +166,7 @@ class WalletOverviewScreen extends ConsumerWidget {
                             ),
                             Text(
                               AppFormatters.shortDate(d['created_at']?.toString()),
-                              style: const TextStyle(fontSize: 11, color: AppColors.textSecondary),
+                              style: TextStyle(fontSize: 11, color: AppColors.textSecondary),
                             ),
                           ],
                         ),
@@ -173,7 +175,7 @@ class WalletOverviewScreen extends ConsumerWidget {
                           children: [
                             Text(
                               '+${AppFormatters.usd((d['net_credited_usd'] as num?) ?? 0)}',
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontWeight: FontWeight.w800,
                                 color: AppColors.success,
                               ),
@@ -192,7 +194,7 @@ class WalletOverviewScreen extends ConsumerWidget {
 
     return Scaffold(
       backgroundColor: AppColors.background,
-      appBar: AppBar(title: const Text('Wallet Overview')),
+      appBar: AppBar(title: Text(AppLocalizations.tr('Wallet Overview'))),
       body: SafeArea(
         child: RefreshIndicator(
           color: AppColors.primary,
@@ -234,7 +236,7 @@ class _BalanceMeta extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(label, style: const TextStyle(fontSize: 11, color: AppColors.textMuted)),
+        Text(label, style: TextStyle(fontSize: 11, color: AppColors.textMuted)),
         const SizedBox(height: 2),
         Text(
           value,
@@ -283,7 +285,7 @@ class _AssetRowCard extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(symbol, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
-                Text(name, style: const TextStyle(fontSize: 12, color: AppColors.textSecondary)),
+                Text(name, style: TextStyle(fontSize: 12, color: AppColors.textSecondary)),
               ],
             ),
           ),
@@ -314,9 +316,9 @@ class _CustodialStablecoinSection extends ConsumerWidget {
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            const Expanded(
+            Expanded(
               child: Text(
-                'Custodial Stablecoin Vault',
+                AppLocalizations.tr('Custodial Stablecoin Vault'),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
@@ -330,7 +332,7 @@ class _CustodialStablecoinSection extends ConsumerWidget {
               ),
               onPressed: () => _openKtapStablecoinBridge(context, ref, stable),
               icon: const Icon(Icons.credit_card_rounded, size: 16),
-              label: const Text('Fund Visa'),
+              label: Text(AppLocalizations.tr('Fund Visa')),
             ),
           ],
         ),
@@ -377,20 +379,22 @@ class _CustodialStablecoinSection extends ConsumerWidget {
               20,
               20,
               20,
-              MediaQuery.of(ctx).viewInsets.bottom + 24,
+              MediaQuery.viewInsetsOf(ctx).bottom +
+                  MediaQuery.viewPaddingOf(ctx).bottom +
+                  24,
             ),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const Text(
-                  'Convert & Fund Visa Card',
+                Text(
+                  AppLocalizations.tr('Convert & Fund Visa Card'),
                   style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
                 ),
                 const SizedBox(height: 6),
                 Text(
                   'Transfer available $selectedAsset to your virtual Visa card via backend treasury float.',
-                  style: const TextStyle(fontSize: 12.5, color: AppColors.textSecondary),
+                  style: TextStyle(fontSize: 12.5, color: AppColors.textSecondary),
                 ),
                 const SizedBox(height: 14),
                 Row(
@@ -398,7 +402,7 @@ class _CustodialStablecoinSection extends ConsumerWidget {
                     final active = selectedAsset == sym;
                     return Expanded(
                       child: Padding(
-                        padding: EdgeInsets.only(right: sym == 'USDT' ? 8 : 0),
+                        padding: EdgeInsetsDirectional.only(end: sym == 'USDT' ? 8 : 0),
                         child: OutlinedButton(
                           style: OutlinedButton.styleFrom(
                             backgroundColor: active
@@ -426,7 +430,8 @@ class _CustodialStablecoinSection extends ConsumerWidget {
                   controller: amtCtrl,
                   keyboardType: const TextInputType.numberWithOptions(decimal: true),
                   decoration: InputDecoration(
-                    labelText: 'Amount ($selectedAsset • Available: ${info.availableBalance})',
+                    labelText:
+                        '${AppLocalizations.tr('Amount')} ($selectedAsset • ${AppLocalizations.tr('Available')}: ${info.availableBalance})',
                     prefixText: '\$ ',
                   ),
                 ),
@@ -434,7 +439,7 @@ class _CustodialStablecoinSection extends ConsumerWidget {
                   const SizedBox(height: 10),
                   Text(
                     errMsg!,
-                    style: const TextStyle(fontSize: 12, color: AppColors.error),
+                    style: TextStyle(fontSize: 12, color: AppColors.error),
                   ),
                 ],
                 const SizedBox(height: 16),
@@ -455,8 +460,8 @@ class _CustodialStablecoinSection extends ConsumerWidget {
                             if (ctx.mounted) Navigator.pop(ctx);
                             if (context.mounted) {
                               ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(
-                                  content: Text('Visa card funded from stablecoin balance.'),
+                                SnackBar(
+                                  content: Text(AppLocalizations.tr('Visa card funded from stablecoin balance.')),
                                   backgroundColor: AppColors.success,
                                 ),
                               );
@@ -468,7 +473,8 @@ class _CustodialStablecoinSection extends ConsumerWidget {
                             });
                           }
                         },
-                  child: Text(submitting ? 'Converting & Loading...' : 'Fund Visa Card Now'),
+                  child: Text(AppLocalizations.tr(
+                      submitting ? 'Converting & Loading...' : 'Fund Visa Card Now')),
                 ),
               ],
             ),
@@ -531,7 +537,7 @@ class _StablecoinVaultTile extends StatelessWidget {
                     ),
                     Text(
                       'Pending: ${asset.pendingBalance} • Reserved: ${asset.reservedBalance}',
-                      style: const TextStyle(fontSize: 11, color: AppColors.textSecondary),
+                      style: TextStyle(fontSize: 11, color: AppColors.textSecondary),
                     ),
                   ],
                 ),
@@ -568,7 +574,7 @@ class _StablecoinVaultTile extends StatelessWidget {
                 child: OutlinedButton.icon(
                   onPressed: onDeposit,
                   icon: const Icon(Icons.qr_code_rounded, size: 16),
-                  label: const Text('Deposit'),
+                  label: Text(AppLocalizations.tr('Deposit')),
                 ),
               ),
               const SizedBox(width: 10),
@@ -576,7 +582,7 @@ class _StablecoinVaultTile extends StatelessWidget {
                 child: OutlinedButton.icon(
                   onPressed: onWithdraw,
                   icon: const Icon(Icons.north_east_rounded, size: 16),
-                  label: const Text('Withdraw'),
+                  label: Text(AppLocalizations.tr('Withdraw')),
                 ),
               ),
             ],

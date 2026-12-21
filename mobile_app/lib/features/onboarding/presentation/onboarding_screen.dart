@@ -6,6 +6,7 @@
 
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import '../../../app/localization/app_localizations.dart';
 import '../../../app/theme/app_theme.dart';
 import '../../../core/security/app_security.dart';
 import '../../../shared/widgets/safipay_components.dart';
@@ -125,14 +126,14 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                           context.go('/welcome');
                         }
                       },
-                      icon: const Icon(Icons.arrow_back_rounded, color: AppColors.textPrimary),
+                      icon: Icon(Icons.arrow_back_rounded, color: AppColors.textPrimary),
                     ),
-                    const Row(
+                    Row(
                       children: [
                         SafiPayBrandMark(size: 26, showContainer: false),
                         SizedBox(width: 6),
                         Text(
-                          'SafiPay',
+                          context.t('appName'),
                           style: TextStyle(
                             fontWeight: FontWeight.w800,
                             fontSize: 16,
@@ -143,8 +144,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                     ),
                     TextButton(
                       onPressed: _finishOnboarding,
-                      child: const Text(
-                        'Skip',
+                      child: Text(
+                        context.tr('Skip'),
                         style: TextStyle(
                           color: AppColors.textSecondary,
                           fontWeight: FontWeight.w600,
@@ -177,8 +178,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                                 borderRadius: BorderRadius.circular(20),
                               ),
                               child: Text(
-                                slide.badge,
-                                style: const TextStyle(
+                                context.tr(slide.badge),
+                                style: TextStyle(
                                   color: AppColors.primary,
                                   fontSize: 11,
                                   fontWeight: FontWeight.w800,
@@ -188,9 +189,9 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                             ),
                             const SizedBox(height: 16),
                             Text(
-                              slide.title,
+                              context.tr(slide.title),
                               textAlign: TextAlign.center,
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 27,
                                 fontWeight: FontWeight.w800,
                                 color: AppColors.textPrimary,
@@ -200,9 +201,9 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                             ),
                             const SizedBox(height: 12),
                             Text(
-                              slide.description,
+                              context.tr(slide.description),
                               textAlign: TextAlign.center,
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 14,
                                 color: AppColors.textSecondary,
                                 height: 1.48,
@@ -218,7 +219,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                                         padding: const EdgeInsets.symmetric(vertical: 5),
                                         child: Row(
                                           children: [
-                                            const Icon(
+                                            Icon(
                                               Icons.check_circle_rounded,
                                               size: 18,
                                               color: AppColors.success,
@@ -226,8 +227,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                                             const SizedBox(width: 10),
                                             Expanded(
                                               child: Text(
-                                                h,
-                                                style: const TextStyle(
+                                                context.tr(h),
+                                                style: TextStyle(
                                                   fontSize: 13,
                                                   fontWeight: FontWeight.w600,
                                                   color: AppColors.textPrimary,
@@ -278,14 +279,16 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                       );
                     }
                   },
-                  child: Text(isLast ? 'Create SafiPay Account' : 'Next'),
+                  child: Text(isLast
+                      ? context.tr('Create SafiPay Account')
+                      : context.tr('Next')),
                 ),
                 const SizedBox(height: 8),
                 if (isLast)
                   TextButton(
                     onPressed: () => context.go('/auth/login'),
-                    child: const Text(
-                      'I Already Have an Account',
+                    child: Text(
+                      context.t('alreadyHaveAccount'),
                       style: TextStyle(
                         color: AppColors.primary,
                         fontWeight: FontWeight.w700,

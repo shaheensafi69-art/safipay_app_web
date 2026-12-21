@@ -23,6 +23,7 @@ import '../../../shared/widgets/desktop_app_shell.dart';
 import '../../../shared/widgets/safipay_components.dart';
 import '../../../shared/widgets/safipay_illustrations.dart';
 
+import '../../../app/localization/app_localizations.dart';
 /// Official SafiPay Contact Registry (synced with safipay.net)
 class SafiContactChannels {
   SafiContactChannels._();
@@ -46,13 +47,17 @@ class HelpCenterScreen extends ConsumerWidget {
           await launchUrl(uri, mode: LaunchMode.externalApplication);
       if (!launched && context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Could not open ${uri.toString()}')),
+          SnackBar(
+              content: Text(AppLocalizations.localizeSystemMessage(
+                  'Could not open ${uri.toString()}'))),
         );
       }
     } catch (e) {
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Action unavailable: $e')),
+          SnackBar(
+              content: Text(AppLocalizations.localizeSystemMessage(
+                  'Action unavailable: $e'))),
         );
       }
     }
@@ -61,7 +66,9 @@ class HelpCenterScreen extends ConsumerWidget {
   void _copy(BuildContext context, String label, String value) {
     Clipboard.setData(ClipboardData(text: value));
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('$label copied: $value')),
+      SnackBar(
+          content: Text(
+              AppLocalizations.localizeSystemMessage('$label copied: $value'))),
     );
   }
 
@@ -90,16 +97,16 @@ class HelpCenterScreen extends ConsumerWidget {
                 ),
               ),
               const SizedBox(height: 14),
-              const Text(
-                'How Can We Help You?',
+              Text(
+                AppLocalizations.tr('How Can We Help You?'),
                 style: TextStyle(
                   fontSize: 21,
                   fontWeight: FontWeight.w800,
                 ),
               ),
               const SizedBox(height: 6),
-              const Text(
-                'Chat in real time with a SafiPay support specialist, call our direct support line, or open a priority ticket.',
+              Text(
+                AppLocalizations.tr('Chat in real time with a SafiPay support specialist, call our direct support line, or open a priority ticket.'),
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   fontSize: 13,
@@ -109,13 +116,13 @@ class HelpCenterScreen extends ConsumerWidget {
               ),
               const SizedBox(height: 18),
               SafiClayButton(
-                label: 'Start Live Support Chat',
+                label: AppLocalizations.tr('Start Live Support Chat'),
                 icon: Icons.chat_bubble_outline_rounded,
                 onPressed: () => context.push('/support/chat'),
               ),
               const SizedBox(height: 10),
               SafiClayButton(
-                label: 'Submit a Support Ticket',
+                label: AppLocalizations.tr('Submit a Support Ticket'),
                 icon: Icons.confirmation_number_outlined,
                 isSecondary: true,
                 onPressed: () => context.push('/support/ticket'),
@@ -125,8 +132,8 @@ class HelpCenterScreen extends ConsumerWidget {
         ),
         const SizedBox(height: 22),
 
-        const Text(
-          'Direct Contact Channels',
+        Text(
+          AppLocalizations.tr('Direct Contact Channels'),
           style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
         ),
         const SizedBox(height: 10),
@@ -152,16 +159,16 @@ class HelpCenterScreen extends ConsumerWidget {
                     color: AppColors.successSoft,
                     borderRadius: BorderRadius.circular(13),
                   ),
-                  child: const Icon(
+                  child: Icon(
                     Icons.call_rounded,
                     color: AppColors.success,
                   ),
                 ),
-                title: const Text(
-                  'Direct Support Hotline',
+                title: Text(
+                  AppLocalizations.tr('Direct Support Hotline'),
                   style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
                 ),
-                subtitle: const Text(
+                subtitle: Text(
                   SafiContactChannels.supportPhoneDisplay,
                   style: TextStyle(
                     fontSize: 13,
@@ -192,16 +199,16 @@ class HelpCenterScreen extends ConsumerWidget {
                     color: AppColors.secondarySurface,
                     borderRadius: BorderRadius.circular(13),
                   ),
-                  child: const Icon(
+                  child: Icon(
                     Icons.email_outlined,
                     color: AppColors.primaryDark,
                   ),
                 ),
-                title: const Text(
-                  'Official Support Email',
+                title: Text(
+                  AppLocalizations.tr('Official Support Email'),
                   style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
                 ),
-                subtitle: const Text(
+                subtitle: Text(
                   SafiContactChannels.supportEmail,
                   style: TextStyle(
                     fontSize: 13,
@@ -232,16 +239,16 @@ class HelpCenterScreen extends ConsumerWidget {
                     color: AppColors.infoSoft,
                     borderRadius: BorderRadius.circular(13),
                   ),
-                  child: const Icon(
+                  child: Icon(
                     Icons.verified_user_outlined,
                     color: AppColors.info,
                   ),
                 ),
-                title: const Text(
-                  'KYC & Compliance Desk',
+                title: Text(
+                  AppLocalizations.tr('KYC & Compliance Desk'),
                   style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
                 ),
-                subtitle: const Text(
+                subtitle: Text(
                   SafiContactChannels.complianceEmail,
                   style: TextStyle(
                     fontSize: 13,
@@ -249,7 +256,7 @@ class HelpCenterScreen extends ConsumerWidget {
                     color: AppColors.textSecondary,
                   ),
                 ),
-                trailing: const Icon(Icons.chevron_right_rounded),
+                trailing: Icon(AppLocalizations.chevronForward(context)),
               ),
             ],
           ),
@@ -260,7 +267,7 @@ class HelpCenterScreen extends ConsumerWidget {
           radius: 22,
           color: AppColors.secondarySurface.withValues(alpha: 0.7),
           padding: const EdgeInsets.all(14),
-          child: const Row(
+          child: Row(
             children: [
               Icon(Icons.apartment_rounded,
                   color: AppColors.primaryDark, size: 20),
@@ -285,26 +292,26 @@ class HelpCenterScreen extends ConsumerWidget {
     final faqAndHistory = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const Text(
-          'Frequently Asked Questions',
+        Text(
+          AppLocalizations.tr('Frequently Asked Questions'),
           style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
         ),
         const SizedBox(height: 10),
         SafiClayContainer(
           radius: 24,
           padding: EdgeInsets.zero,
-          child: const Column(
+          child: Column(
             children: [
               ExpansionTile(
                 title: Text(
-                  'How do Address Change Appeals work?',
+                  AppLocalizations.tr('How do Address Change Appeals work?'),
                   style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
                 ),
                 children: [
                   Padding(
                     padding: EdgeInsets.fromLTRB(16, 0, 16, 16),
                     child: Text(
-                      'Verified residential addresses are locked for compliance. You can submit an Address Change Appeal inside Profile -> Personal Information along with a utility bill or lease uploaded securely to Cloudflare R2.',
+                      AppLocalizations.tr('Verified residential addresses are locked for compliance. You can submit an Address Change Appeal inside Profile -> Personal Information along with a utility bill or lease uploaded securely to Cloudflare R2.'),
                       style: TextStyle(
                           fontSize: 13,
                           color: AppColors.textSecondary,
@@ -337,17 +344,18 @@ class HelpCenterScreen extends ConsumerWidget {
         ),
         const SizedBox(height: 22),
 
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        Wrap(
+          crossAxisAlignment: WrapCrossAlignment.center,
+          alignment: WrapAlignment.spaceBetween,
           children: [
-            const Text(
-              'Support Chat History',
+            Text(
+              AppLocalizations.tr('Support Chat History'),
               style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
             ),
             if (chatThreads.isNotEmpty)
               Text(
                 '${chatThreads.length} chats',
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.w700,
                   color: AppColors.textSecondary,
@@ -357,10 +365,10 @@ class HelpCenterScreen extends ConsumerWidget {
         ),
         const SizedBox(height: 10),
         if (chatThreads.isEmpty)
-          const SafiClayContainer(
+          SafiClayContainer(
             radius: 22,
             child: Text(
-              'Your previous and active live support conversations will appear here.',
+              AppLocalizations.tr('Your previous and active live support conversations will appear here.'),
               textAlign: TextAlign.center,
               style: TextStyle(color: AppColors.textSecondary, fontSize: 13),
             ),
@@ -418,7 +426,7 @@ class HelpCenterScreen extends ConsumerWidget {
                                       : 'Tap to view conversation'),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 12,
                                 color: AppColors.textSecondary,
                               ),
@@ -426,7 +434,7 @@ class HelpCenterScreen extends ConsumerWidget {
                             const SizedBox(height: 2),
                             Text(
                               AppFormatters.shortDate(chat.updatedAt),
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 11,
                                 color: AppColors.textMuted,
                               ),
@@ -444,16 +452,16 @@ class HelpCenterScreen extends ConsumerWidget {
           ),
         const SizedBox(height: 22),
 
-        const Text(
-          'Your Support Tickets',
+        Text(
+          AppLocalizations.tr('Your Support Tickets'),
           style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
         ),
         const SizedBox(height: 10),
         if (tickets.isEmpty)
-          const SafiClayContainer(
+          SafiClayContainer(
             radius: 22,
             child: Text(
-              'You have no open support tickets. Use Live Support Chat above for instant help.',
+              AppLocalizations.tr('You have no open support tickets. Use Live Support Chat above for instant help.'),
               textAlign: TextAlign.center,
               style: TextStyle(color: AppColors.textSecondary, fontSize: 13),
             ),
@@ -477,7 +485,7 @@ class HelpCenterScreen extends ConsumerWidget {
                                   const TextStyle(fontWeight: FontWeight.w700)),
                           Text(
                             '${t.ticketRef} • ${AppFormatters.dateOnly(t.createdAt)}',
-                            style: const TextStyle(
+                            style: TextStyle(
                                 fontSize: 11, color: AppColors.textSecondary),
                           ),
                         ],
@@ -494,7 +502,7 @@ class HelpCenterScreen extends ConsumerWidget {
 
     return Scaffold(
       backgroundColor: AppColors.background,
-      appBar: AppBar(title: const Text('Help & Support')),
+      appBar: AppBar(title: Text(AppLocalizations.tr('Help & Support'))),
       body: SafeArea(
         bottom: false,
         child: RefreshIndicator(
@@ -610,7 +618,7 @@ class _LiveSupportChatScreenState extends ConsumerState<LiveSupportChatScreen> {
           20,
           24 + MediaQuery.of(ctx).padding.bottom,
         ),
-        decoration: const BoxDecoration(
+        decoration: BoxDecoration(
           color: AppColors.background,
           borderRadius: BorderRadius.vertical(top: Radius.circular(30)),
         ),
@@ -629,11 +637,12 @@ class _LiveSupportChatScreenState extends ConsumerState<LiveSupportChatScreen> {
               ),
             ),
             const SizedBox(height: 16),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            Wrap(
+              crossAxisAlignment: WrapCrossAlignment.center,
+              alignment: WrapAlignment.spaceBetween,
               children: [
                 Text(
-                  'Chat History',
+                  AppLocalizations.tr('Chat History'),
                   style: Theme.of(context).textTheme.headlineMedium,
                 ),
                 TextButton.icon(
@@ -642,13 +651,13 @@ class _LiveSupportChatScreenState extends ConsumerState<LiveSupportChatScreen> {
                     _initThread(forceNew: true);
                   },
                   icon: const Icon(Icons.add_comment_rounded, size: 18),
-                  label: const Text('New Chat'),
+                  label: Text(AppLocalizations.tr('New Chat')),
                 ),
               ],
             ),
             const SizedBox(height: 4),
             Text(
-              'Revisit your previous resolved conversations or resume an open chat.',
+              AppLocalizations.tr('Revisit your previous resolved conversations or resume an open chat.'),
               style: Theme.of(context).textTheme.bodySmall,
             ),
             const SizedBox(height: 14),
@@ -659,7 +668,7 @@ class _LiveSupportChatScreenState extends ConsumerState<LiveSupportChatScreen> {
                     : SupabaseService().getSupportChatThreads(),
                 builder: (_, snap) {
                   if (snap.connectionState == ConnectionState.waiting) {
-                    return const Padding(
+                    return Padding(
                       padding: EdgeInsets.all(28),
                       child: Center(
                         child: CircularProgressIndicator(
@@ -670,10 +679,10 @@ class _LiveSupportChatScreenState extends ConsumerState<LiveSupportChatScreen> {
                   }
                   final threads = snap.data ?? [];
                   if (threads.isEmpty) {
-                    return const Padding(
+                    return Padding(
                       padding: EdgeInsets.all(24),
                       child: Text(
-                        'No past conversations yet.',
+                        AppLocalizations.tr('No past conversations yet.'),
                         textAlign: TextAlign.center,
                         style: TextStyle(color: AppColors.textSecondary),
                       ),
@@ -726,7 +735,7 @@ class _LiveSupportChatScreenState extends ConsumerState<LiveSupportChatScreen> {
                                           : 'Tap to open messages',
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
-                                      style: const TextStyle(
+                                      style: TextStyle(
                                         fontSize: 12,
                                         color: AppColors.textSecondary,
                                       ),
@@ -734,7 +743,7 @@ class _LiveSupportChatScreenState extends ConsumerState<LiveSupportChatScreen> {
                                     const SizedBox(height: 2),
                                     Text(
                                       AppFormatters.shortDate(item.updatedAt),
-                                      style: const TextStyle(
+                                      style: TextStyle(
                                         fontSize: 11,
                                         color: AppColors.textMuted,
                                       ),
@@ -817,7 +826,9 @@ class _LiveSupportChatScreenState extends ConsumerState<LiveSupportChatScreen> {
       if (mounted) {
         setState(() => _pendingAttachment = attachment);
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Failed to send: ${AppException.readable(e)}')),
+          SnackBar(
+              content: Text(AppLocalizations.localizeSystemMessage(
+                  'Failed to send: ${AppException.readable(e)}'))),
         );
       }
     } finally {
@@ -839,16 +850,16 @@ class _LiveSupportChatScreenState extends ConsumerState<LiveSupportChatScreen> {
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
-        title: const Text('Live Concierge Chat'),
+        title: Text(AppLocalizations.tr('Live Concierge Chat')),
         actions: [
           IconButton(
-            tooltip: 'Chat History',
+            tooltip: AppLocalizations.tr('Chat History'),
             icon: const Icon(Icons.history_rounded),
             onPressed: _openChatHistorySheet,
           ),
           if (thread != null)
             Padding(
-              padding: const EdgeInsets.only(right: 14),
+              padding: const EdgeInsetsDirectional.only(end: 14),
               child: Center(
                 child: Container(
                   padding:
@@ -857,13 +868,13 @@ class _LiveSupportChatScreenState extends ConsumerState<LiveSupportChatScreen> {
                     color: AppColors.successSoft,
                     borderRadius: BorderRadius.circular(12),
                   ),
-                  child: const Row(
+                  child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Icon(Icons.circle, size: 8, color: AppColors.success),
                       SizedBox(width: 5),
                       Text(
-                        'REALTIME',
+                        AppLocalizations.tr('REALTIME'),
                         style: TextStyle(
                           fontSize: 10,
                           fontWeight: FontWeight.w800,
@@ -879,7 +890,7 @@ class _LiveSupportChatScreenState extends ConsumerState<LiveSupportChatScreen> {
       ),
       body: SafeArea(
         child: _loadingThread
-            ? const Center(
+            ? Center(
                 child: CircularProgressIndicator(color: AppColors.primary),
               )
             : _loadError != null || thread == null
@@ -889,7 +900,7 @@ class _LiveSupportChatScreenState extends ConsumerState<LiveSupportChatScreen> {
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          const Icon(Icons.cloud_off_rounded,
+                          Icon(Icons.cloud_off_rounded,
                               size: 40, color: AppColors.textMuted),
                           const SizedBox(height: 10),
                           Text(
@@ -898,7 +909,7 @@ class _LiveSupportChatScreenState extends ConsumerState<LiveSupportChatScreen> {
                           ),
                           const SizedBox(height: 16),
                           SafiClayButton(
-                            label: 'Retry Connection',
+                            label: AppLocalizations.tr('Retry Connection'),
                             onPressed: _initThread,
                           ),
                         ],
@@ -935,7 +946,7 @@ class _LiveSupportChatScreenState extends ConsumerState<LiveSupportChatScreen> {
                                   if (snap.connectionState ==
                                           ConnectionState.waiting &&
                                       msgs.isEmpty) {
-                                    return const Center(
+                                    return Center(
                                       child: CircularProgressIndicator(
                                         color: AppColors.primary,
                                       ),
@@ -972,7 +983,7 @@ class _LiveSupportChatScreenState extends ConsumerState<LiveSupportChatScreen> {
                               padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
                               decoration: BoxDecoration(
                                 color: AppColors.surface,
-                                border: const Border(
+                                border: Border(
                                   top: BorderSide(color: AppColors.border),
                                 ),
                                 boxShadow: AppShadows.claySurface,
@@ -982,7 +993,7 @@ class _LiveSupportChatScreenState extends ConsumerState<LiveSupportChatScreen> {
                                 children: [
                                   Row(
                                     children: [
-                                      const Icon(
+                                      Icon(
                                         Icons.verified_rounded,
                                         color: AppColors.success,
                                         size: 20,
@@ -990,8 +1001,9 @@ class _LiveSupportChatScreenState extends ConsumerState<LiveSupportChatScreen> {
                                       const SizedBox(width: 10),
                                       Expanded(
                                         child: Text(
-                                          'This support chat was marked ${liveThread.status.toLowerCase()}. Open a new conversation to contact support again.',
-                                          style: const TextStyle(
+                                          AppLocalizations.localizeSystemMessage(
+                                              'This support chat was marked ${liveThread.status.toLowerCase()}. Open a new conversation to contact support again.'),
+                                          style: TextStyle(
                                             fontSize: 12,
                                             fontWeight: FontWeight.w600,
                                             color: AppColors.textSecondary,
@@ -1002,7 +1014,7 @@ class _LiveSupportChatScreenState extends ConsumerState<LiveSupportChatScreen> {
                                   ),
                                   const SizedBox(height: 12),
                                   SafiClayButton(
-                                    label: 'Start New Support Chat',
+                                    label: AppLocalizations.tr('Start New Support Chat'),
                                     icon: Icons.add_comment_rounded,
                                     onPressed: () => _initThread(forceNew: true),
                                   ),
@@ -1015,7 +1027,7 @@ class _LiveSupportChatScreenState extends ConsumerState<LiveSupportChatScreen> {
                             padding: const EdgeInsets.fromLTRB(12, 10, 12, 14),
                             decoration: BoxDecoration(
                               color: AppColors.surface,
-                              border: const Border(
+                              border: Border(
                                 top: BorderSide(color: AppColors.border),
                               ),
                               boxShadow: AppShadows.claySurface,
@@ -1036,7 +1048,7 @@ class _LiveSupportChatScreenState extends ConsumerState<LiveSupportChatScreen> {
                                     ),
                                     child: Row(
                                       children: [
-                                        const Icon(
+                                        Icon(
                                           Icons.attachment_rounded,
                                           size: 16,
                                           color: AppColors.primaryDark,
@@ -1049,7 +1061,7 @@ class _LiveSupportChatScreenState extends ConsumerState<LiveSupportChatScreen> {
                                                 .last,
                                             maxLines: 1,
                                             overflow: TextOverflow.ellipsis,
-                                            style: const TextStyle(
+                                            style: TextStyle(
                                               fontSize: 12,
                                               fontWeight: FontWeight.w700,
                                               color: AppColors.primaryDark,
@@ -1060,7 +1072,7 @@ class _LiveSupportChatScreenState extends ConsumerState<LiveSupportChatScreen> {
                                           onTap: () => setState(
                                             () => _pendingAttachment = null,
                                           ),
-                                          child: const Icon(
+                                          child: Icon(
                                             Icons.close_rounded,
                                             size: 18,
                                             color: AppColors.error,
@@ -1075,8 +1087,8 @@ class _LiveSupportChatScreenState extends ConsumerState<LiveSupportChatScreen> {
                                     IconButton(
                                       onPressed:
                                           _sending ? null : _pickAttachment,
-                                      tooltip: 'Attach image or file',
-                                      icon: const Icon(
+                                      tooltip: AppLocalizations.tr('Attach image or file'),
+                                      icon: Icon(
                                         Icons.attach_file_rounded,
                                         color: AppColors.primaryDark,
                                       ),
@@ -1096,9 +1108,9 @@ class _LiveSupportChatScreenState extends ConsumerState<LiveSupportChatScreen> {
                                           controller: _msgCtrl,
                                           textInputAction: TextInputAction.send,
                                           onSubmitted: (_) => _send(),
-                                          decoration: const InputDecoration(
+                                          decoration: InputDecoration(
                                             hintText:
-                                                'Write your message or attach file...',
+                                                AppLocalizations.tr('Write your message or attach file...'),
                                             border: InputBorder.none,
                                             enabledBorder: InputBorder.none,
                                             focusedBorder: InputBorder.none,
@@ -1114,28 +1126,23 @@ class _LiveSupportChatScreenState extends ConsumerState<LiveSupportChatScreen> {
                                         width: 48,
                                         height: 48,
                                         decoration: BoxDecoration(
-                                          gradient: const LinearGradient(
-                                            colors: [
-                                              Color(0xFF2EA08A),
-                                              Color(0xFF173C37),
-                                            ],
-                                          ),
+                                          gradient: AppColors.primaryGradient,
                                           shape: BoxShape.circle,
                                           boxShadow:
                                               AppShadows.clayPrimaryButton,
                                         ),
                                         child: _sending
-                                            ? const Padding(
-                                                padding: EdgeInsets.all(13),
+                                            ? Padding(
+                                                padding: const EdgeInsets.all(13),
                                                 child:
                                                     CircularProgressIndicator(
                                                   strokeWidth: 2,
-                                                  color: Colors.white,
+                                                  color: AppColors.onPrimary,
                                                 ),
                                               )
-                                            : const Icon(
+                                            : Icon(
                                                 Icons.send_rounded,
-                                                color: Colors.white,
+                                                color: AppColors.onPrimary,
                                                 size: 20,
                                               ),
                                       ),
@@ -1174,12 +1181,12 @@ class _AgentStatusBanner extends StatelessWidget {
             width: 34,
             height: 34,
             decoration: BoxDecoration(
-              color: hasAdmin ? AppColors.success : AppColors.primaryDark,
+              color: hasAdmin ? AppColors.success : AppColors.primary,
               shape: BoxShape.circle,
             ),
             child: Icon(
               hasAdmin ? Icons.support_agent_rounded : Icons.schedule_rounded,
-              color: Colors.white,
+              color: hasAdmin ? Colors.white : AppColors.onPrimary,
               size: 18,
             ),
           ),
@@ -1192,7 +1199,7 @@ class _AgentStatusBanner extends StatelessWidget {
                   hasAdmin
                       ? '$adminName joined the chat'
                       : 'SafiPay Live Support Desk',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontWeight: FontWeight.w800,
                     fontSize: 13.5,
                     color: AppColors.textPrimary,
@@ -1202,7 +1209,7 @@ class _AgentStatusBanner extends StatelessWidget {
                   hasAdmin
                       ? 'Assigned Specialist • Real-time encrypted chat'
                       : 'Admins are notified immediately via Telegram when you message.',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 11.5,
                     color: AppColors.textSecondary,
                   ),
@@ -1228,18 +1235,18 @@ class _EmptyChatWelcome extends StatelessWidget {
         child: SafiClayContainer(
           radius: 24,
           padding: const EdgeInsets.all(22),
-          child: const Column(
+          child: SingleChildScrollView(child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               Icon(Icons.forum_outlined, size: 40, color: AppColors.primary),
               SizedBox(height: 12),
               Text(
-                'Direct Live Chat Ready',
+                AppLocalizations.tr('Direct Live Chat Ready'),
                 style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16),
               ),
               SizedBox(height: 6),
               Text(
-                'Send your first message below. Our support admins receive an instant alert and their name appears right here once they join.',
+                AppLocalizations.tr('Send your first message below. Our support admins receive an instant alert and their name appears right here once they join.'),
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   fontSize: 12.5,
@@ -1248,7 +1255,7 @@ class _EmptyChatWelcome extends StatelessWidget {
                 ),
               ),
             ],
-          ),
+          )),
         ),
       ),
     );
@@ -1273,7 +1280,7 @@ class _ChatBubble extends StatelessWidget {
           ),
           child: Text(
             message.message,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 11.5,
               fontWeight: FontWeight.w700,
               color: AppColors.primaryDark,
@@ -1285,7 +1292,9 @@ class _ChatBubble extends StatelessWidget {
 
     final isUser = message.senderRole == 'USER';
     return Align(
-      alignment: isUser ? Alignment.centerRight : Alignment.centerLeft,
+      alignment: isUser
+          ? AlignmentDirectional.centerEnd
+          : AlignmentDirectional.centerStart,
       child: Container(
         constraints: BoxConstraints(
           maxWidth: MediaQuery.of(context).size.width * 0.78,
@@ -1294,18 +1303,14 @@ class _ChatBubble extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
         decoration: BoxDecoration(
           gradient: isUser
-              ? const LinearGradient(
-                  colors: [Color(0xFF2EA08A), Color(0xFF173C37)],
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                )
+              ? AppColors.primaryGradient
               : null,
           color: isUser ? null : AppColors.surface,
-          borderRadius: BorderRadius.only(
-            topLeft: const Radius.circular(20),
-            topRight: const Radius.circular(20),
-            bottomLeft: Radius.circular(isUser ? 20 : 6),
-            bottomRight: Radius.circular(isUser ? 6 : 20),
+          borderRadius: BorderRadiusDirectional.only(
+            topStart: const Radius.circular(20),
+            topEnd: const Radius.circular(20),
+            bottomStart: Radius.circular(isUser ? 20 : 6),
+            bottomEnd: Radius.circular(isUser ? 6 : 20),
           ),
           boxShadow:
               isUser ? AppShadows.clayPrimaryButton : AppShadows.claySurface,
@@ -1316,8 +1321,8 @@ class _ChatBubble extends StatelessWidget {
           children: [
             if (!isUser) ...[
               Text(
-                '${message.senderName} • Admin',
-                style: const TextStyle(
+                '${message.senderName} • ${AppLocalizations.tr('Admin')}',
+                style: TextStyle(
                   fontSize: 10.5,
                   fontWeight: FontWeight.w800,
                   color: AppColors.primary,
@@ -1352,10 +1357,12 @@ class _ChatBubble extends StatelessWidget {
                           height: 150,
                           fit: BoxFit.cover,
                           errorBuilder: (_, __, ___) => Text(
-                            'Attachment: ${message.attachmentName ?? 'Image'}',
+                            '${AppLocalizations.tr('Attachment')}: ${message.attachmentName ?? AppLocalizations.tr('Image')}',
                             style: TextStyle(
                               fontSize: 11.5,
-                              color: isUser ? Colors.white70 : AppColors.primary,
+                              color: isUser
+                                  ? AppColors.onPrimary.withValues(alpha: 0.78)
+                                  : AppColors.primary,
                             ),
                           ),
                         ),
@@ -1368,7 +1375,7 @@ class _ChatBubble extends StatelessWidget {
                         const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                     decoration: BoxDecoration(
                       color: isUser
-                          ? Colors.white.withValues(alpha: 0.16)
+                          ? AppColors.onPrimary.withValues(alpha: 0.14)
                           : AppColors.secondarySurface,
                       borderRadius: BorderRadius.circular(10),
                     ),
@@ -1378,17 +1385,21 @@ class _ChatBubble extends StatelessWidget {
                         Icon(
                           Icons.insert_drive_file_outlined,
                           size: 15,
-                          color: isUser ? Colors.white : AppColors.primaryDark,
+                          color: isUser
+                              ? AppColors.onPrimary
+                              : AppColors.primaryDark,
                         ),
                         const SizedBox(width: 6),
                         Flexible(
                           child: Text(
-                            message.attachmentName ?? 'Attached File',
+                            message.attachmentName ??
+                                AppLocalizations.tr('Attached File'),
                             style: TextStyle(
                               fontSize: 11.5,
                               fontWeight: FontWeight.w700,
-                              color:
-                                  isUser ? Colors.white : AppColors.primaryDark,
+                              color: isUser
+                                  ? AppColors.onPrimary
+                                  : AppColors.primaryDark,
                             ),
                           ),
                         ),
@@ -1402,7 +1413,7 @@ class _ChatBubble extends StatelessWidget {
               message.message,
               style: TextStyle(
                 fontSize: 13.5,
-                color: isUser ? Colors.white : AppColors.textPrimary,
+                color: isUser ? AppColors.onPrimary : AppColors.textPrimary,
                 height: 1.4,
               ),
             ),
@@ -1412,7 +1423,7 @@ class _ChatBubble extends StatelessWidget {
               style: TextStyle(
                 fontSize: 10,
                 color: isUser
-                    ? Colors.white.withValues(alpha: 0.72)
+                    ? AppColors.onPrimary.withValues(alpha: 0.74)
                     : AppColors.textMuted,
               ),
             ),
@@ -1476,8 +1487,8 @@ class _SupportTicketScreenState extends ConsumerState<SupportTicketScreen> {
       ref.invalidate(supportTicketsProvider);
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Support ticket submitted!'),
+        SnackBar(
+          content: Text(AppLocalizations.tr('Support ticket submitted!')),
           backgroundColor: AppColors.success,
         ),
       );
@@ -1551,7 +1562,7 @@ class _SupportTicketScreenState extends ConsumerState<SupportTicketScreen> {
           20,
           26 + MediaQuery.of(ctx).padding.bottom,
         ),
-        decoration: const BoxDecoration(
+        decoration: BoxDecoration(
           color: AppColors.background,
           borderRadius: BorderRadius.vertical(top: Radius.circular(30)),
         ),
@@ -1571,12 +1582,12 @@ class _SupportTicketScreenState extends ConsumerState<SupportTicketScreen> {
             ),
             const SizedBox(height: 16),
             Text(
-              'Select Ticket Category',
+              AppLocalizations.tr('Select Ticket Category'),
               style: Theme.of(context).textTheme.headlineMedium,
             ),
             const SizedBox(height: 4),
             Text(
-              'Choose the department best suited to assist you.',
+              AppLocalizations.tr('Choose the department best suited to assist you.'),
               style: Theme.of(context).textTheme.bodySmall,
             ),
             const SizedBox(height: 16),
@@ -1598,19 +1609,13 @@ class _SupportTicketScreenState extends ConsumerState<SupportTicketScreen> {
                       padding: const EdgeInsets.all(14),
                       decoration: BoxDecoration(
                         gradient: selected
-                            ? const LinearGradient(
-                                colors: [Color(0xFF2EA08A), Color(0xFF173C37)],
-                                begin: Alignment.topLeft,
-                                end: Alignment.bottomRight,
-                              )
-                            : const LinearGradient(
-                                colors: [Color(0xFFFFFFFF), Color(0xFFF2F6F4)],
-                              ),
+                            ? AppColors.primaryGradient
+                            : AppColors.secondaryGradient,
                         borderRadius: BorderRadius.circular(20),
                         border: Border.all(
                           color: selected
-                              ? Colors.white.withValues(alpha: 0.35)
-                              : Colors.white.withValues(alpha: 0.9),
+                              ? AppColors.primary.withValues(alpha: 0.45)
+                              : AppColors.border,
                         ),
                         boxShadow: selected
                             ? AppShadows.clayPrimaryButton
@@ -1623,14 +1628,14 @@ class _SupportTicketScreenState extends ConsumerState<SupportTicketScreen> {
                             height: 40,
                             decoration: BoxDecoration(
                               color: selected
-                                  ? Colors.white.withValues(alpha: 0.2)
+                                  ? AppColors.onPrimary.withValues(alpha: 0.16)
                                   : AppColors.secondarySurface,
                               borderRadius: BorderRadius.circular(12),
                             ),
                             child: Icon(
                               item['icon'] as IconData,
                               color: selected
-                                  ? Colors.white
+                                  ? AppColors.onPrimary
                                   : AppColors.primaryDark,
                               size: 20,
                             ),
@@ -1641,22 +1646,22 @@ class _SupportTicketScreenState extends ConsumerState<SupportTicketScreen> {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
-                                  item['label'] as String,
+                                  AppLocalizations.tr(item['label'] as String),
                                   style: TextStyle(
                                     fontWeight: FontWeight.w800,
                                     fontSize: 13.5,
                                     color: selected
-                                        ? Colors.white
+                                        ? AppColors.onPrimary
                                         : AppColors.textPrimary,
                                   ),
                                 ),
                                 const SizedBox(height: 2),
                                 Text(
-                                  item['subtitle'] as String,
+                                  AppLocalizations.tr(item['subtitle'] as String),
                                   style: TextStyle(
                                     fontSize: 11.5,
                                     color: selected
-                                        ? Colors.white.withValues(alpha: 0.85)
+                                        ? AppColors.onPrimary.withValues(alpha: 0.85)
                                         : AppColors.textSecondary,
                                   ),
                                 ),
@@ -1666,9 +1671,9 @@ class _SupportTicketScreenState extends ConsumerState<SupportTicketScreen> {
                           Icon(
                             selected
                                 ? Icons.check_circle_rounded
-                                : Icons.chevron_right_rounded,
+                                : AppLocalizations.chevronForward(context),
                             color: selected
-                                ? Colors.white
+                                ? AppColors.onPrimary
                                 : AppColors.textMuted,
                           ),
                         ],
@@ -1693,7 +1698,7 @@ class _SupportTicketScreenState extends ConsumerState<SupportTicketScreen> {
 
     return Scaffold(
       backgroundColor: AppColors.background,
-      appBar: AppBar(title: const Text('Submit a Ticket')),
+      appBar: AppBar(title: Text(AppLocalizations.tr('Submit a Ticket'))),
       body: SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(20, 12, 20, 32),
@@ -1711,24 +1716,22 @@ class _SupportTicketScreenState extends ConsumerState<SupportTicketScreen> {
                         width: 46,
                         height: 46,
                         decoration: BoxDecoration(
-                          gradient: const LinearGradient(
-                            colors: [Color(0xFF2EA08A), Color(0xFF173C37)],
-                          ),
+                          gradient: AppColors.primaryGradient,
                           borderRadius: BorderRadius.circular(15),
                           boxShadow: AppShadows.clayPrimaryButton,
                         ),
-                        child: const Icon(
+                        child: Icon(
                           Icons.confirmation_number_outlined,
-                          color: Colors.white,
+                          color: AppColors.onPrimary,
                         ),
                       ),
                       const SizedBox(width: 14),
-                      const Expanded(
+                      Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              'Priority Support Desk',
+                              AppLocalizations.tr('Priority Support Desk'),
                               style: TextStyle(
                                 fontWeight: FontWeight.w800,
                                 fontSize: 16,
@@ -1736,7 +1739,7 @@ class _SupportTicketScreenState extends ConsumerState<SupportTicketScreen> {
                             ),
                             SizedBox(height: 2),
                             Text(
-                              'Routed directly to SafiPay compliance & operations specialists.',
+                              AppLocalizations.tr('Routed directly to SafiPay compliance & operations specialists.'),
                               style: TextStyle(
                                 fontSize: 12,
                                 color: AppColors.textSecondary,
@@ -1761,8 +1764,8 @@ class _SupportTicketScreenState extends ConsumerState<SupportTicketScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text(
-                        'CATEGORY',
+                      Text(
+                        AppLocalizations.tr('CATEGORY'),
                         style: TextStyle(
                           fontSize: 11,
                           fontWeight: FontWeight.w800,
@@ -1776,7 +1779,7 @@ class _SupportTicketScreenState extends ConsumerState<SupportTicketScreen> {
                         child: Container(
                           padding: const EdgeInsets.all(14),
                           decoration: BoxDecoration(
-                            color: const Color(0xFFF3F7F5),
+                            color: AppColors.secondarySurface,
                             borderRadius: BorderRadius.circular(18),
                             border: Border.all(
                               color: AppColors.primary.withValues(alpha: 0.45),
@@ -1803,14 +1806,14 @@ class _SupportTicketScreenState extends ConsumerState<SupportTicketScreen> {
                               Expanded(
                                 child: Text(
                                   activeCat['label'] as String,
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontWeight: FontWeight.w800,
                                     fontSize: 14,
                                     color: AppColors.textPrimary,
                                   ),
                                 ),
                               ),
-                              const Icon(
+                              Icon(
                                 Icons.keyboard_arrow_down_rounded,
                                 color: AppColors.primaryDark,
                               ),
@@ -1820,8 +1823,8 @@ class _SupportTicketScreenState extends ConsumerState<SupportTicketScreen> {
                       ),
                       const SizedBox(height: 18),
 
-                      const Text(
-                        'SUBJECT',
+                      Text(
+                        AppLocalizations.tr('SUBJECT'),
                         style: TextStyle(
                           fontSize: 11,
                           fontWeight: FontWeight.w800,
@@ -1834,16 +1837,16 @@ class _SupportTicketScreenState extends ConsumerState<SupportTicketScreen> {
                         padding: const EdgeInsets.symmetric(
                             horizontal: 14, vertical: 4),
                         decoration: BoxDecoration(
-                          color: const Color(0xFFF3F7F5),
+                          color: AppColors.secondarySurface,
                           borderRadius: BorderRadius.circular(18),
                           border: Border.all(color: AppColors.border),
                         ),
                         child: TextFormField(
                           controller: _subjectCtrl,
                           validator: (v) =>
-                              AppValidators.requiredField(v, label: 'Subject'),
-                          decoration: const InputDecoration(
-                            hintText: 'Brief summary of your inquiry',
+                              AppValidators.requiredField(v, label: AppLocalizations.tr('Subject')),
+                          decoration: InputDecoration(
+                            hintText: AppLocalizations.tr('Brief summary of your inquiry'),
                             border: InputBorder.none,
                             enabledBorder: InputBorder.none,
                             focusedBorder: InputBorder.none,
@@ -1853,8 +1856,8 @@ class _SupportTicketScreenState extends ConsumerState<SupportTicketScreen> {
                       ),
                       const SizedBox(height: 18),
 
-                      const Text(
-                        'ISSUE DESCRIPTION',
+                      Text(
+                        AppLocalizations.tr('ISSUE DESCRIPTION'),
                         style: TextStyle(
                           fontSize: 11,
                           fontWeight: FontWeight.w800,
@@ -1866,7 +1869,7 @@ class _SupportTicketScreenState extends ConsumerState<SupportTicketScreen> {
                       Container(
                         padding: const EdgeInsets.all(14),
                         decoration: BoxDecoration(
-                          color: const Color(0xFFF3F7F5),
+                          color: AppColors.secondarySurface,
                           borderRadius: BorderRadius.circular(18),
                           border: Border.all(color: AppColors.border),
                         ),
@@ -1874,10 +1877,10 @@ class _SupportTicketScreenState extends ConsumerState<SupportTicketScreen> {
                           controller: _descCtrl,
                           maxLines: 5,
                           validator: (v) => AppValidators.requiredField(v,
-                              label: 'Description'),
-                          decoration: const InputDecoration(
+                              label: AppLocalizations.tr('Description')),
+                          decoration: InputDecoration(
                             hintText:
-                                'Provide details, dates, card last 4 digits, or transaction references...',
+                                AppLocalizations.tr('Provide details, dates, card last 4 digits, or transaction references...'),
                             border: InputBorder.none,
                             enabledBorder: InputBorder.none,
                             focusedBorder: InputBorder.none,
@@ -1888,8 +1891,8 @@ class _SupportTicketScreenState extends ConsumerState<SupportTicketScreen> {
                       ),
                       const SizedBox(height: 18),
 
-                      const Text(
-                        'ATTACHMENT (OPTIONAL SCREENSHOT OR FILE)',
+                      Text(
+                        AppLocalizations.tr('ATTACHMENT (OPTIONAL SCREENSHOT OR FILE)'),
                         style: TextStyle(
                           fontSize: 11,
                           fontWeight: FontWeight.w800,
@@ -1904,7 +1907,7 @@ class _SupportTicketScreenState extends ConsumerState<SupportTicketScreen> {
                           padding: const EdgeInsets.symmetric(
                               horizontal: 14, vertical: 14),
                           decoration: BoxDecoration(
-                            color: const Color(0xFFF3F7F5),
+                            color: AppColors.secondarySurface,
                             borderRadius: BorderRadius.circular(18),
                             border: Border.all(
                               color: _attachmentFile != null
@@ -1921,7 +1924,7 @@ class _SupportTicketScreenState extends ConsumerState<SupportTicketScreen> {
                                   color: AppColors.secondarySurface,
                                   borderRadius: BorderRadius.circular(11),
                                 ),
-                                child: const Icon(
+                                child: Icon(
                                   Icons.attach_file_rounded,
                                   color: AppColors.primaryDark,
                                   size: 18,
@@ -1948,7 +1951,7 @@ class _SupportTicketScreenState extends ConsumerState<SupportTicketScreen> {
                                 GestureDetector(
                                   onTap: () =>
                                       setState(() => _attachmentFile = null),
-                                  child: const Icon(Icons.close_rounded,
+                                  child: Icon(Icons.close_rounded,
                                       size: 18, color: AppColors.error),
                                 ),
                             ],
@@ -1961,7 +1964,7 @@ class _SupportTicketScreenState extends ConsumerState<SupportTicketScreen> {
                 const SizedBox(height: 22),
 
                 SafiClayButton(
-                  label: 'Submit Support Ticket',
+                  label: AppLocalizations.tr('Submit Support Ticket'),
                   icon: Icons.send_rounded,
                   isLoading: _submitting,
                   onPressed: _submit,

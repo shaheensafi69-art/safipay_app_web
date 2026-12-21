@@ -6,16 +6,18 @@
 // ==============================================================================
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../app/localization/app_localizations.dart';
 import '../../../app/theme/app_theme.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../shared/models/models.dart';
 import '../../../shared/services/app_providers.dart';
 import '../../../shared/widgets/desktop_app_shell.dart';
+import '../../../shared/widgets/merchant_logo_avatar.dart';
 import '../../../shared/widgets/safipay_components.dart';
 import '../../../shared/widgets/safipay_illustrations.dart';
+import 'transaction_detail_screen.dart';
 
 class TransactionsScreen extends ConsumerStatefulWidget {
   final TransactionModel? initialSelected;
@@ -34,7 +36,11 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
 
   static const _categories = <Map<String, dynamic>>[
     {'id': 'ALL', 'label': 'All', 'icon': Icons.apps_rounded},
-    {'id': 'CARD_PURCHASE', 'label': 'Cards', 'icon': Icons.credit_card_rounded},
+    {
+      'id': 'CARD_PURCHASE',
+      'label': 'Cards',
+      'icon': Icons.credit_card_rounded
+    },
     {'id': 'DEPOSIT', 'label': 'Deposits', 'icon': Icons.south_west_rounded},
     {'id': 'TRANSFER', 'label': 'Transfers', 'icon': Icons.swap_horiz_rounded},
     {'id': 'VISA_DIRECT', 'label': 'Visa Direct', 'icon': Icons.bolt_rounded},
@@ -58,183 +64,109 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
   }
 
   void _showReceiptModal(TransactionModel tx) {
-    showModalBottomSheet<void>(
-      context: context,
-      useRootNavigator: true,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (ctx) => Container(
-        padding: EdgeInsets.fromLTRB(
-          20,
-          14,
-          20,
-          28 + MediaQuery.of(ctx).padding.bottom,
-        ),
-        decoration: const BoxDecoration(
-          color: AppColors.background,
-          borderRadius: BorderRadius.vertical(top: Radius.circular(30)),
-        ),
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Center(
-                child: Container(
-                  width: 44,
-                  height: 5,
-                  decoration: BoxDecoration(
-                    color: AppColors.border,
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 18),
-              Center(child: SafiStatusBadge.fromStatus(tx.status)),
-              const SizedBox(height: 14),
-              Text(
-                '${tx.isCredit ? '+' : '-'}${AppFormatters.usd(tx.amountUsd)}',
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: 32,
-                  fontWeight: FontWeight.w900,
-                  color: tx.isCredit ? AppColors.success : AppColors.primaryDark,
-                  fontFeatures: const [FontFeature.tabularFigures()],
-                ),
-              ),
-              const SizedBox(height: 6),
-              Text(
-                tx.title,
-                textAlign: TextAlign.center,
-                style: const TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w800,
-                  color: AppColors.textPrimary,
-                ),
-              ),
-              const SizedBox(height: 20),
-              SafiClayContainer(
-                radius: 22,
-                padding: const EdgeInsets.all(18),
-                child: Column(
-                  children: [
-                    _ReceiptRow('Category', tx.category.replaceAll('_', ' ')),
-                    const Divider(height: 20),
-                    _ReceiptRow('Date', AppFormatters.shortDate(tx.createdAt)),
-                    const Divider(height: 20),
-                    _ReceiptRow('Fee', AppFormatters.usd(tx.feeUsd)),
-                    const Divider(height: 20),
-                    _ReceiptRow('Reference ID', tx.referenceId),
-                    if (tx.declineReason != null &&
-                        tx.declineReason!.trim().isNotEmpty) ...[
-                      const Divider(height: 20),
-                      _ReceiptRow('Notes', tx.declineReason!.trim()),
-                    ],
-                  ],
-                ),
-              ),
-              const SizedBox(height: 20),
-              SafiClayButton(
-                label: 'Copy Official Receipt',
-                icon: Icons.copy_all_rounded,
-                onPressed: () {
-                  final receiptText =
-                      'SAFIPAY OFFICIAL RECEIPT\nTitle: ${tx.title}\nAmount: ${tx.isCredit ? '+' : '-'}${AppFormatters.usd(tx.amountUsd)}\nFee: ${AppFormatters.usd(tx.feeUsd)}\nStatus: ${tx.status}\nDate: ${AppFormatters.shortDate(tx.createdAt)}\nRef: ${tx.referenceId}';
-                  Clipboard.setData(ClipboardData(text: receiptText));
-                  Navigator.pop(ctx);
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text('Transaction receipt copied to clipboard'),
-                      backgroundColor: AppColors.success,
-                    ),
-                  );
-                },
-              ),
-            ],
-          ),
-        ),
+    final flagged = ref
+            .read(restrictionTransactionKeysProvider)
+            .valueOrNull
+            ?.contains(tx.reviewKey) ??
+        false;
+    Navigator.of(context, rootNavigator: true).push(
+      MaterialPageRoute<void>(
+        builder: (_) => TransactionDetailScreen(tx: tx, flagged: flagged),
       ),
     );
   }
 
-  IconData _iconFor(TransactionModel tx) {
-    switch (tx.category) {
-      case 'DEPOSIT':
-        return Icons.south_west_rounded;
-      case 'CARD_PURCHASE':
-        return Icons.credit_card_rounded;
-      case 'VISA_DIRECT':
-        return Icons.bolt_rounded;
-      case 'FEE':
-        return Icons.percent_rounded;
-      case 'REFUND':
-        return Icons.replay_rounded;
-      default:
-        return tx.isCredit
-            ? Icons.south_west_rounded
-            : Icons.north_east_rounded;
-    }
-  }
+  Widget _buildTransactionTile(TransactionModel tx, {bool grouped = false}) {
+    final c = context.safiColors;
+    final flagged = ref
+            .watch(restrictionTransactionKeysProvider)
+            .valueOrNull
+            ?.contains(tx.reviewKey) ??
+        false;
+    final upperStatus = tx.status.toUpperCase();
+    final isDeclined = upperStatus == 'DECLINED' || upperStatus == 'FAILED';
+    final isSystem = MerchantLogoAvatar.isSystemTransaction(
+      title: tx.title,
+      category: tx.category,
+    );
+    final timeStr = AppFormatters.timeOnly(tx.createdAt);
+    final catLabel =
+        AppLocalizations.localizeStatus(tx.category.replaceAll('_', ' '));
+    final subtitleText = timeStr.isNotEmpty ? '$catLabel • $timeStr' : catLabel;
 
-  Color _accentFor(TransactionModel tx) {
-    if (tx.status == 'FAILED' || tx.status == 'DECLINED') {
-      return AppColors.error;
-    }
-    if (tx.isCredit) return AppColors.success;
-    switch (tx.category) {
-      case 'VISA_DIRECT':
-        return AppColors.info;
-      case 'FEE':
-        return AppColors.warning;
-      default:
-        return AppColors.primaryDark;
-    }
-  }
-
-  Widget _buildTransactionTile(TransactionModel tx) {
-    final accent = _accentFor(tx);
-    return SafiClayContainer(
-      radius: 22,
-      padding: const EdgeInsets.all(15),
-      onTap: () => _showReceiptModal(tx),
+    final rowContent = Padding(
+      padding: EdgeInsets.symmetric(
+        horizontal: grouped ? 16 : 15,
+        vertical: grouped ? 14 : 15,
+      ),
       child: Row(
         children: [
-          Container(
-            width: 46,
-            height: 46,
-            decoration: BoxDecoration(
-              color: accent.withValues(alpha: 0.12),
-              borderRadius: BorderRadius.circular(15),
-            ),
-            child: Icon(
-              _iconFor(tx),
-              color: accent,
-              size: 21,
-            ),
+          Stack(
+            clipBehavior: Clip.none,
+            children: [
+              MerchantLogoAvatar(
+                merchantName: tx.title,
+                size: 46,
+                radius: 15,
+                isSystem: isSystem,
+              ),
+              PositionedDirectional(
+                bottom: -2,
+                end: -2,
+                child: Container(
+                  width: 19,
+                  height: 19,
+                  decoration: BoxDecoration(
+                    color: isDeclined
+                        ? c.error
+                        : tx.isCredit
+                            ? c.success
+                            : c.secondarySurface,
+                    shape: BoxShape.circle,
+                    border: Border.all(
+                      color: c.surface,
+                      width: 1.8,
+                    ),
+                  ),
+                  child: Icon(
+                    isDeclined
+                        ? Icons.close_rounded
+                        : tx.isCredit
+                            ? Icons.south_west_rounded
+                            : Icons.north_east_rounded,
+                    size: 10.5,
+                    color: isDeclined || tx.isCredit
+                        ? Colors.white
+                        : c.primaryContrast,
+                  ),
+                ),
+              ),
+            ],
           ),
-          const SizedBox(width: 13),
+          const SizedBox(width: 14),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  tx.title,
+                  AppLocalizations.localizeSystemMessage(tx.title),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontWeight: FontWeight.w700,
                     fontSize: 14.5,
-                    color: AppColors.textPrimary,
+                    color: c.textPrimary,
                   ),
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  '${tx.category.replaceAll('_', ' ')} • ${AppFormatters.shortDate(tx.createdAt)}',
+                  subtitleText,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontSize: 11.5,
-                    color: AppColors.textSecondary,
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: c.textSecondary,
+                    fontWeight: FontWeight.w500,
                   ),
                 ),
               ],
@@ -249,36 +181,112 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
                 style: TextStyle(
                   fontWeight: FontWeight.w800,
                   fontSize: 14.5,
-                  color: tx.isCredit ? AppColors.success : AppColors.textPrimary,
+                  color: isDeclined
+                      ? c.error
+                      : tx.isCredit
+                          ? c.success
+                          : c.textPrimary,
+                  decoration: isDeclined ? TextDecoration.lineThrough : null,
                   fontFeatures: const [FontFeature.tabularFigures()],
                 ),
               ),
               const SizedBox(height: 4),
-              SafiStatusBadge.fromStatus(tx.status),
+              if (flagged)
+                Text(
+                  context.tr('Under review'),
+                  style: TextStyle(
+                    color: c.error,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w800,
+                  ),
+                )
+              else
+                SafiStatusBadge.fromStatus(tx.status),
             ],
+          ),
+          const SizedBox(width: 6),
+          Icon(
+            AppLocalizations.chevronForward(context),
+            size: 16,
+            color: c.textMuted,
           ),
         ],
       ),
     );
+
+    if (grouped) {
+      return Material(
+        color: flagged ? c.errorSoft.withValues(alpha: 0.65) : Colors.transparent,
+        child: InkWell(
+          onTap: () => _showReceiptModal(tx),
+          child: rowContent,
+        ),
+      );
+    }
+
+    return SafiClayContainer(
+      radius: 20,
+      color: flagged ? c.errorSoft : null,
+      borderColor: flagged ? c.error.withValues(alpha: 0.45) : null,
+      padding: EdgeInsets.zero,
+      onTap: () => _showReceiptModal(tx),
+      child: rowContent,
+    );
+  }
+
+  List<_TxDayGroup> _groupByDay(List<TransactionModel> items) {
+    final groups = <String, List<TransactionModel>>{};
+    for (final tx in items) {
+      final label = AppFormatters.dayBucketLabel(tx.createdAt);
+      groups.putIfAbsent(label, () => []).add(tx);
+    }
+    return groups.entries
+        .map((e) => _TxDayGroup(label: e.key, items: e.value))
+        .toList();
+  }
+
+  void _clearFilters() {
+    _searchCtrl.clear();
+    setState(() {
+      _selectedCategory = 'ALL';
+      _selectedStatus = 'ALL';
+      _searchQuery = '';
+    });
   }
 
   @override
   Widget build(BuildContext context) {
+    final c = context.safiColors;
+    ref.watch(localeProvider);
     final txAsync = ref.watch(transactionsProvider);
     final all = txAsync.valueOrNull ?? [];
 
     final totalInflow = all
-        .where((t) => t.isCredit && t.status != 'FAILED' && t.status != 'DECLINED')
+        .where(
+            (t) => t.isCredit && t.status != 'FAILED' && t.status != 'DECLINED')
         .fold<double>(0.0, (sum, t) => sum + t.amountUsd);
     final totalOutflow = all
-        .where((t) => !t.isCredit && t.status != 'FAILED' && t.status != 'DECLINED')
+        .where((t) =>
+            !t.isCredit && t.status != 'FAILED' && t.status != 'DECLINED')
         .fold<double>(0.0, (sum, t) => sum + t.amountUsd);
+    final netFlow = totalInflow - totalOutflow;
+    final flowVolume = totalInflow + totalOutflow;
+    final inflowRatio =
+        flowVolume <= 0 ? 0.5 : (totalInflow / flowVolume).clamp(0.06, 0.94);
 
     final filtered = all.where((t) {
-      final catOk =
-          _selectedCategory == 'ALL' || t.category == _selectedCategory;
-      final statusOk = _selectedStatus == 'ALL' ||
-          t.status.toUpperCase() == _selectedStatus;
+      final catOk = switch (_selectedCategory) {
+        'ALL' => true,
+        'CARD_PURCHASE' => t.category == 'CARD_PURCHASE' ||
+            t.category == 'CARD_DEPOSIT' ||
+            t.category == 'REFUND' ||
+            t.source == 'card_transactions',
+        'DEPOSIT' =>
+          t.category == 'DEPOSIT' || t.category == 'CARD_DEPOSIT',
+        _ => t.category == _selectedCategory,
+      };
+      final statusOk =
+          _selectedStatus == 'ALL' || t.status.toUpperCase() == _selectedStatus;
       final q = _searchQuery.toLowerCase();
       final searchOk = q.isEmpty ||
           t.title.toLowerCase().contains(q) ||
@@ -287,12 +295,17 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
       return catOk && statusOk && searchOk;
     }).toList();
 
+    final hasActiveFilter = _selectedCategory != 'ALL' ||
+        _selectedStatus != 'ALL' ||
+        _searchQuery.isNotEmpty;
+    final dayGroups = _groupByDay(filtered);
+
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: c.background,
       body: SafeArea(
         bottom: false,
         child: RefreshIndicator(
-          color: AppColors.primary,
+          color: c.primary,
           onRefresh: () async {
             ref.invalidate(transactionsProvider);
             await ref.read(transactionsProvider.future);
@@ -319,7 +332,7 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
-                                  'Activity & Ledger',
+                                  AppLocalizations.tr('Activity & Ledger'),
                                   style: Theme.of(context)
                                       .textTheme
                                       .headlineMedium
@@ -327,55 +340,76 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
                                 ),
                                 const SizedBox(height: 3),
                                 Text(
-                                  'Real-time deposits, transfers & virtual card activity',
+                                  AppLocalizations.tr(
+                                      'Real-time deposits, transfers & virtual card activity'),
                                   style: Theme.of(context).textTheme.bodySmall,
                                 ),
                               ],
                             ),
                           ),
+                          if (hasActiveFilter) ...[
+                            IconButton(
+                              tooltip: AppLocalizations.tr('Clear Filters'),
+                              onPressed: _clearFilters,
+                              icon: Icon(
+                                Icons.filter_alt_off_rounded,
+                                size: 20,
+                                color: c.primaryContrast,
+                              ),
+                            ),
+                            const SizedBox(width: 4),
+                          ],
                           PopupMenuButton<String>(
-                            tooltip: 'Filter by status',
+                            tooltip: AppLocalizations.tr('Filter by status'),
                             onSelected: (v) =>
                                 setState(() => _selectedStatus = v),
-                            itemBuilder: (_) => const [
+                            itemBuilder: (_) => [
                               PopupMenuItem(
-                                  value: 'ALL', child: Text('Status: All')),
+                                  value: 'ALL',
+                                  child: Text(AppLocalizations.tr('Status: All'))),
                               PopupMenuItem(
                                   value: 'COMPLETED',
-                                  child: Text('Status: Completed')),
+                                  child: Text(
+                                      AppLocalizations.tr('Status: Completed'))),
                               PopupMenuItem(
                                   value: 'PENDING',
-                                  child: Text('Status: Pending')),
+                                  child: Text(
+                                      AppLocalizations.tr('Status: Pending'))),
                               PopupMenuItem(
                                   value: 'FAILED',
-                                  child: Text('Status: Failed / Declined')),
+                                  child: Text(AppLocalizations.tr(
+                                      'Status: Failed / Declined'))),
                             ],
                             child: SafiClayContainer(
                               radius: 18,
                               padding: const EdgeInsets.symmetric(
-                                horizontal: 12,
+                                horizontal: 13,
                                 vertical: 10,
                               ),
                               color: _selectedStatus == 'ALL'
-                                  ? AppColors.surface
-                                  : AppColors.secondarySurface,
+                                  ? c.surface
+                                  : c.softAccentSurface,
+                              borderColor: _selectedStatus == 'ALL'
+                                  ? null
+                                  : c.primary.withValues(alpha: 0.4),
                               child: Row(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
-                                  const Icon(
+                                  Icon(
                                     Icons.tune_rounded,
-                                    size: 18,
-                                    color: AppColors.primaryDark,
+                                    size: 17,
+                                    color: c.primaryContrast,
                                   ),
                                   const SizedBox(width: 6),
                                   Text(
                                     _selectedStatus == 'ALL'
-                                        ? 'Filter'
-                                        : _selectedStatus,
-                                    style: const TextStyle(
+                                        ? AppLocalizations.tr('Filter')
+                                        : AppLocalizations.localizeStatus(
+                                            _selectedStatus),
+                                    style: TextStyle(
                                       fontSize: 12,
                                       fontWeight: FontWeight.w700,
-                                      color: AppColors.primaryDark,
+                                      color: c.primaryContrast,
                                     ),
                                   ),
                                 ],
@@ -386,35 +420,133 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
                       ),
                       const SizedBox(height: 16),
 
-                      // Cash Flow Summary Claymorphic Card
+                      // Cash Flow Analytics Summary Card
                       SafiClayContainer(
                         radius: 26,
+                        color: c.isDark
+                            ? const Color(0xFF121A24)
+                            : const Color(0xFFFFFFFF),
                         padding: const EdgeInsets.all(18),
-                        child: Row(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Expanded(
-                              child: _FlowMetric(
-                                label: 'Total Inflow',
-                                amount: '+${AppFormatters.usd(totalInflow)}',
-                                icon: Icons.south_west_rounded,
-                                bg: AppColors.successSoft,
-                                fg: AppColors.success,
-                              ),
+                            Row(
+                              children: [
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 10,
+                                    vertical: 5,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: c.secondarySurface,
+                                    borderRadius: BorderRadius.circular(10),
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Icon(
+                                        Icons.insights_rounded,
+                                        size: 14,
+                                        color: c.primaryContrast,
+                                      ),
+                                      const SizedBox(width: 5),
+                                      Text(
+                                        AppLocalizations.tr('Cash Flow'),
+                                        style: TextStyle(
+                                          fontSize: 11.5,
+                                          fontWeight: FontWeight.w700,
+                                          color: c.textPrimary,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                const Spacer(),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 10,
+                                    vertical: 5,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: netFlow >= 0
+                                        ? c.successSoft
+                                        : c.errorSoft,
+                                    borderRadius: BorderRadius.circular(10),
+                                  ),
+                                  child: Text(
+                                    '${AppLocalizations.tr('Net Flow')}: ${netFlow >= 0 ? '+' : '-'}${AppFormatters.usd(netFlow.abs())}',
+                                    style: TextStyle(
+                                      fontSize: 11.5,
+                                      fontWeight: FontWeight.w800,
+                                      color:
+                                          netFlow >= 0 ? c.success : c.error,
+                                      fontFeatures: const [
+                                        FontFeature.tabularFigures()
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              ],
                             ),
-                            Container(
-                              width: 1,
-                              height: 44,
-                              color: AppColors.border,
-                              margin:
-                                  const EdgeInsets.symmetric(horizontal: 12),
+                            const SizedBox(height: 16),
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: _FlowMetric(
+                                    label: AppLocalizations.tr('Total Inflow'),
+                                    amount:
+                                        '+${AppFormatters.usd(totalInflow)}',
+                                    icon: Icons.south_west_rounded,
+                                    bg: c.successSoft,
+                                    fg: c.success,
+                                  ),
+                                ),
+                                Container(
+                                  width: 1,
+                                  height: 44,
+                                  color: c.border,
+                                  margin: const EdgeInsets.symmetric(
+                                      horizontal: 12),
+                                ),
+                                Expanded(
+                                  child: _FlowMetric(
+                                    label: AppLocalizations.tr('Total Outflow'),
+                                    amount:
+                                        '-${AppFormatters.usd(totalOutflow)}',
+                                    icon: Icons.north_east_rounded,
+                                    bg: c.secondarySurface,
+                                    fg: c.textPrimary,
+                                  ),
+                                ),
+                              ],
                             ),
-                            Expanded(
-                              child: _FlowMetric(
-                                label: 'Total Outflow',
-                                amount: '-${AppFormatters.usd(totalOutflow)}',
-                                icon: Icons.north_east_rounded,
-                                bg: AppColors.secondarySurface,
-                                fg: AppColors.primaryDark,
+                            const SizedBox(height: 14),
+                            ClipRRect(
+                              borderRadius: BorderRadius.circular(99),
+                              child: SizedBox(
+                                height: 7,
+                                child: Row(
+                                  children: [
+                                    Expanded(
+                                      flex: (inflowRatio * 1000).round(),
+                                      child: Container(
+                                        decoration: BoxDecoration(
+                                          gradient: AppColors.primaryGradient,
+                                        ),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 2),
+                                    Expanded(
+                                      flex:
+                                          ((1.0 - inflowRatio) * 1000).round(),
+                                      child: Container(
+                                        color: c.isDark
+                                            ? const Color(0xFF283546)
+                                            : const Color(0xFFD5E0DC),
+                                      ),
+                                    ),
+                                  ],
+                                ),
                               ),
                             ),
                           ],
@@ -423,32 +555,43 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
                       const SizedBox(height: 14),
 
                       // Search Bar
-                      SafiClayContainer(
-                        radius: 20,
+                      Container(
+                        decoration: BoxDecoration(
+                          color: c.surface,
+                          borderRadius: BorderRadius.circular(18),
+                          border: Border.all(
+                            color: c.border.withValues(alpha: 0.55),
+                            width: 0.9,
+                          ),
+                          boxShadow: c.isDark
+                              ? AppShadows.darkClaySurface
+                              : AppShadows.claySurface,
+                        ),
                         padding: const EdgeInsets.symmetric(
-                          horizontal: 16,
-                          vertical: 4,
+                          horizontal: 6,
+                          vertical: 2,
                         ),
                         child: TextField(
                           controller: _searchCtrl,
                           onChanged: (v) =>
                               setState(() => _searchQuery = v.trim()),
                           decoration: InputDecoration(
-                            hintText: 'Search merchant, @tag or reference ID',
+                            hintText: AppLocalizations.tr(
+                                'Search merchant, @tag or reference ID'),
                             border: InputBorder.none,
                             enabledBorder: InputBorder.none,
                             focusedBorder: InputBorder.none,
                             filled: false,
                             contentPadding:
-                                const EdgeInsets.symmetric(vertical: 12),
-                            prefixIcon: const Icon(
+                                const EdgeInsets.symmetric(vertical: 14),
+                            prefixIcon: Icon(
                               Icons.search_rounded,
-                              color: AppColors.primary,
+                              color: c.primary,
                             ),
                             suffixIcon: _searchQuery.isNotEmpty
                                 ? IconButton(
-                                    icon: const Icon(Icons.close_rounded,
-                                        size: 18),
+                                    icon: Icon(Icons.close_rounded,
+                                        size: 18, color: c.textSecondary),
                                     onPressed: () {
                                       _searchCtrl.clear();
                                       setState(() => _searchQuery = '');
@@ -460,7 +603,7 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
                       ),
                       const SizedBox(height: 14),
 
-                      // Claymorphic Category Filter Strip
+                      // Category Filter Strip
                       SingleChildScrollView(
                         scrollDirection: Axis.horizontal,
                         child: Row(
@@ -470,7 +613,7 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
                             final icon = cat['icon'] as IconData;
                             final selected = _selectedCategory == id;
                             return Padding(
-                              padding: const EdgeInsets.only(right: 8),
+                              padding: const EdgeInsetsDirectional.only(end: 8),
                               child: GestureDetector(
                                 onTap: () =>
                                     setState(() => _selectedCategory = id),
@@ -482,23 +625,15 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
                                   ),
                                   decoration: BoxDecoration(
                                     gradient: selected
-                                        ? const LinearGradient(
-                                            colors: [
-                                              Color(0xFF2EA08A),
-                                              Color(0xFF1F7565),
-                                            ],
-                                            begin: Alignment.topLeft,
-                                            end: Alignment.bottomRight,
-                                          )
+                                        ? AppColors.primaryGradient
                                         : null,
-                                    color: selected ? null : AppColors.surface,
+                                    color: selected ? null : c.surface,
                                     borderRadius: BorderRadius.circular(16),
                                     border: Border.all(
                                       color: selected
-                                          ? Colors.white.withValues(alpha: 0.35)
-                                          : Colors.white
-                                              .withValues(alpha: 0.92),
-                                      width: 1.4,
+                                          ? c.primary.withValues(alpha: 0.35)
+                                          : c.border.withValues(alpha: 0.5),
+                                      width: 0.9,
                                     ),
                                     boxShadow: selected
                                         ? AppShadows.clayPrimaryButton
@@ -511,16 +646,16 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
                                         icon,
                                         size: 15,
                                         color: selected
-                                            ? Colors.white
-                                            : AppColors.primaryDark,
+                                            ? c.onPrimary
+                                            : c.primaryContrast,
                                       ),
                                       const SizedBox(width: 6),
                                       Text(
-                                        label,
+                                        AppLocalizations.tr(label),
                                         style: TextStyle(
                                           color: selected
-                                              ? Colors.white
-                                              : AppColors.textPrimary,
+                                              ? c.onPrimary
+                                              : c.textPrimary,
                                           fontWeight: FontWeight.w700,
                                           fontSize: 12.5,
                                         ),
@@ -538,7 +673,6 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
                   ),
                 ),
               ),
-
               if (txAsync.hasError && all.isEmpty)
                 SliverToBoxAdapter(
                   child: Padding(
@@ -546,16 +680,19 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
                     child: SafiClayContainer(
                       child: Column(
                         children: [
-                          const Icon(Icons.cloud_off_rounded,
-                              size: 38, color: AppColors.textMuted),
+                          Icon(Icons.cloud_off_rounded,
+                              size: 38, color: c.textMuted),
                           const SizedBox(height: 10),
-                          const Text(
-                            'Unable to sync activity feed',
-                            style: TextStyle(fontWeight: FontWeight.w700),
+                          Text(
+                            AppLocalizations.tr('Unable to sync activity feed'),
+                            style: TextStyle(
+                              fontWeight: FontWeight.w700,
+                              color: c.textPrimary,
+                            ),
                           ),
                           const SizedBox(height: 12),
                           SafiClayButton(
-                            label: 'Retry',
+                            label: AppLocalizations.tr('Retry'),
                             onPressed: () =>
                                 ref.invalidate(transactionsProvider),
                           ),
@@ -565,11 +702,67 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
                   ),
                 )
               else if (txAsync.isLoading && all.isEmpty)
-                const SliverFillRemaining(
+                SliverFillRemaining(
                   hasScrollBody: false,
-                  child: Center(
-                    child: CircularProgressIndicator(color: AppColors.primary),
-                  ),
+                  child: isDesktopAppViewport(context)
+                      ? Center(
+                          child: ConstrainedBox(
+                            constraints: const BoxConstraints(maxWidth: 1040),
+                            child: Padding(
+                              padding:
+                                  const EdgeInsets.fromLTRB(28, 8, 28, 100),
+                              child: SafiClayContainer(
+                                radius: 26,
+                                padding: const EdgeInsets.all(28),
+                                child: Row(
+                                  children: [
+                                    Container(
+                                      width: 52,
+                                      height: 52,
+                                      decoration: BoxDecoration(
+                                          color: c.secondarySurface,
+                                          borderRadius:
+                                              BorderRadius.circular(16)),
+                                      child: Center(
+                                          child: SizedBox(
+                                              width: 22,
+                                              height: 22,
+                                              child: CircularProgressIndicator(
+                                                  strokeWidth: 2.5,
+                                                  color: c.primary))),
+                                    ),
+                                    const SizedBox(width: 18),
+                                    Expanded(
+                                        child: Column(
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.start,
+                                            mainAxisSize: MainAxisSize.min,
+                                            children: [
+                                          Text(
+                                              context
+                                                  .tr('Loading your activity'),
+                                              style: TextStyle(
+                                                  fontSize: 17,
+                                                  fontWeight: FontWeight.w800,
+                                                  color: c.textPrimary)),
+                                          const SizedBox(height: 5),
+                                          Text(
+                                              context.tr(
+                                                  'Your recent transfers, deposits and card activity will appear here.'),
+                                              style: TextStyle(
+                                                  color: c.textSecondary,
+                                                  height: 1.4))
+                                        ])),
+                                    Icon(Icons.receipt_long_outlined,
+                                        size: 32, color: c.primary),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
+                        )
+                      : Center(
+                          child: CircularProgressIndicator(color: c.primary)),
                 )
               else if (filtered.isEmpty)
                 SliverToBoxAdapter(
@@ -590,51 +783,144 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
                           const SizedBox(height: 14),
                           Text(
                             all.isEmpty
-                                ? 'No Transactions Yet'
-                                : 'No Matching Transactions',
-                            style: const TextStyle(
+                                ? AppLocalizations.tr('No Transactions Yet')
+                                : AppLocalizations.tr(
+                                    'No Matching Transactions'),
+                            style: TextStyle(
                               fontWeight: FontWeight.w800,
                               fontSize: 16,
+                              color: c.textPrimary,
                             ),
                           ),
                           const SizedBox(height: 6),
                           Text(
                             all.isEmpty
-                                ? 'Fund your wallet, send a transfer, or spend with your Virtual Visa Card to see live entries here.'
-                                : 'Try clearing your search or category filter.',
+                                ? AppLocalizations.tr(
+                                    'Fund your wallet, send a transfer, or spend with your Virtual Visa Card to see live entries here.')
+                                : AppLocalizations.tr(
+                                    'Try clearing your search or category filter.'),
                             textAlign: TextAlign.center,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 12.5,
-                              color: AppColors.textSecondary,
+                              color: c.textSecondary,
                               height: 1.45,
                             ),
                           ),
+                          if (all.isNotEmpty && hasActiveFilter) ...[
+                            const SizedBox(height: 16),
+                            SafiClayButton(
+                              label: AppLocalizations.tr('Clear Filters'),
+                              isSecondary: true,
+                              onPressed: _clearFilters,
+                            ),
+                          ],
                         ],
                       ),
                     ),
                   ),
                 )
+              else if (isDesktopAppViewport(context))
+                SliverPadding(
+                  padding: const EdgeInsets.fromLTRB(28, 0, 28, 36),
+                  sliver: SliverToBoxAdapter(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: dayGroups.map((group) {
+                        return Padding(
+                          padding: const EdgeInsets.only(bottom: 18),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Padding(
+                                padding: const EdgeInsetsDirectional.only(
+                                    start: 4, bottom: 10),
+                                child: Text(
+                                  group.label.toUpperCase(),
+                                  style: TextStyle(
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w800,
+                                    letterSpacing: 0.7,
+                                    color: c.textMuted,
+                                  ),
+                                ),
+                              ),
+                              DesktopResponsiveGrid(
+                                columns: 2,
+                                gap: 14,
+                                children: group.items
+                                    .map((tx) => _buildTransactionTile(tx))
+                                    .toList(),
+                              ),
+                            ],
+                          ),
+                        );
+                      }).toList(),
+                    ),
+                  ),
+                )
               else
                 SliverPadding(
-                  padding: EdgeInsets.fromLTRB(
-                    isDesktopAppViewport(context) ? 28 : 20,
-                    0,
-                    isDesktopAppViewport(context) ? 28 : 20,
-                    isDesktopAppViewport(context) ? 36 : 124,
-                  ),
-                  sliver: isDesktopAppViewport(context)
-                      ? SliverToBoxAdapter(
-                          child: DesktopResponsiveGrid(
-                            columns: 2,
-                            gap: 14,
-                            children: filtered.map(_buildTransactionTile).toList(),
+                  padding: const EdgeInsets.fromLTRB(20, 0, 20, 124),
+                  sliver: SliverList.separated(
+                    itemCount: dayGroups.length,
+                    separatorBuilder: (_, __) => const SizedBox(height: 16),
+                    itemBuilder: (_, idx) {
+                      final group = dayGroups[idx];
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Padding(
+                            padding: const EdgeInsetsDirectional.only(
+                                start: 6, bottom: 8),
+                            child: Row(
+                              children: [
+                                Text(
+                                  group.label,
+                                  style: TextStyle(
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.w800,
+                                    color: c.textSecondary,
+                                  ),
+                                ),
+                                const Spacer(),
+                                Text(
+                                  '${group.items.length}',
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w700,
+                                    color: c.textMuted,
+                                  ),
+                                ),
+                              ],
+                            ),
                           ),
-                        )
-                      : SliverList.separated(
-                          itemCount: filtered.length,
-                          separatorBuilder: (_, __) => const SizedBox(height: 12),
-                          itemBuilder: (_, i) => _buildTransactionTile(filtered[i]),
-                        ),
+                          SafiClayContainer(
+                            radius: 24,
+                            padding: EdgeInsets.zero,
+                            child: ClipRRect(
+                              borderRadius: BorderRadius.circular(24),
+                              child: Column(
+                                children: [
+                                  for (int j = 0;
+                                      j < group.items.length;
+                                      j++) ...[
+                                    _buildTransactionTile(group.items[j],
+                                        grouped: true),
+                                    if (j < group.items.length - 1)
+                                      Divider(
+                                        height: 1,
+                                        indent: 72,
+                                        color: c.divider,
+                                      ),
+                                  ],
+                                ],
+                              ),
+                            ),
+                          ),
+                        ],
+                      );
+                    },
+                  ),
                 ),
             ],
           ),
@@ -642,6 +928,13 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
       ),
     );
   }
+}
+
+class _TxDayGroup {
+  final String label;
+  final List<TransactionModel> items;
+
+  const _TxDayGroup({required this.label, required this.items});
 }
 
 class _FlowMetric extends StatelessWidget {
@@ -679,7 +972,7 @@ class _FlowMetric extends StatelessWidget {
             children: [
               Text(
                 label,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 11,
                   fontWeight: FontWeight.w600,
                   color: AppColors.textSecondary,
@@ -698,41 +991,6 @@ class _FlowMetric extends StatelessWidget {
                 ),
               ),
             ],
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-class _ReceiptRow extends StatelessWidget {
-  final String label;
-  final String value;
-
-  const _ReceiptRow(this.label, this.value);
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: [
-        Text(
-          label,
-          style: const TextStyle(
-            fontSize: 12.5,
-            color: AppColors.textSecondary,
-          ),
-        ),
-        const SizedBox(width: 12),
-        Flexible(
-          child: Text(
-            value,
-            textAlign: TextAlign.right,
-            style: const TextStyle(
-              fontSize: 12.5,
-              fontWeight: FontWeight.w700,
-              color: AppColors.textPrimary,
-            ),
           ),
         ),
       ],

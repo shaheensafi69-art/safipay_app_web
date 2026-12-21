@@ -11,13 +11,17 @@ import 'package:go_router/go_router.dart';
 
 import '../../../app/theme/app_theme.dart';
 import '../../../core/errors/app_exception.dart';
+import '../../../core/utils/formatters.dart';
 import '../../../shared/models/country_data.dart';
 import '../../../shared/models/models.dart';
 import '../../../shared/services/app_providers.dart';
 import '../../../shared/widgets/country_picker.dart';
 import '../../../shared/widgets/desktop_app_shell.dart';
+import '../../../shared/widgets/merchant_logo_avatar.dart';
 import '../../../shared/widgets/safipay_components.dart';
+import '../../transactions/presentation/transaction_detail_screen.dart';
 
+import '../../../app/localization/app_localizations.dart';
 class ContactsScreen extends ConsumerStatefulWidget {
   const ContactsScreen({super.key});
 
@@ -79,13 +83,16 @@ class _ContactsScreenState extends ConsumerState<ContactsScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           backgroundColor: AppColors.success,
-          content: Text('${u['full_name']} added to Family & Friends!'),
+          content: Text(AppLocalizations.localizeSystemMessage(
+              '${u['full_name']} added to Family & Friends!')),
         ),
       );
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Could not save contact: ${AppException.readable(e)}')),
+        SnackBar(
+            content: Text(AppLocalizations.localizeSystemMessage(
+                'Could not save contact: ${AppException.readable(e)}'))),
       );
     }
   }
@@ -118,7 +125,9 @@ class _ContactsScreenState extends ConsumerState<ContactsScreen> {
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Could not update favorite: $e')),
+        SnackBar(
+            content: Text(AppLocalizations.localizeSystemMessage(
+                'Could not update favorite: $e'))),
       );
     }
   }
@@ -129,19 +138,19 @@ class _ContactsScreenState extends ConsumerState<ContactsScreen> {
       builder: (ctx) => AlertDialog(
         backgroundColor: AppColors.surface,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-        title: const Text('Remove Contact'),
+        title: Text(AppLocalizations.tr('Remove Contact')),
         content: Text(
-          'Remove ${contact.name} from your saved Family & Friends list?',
+          '${AppLocalizations.tr('Remove')} ${contact.name} ${AppLocalizations.tr('from your saved Family & Friends list?')}',
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Cancel'),
+            child: Text(AppLocalizations.tr('Cancel')),
           ),
           TextButton(
             onPressed: () => Navigator.pop(ctx, true),
             style: TextButton.styleFrom(foregroundColor: AppColors.error),
-            child: const Text('Remove'),
+            child: Text(AppLocalizations.tr('Remove')),
           ),
         ],
       ),
@@ -153,12 +162,16 @@ class _ContactsScreenState extends ConsumerState<ContactsScreen> {
       ref.invalidate(recipientsProvider);
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('${contact.name} removed from contacts.')),
+        SnackBar(
+            content: Text(AppLocalizations.localizeSystemMessage(
+                '${contact.name} removed from contacts.'))),
       );
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Failed to remove contact: $e')),
+        SnackBar(
+            content: Text(AppLocalizations.localizeSystemMessage(
+                'Failed to remove contact: $e'))),
       );
     }
   }
@@ -226,7 +239,7 @@ class _ContactsScreenState extends ConsumerState<ContactsScreen> {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
-                                  'Family & Friends',
+                                  AppLocalizations.tr('Family & Friends'),
                                   style: Theme.of(context)
                                       .textTheme
                                       .headlineMedium
@@ -234,7 +247,7 @@ class _ContactsScreenState extends ConsumerState<ContactsScreen> {
                                 ),
                                 const SizedBox(height: 4),
                                 Text(
-                                  'Save trusted recipients for 1-tap transfers & requests',
+                                  AppLocalizations.tr('Save trusted recipients for 1-tap transfers & requests'),
                                   style: Theme.of(context).textTheme.bodySmall,
                                 ),
                               ],
@@ -249,7 +262,7 @@ class _ContactsScreenState extends ConsumerState<ContactsScreen> {
                             ),
                             color: AppColors.secondarySurface,
                             onTap: _openAddContactSheet,
-                            child: const Row(
+                            child: Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
                                 Icon(
@@ -259,7 +272,7 @@ class _ContactsScreenState extends ConsumerState<ContactsScreen> {
                                 ),
                                 SizedBox(width: 6),
                                 Text(
-                                  'Add',
+                                  AppLocalizations.tr('Add'),
                                   style: TextStyle(
                                     color: AppColors.primaryDark,
                                     fontWeight: FontWeight.w700,
@@ -284,7 +297,7 @@ class _ContactsScreenState extends ConsumerState<ContactsScreen> {
                           controller: _searchController,
                           onChanged: _onSearchChanged,
                           decoration: InputDecoration(
-                            hintText: 'Search name, @SafiTag, email or phone',
+                            hintText: AppLocalizations.tr('Search name, @SafiTag, email or phone'),
                             border: InputBorder.none,
                             enabledBorder: InputBorder.none,
                             focusedBorder: InputBorder.none,
@@ -292,7 +305,7 @@ class _ContactsScreenState extends ConsumerState<ContactsScreen> {
                             filled: false,
                             contentPadding:
                                 const EdgeInsets.symmetric(vertical: 12),
-                            prefixIcon: const Icon(
+                            prefixIcon: Icon(
                               Icons.search_rounded,
                               color: AppColors.primary,
                             ),
@@ -321,7 +334,7 @@ class _ContactsScreenState extends ConsumerState<ContactsScreen> {
                             children: [
                               Row(
                                 children: [
-                                  const Icon(
+                                  Icon(
                                     Icons.travel_explore_rounded,
                                     size: 16,
                                     color: AppColors.primary,
@@ -331,7 +344,7 @@ class _ContactsScreenState extends ConsumerState<ContactsScreen> {
                                     _searchingDirectory
                                         ? 'Searching SafiPay directory...'
                                         : 'SafiPay Accounts (${_directoryMatches.length})',
-                                    style: const TextStyle(
+                                    style: TextStyle(
                                       fontSize: 12,
                                       fontWeight: FontWeight.w800,
                                       color: AppColors.primaryDark,
@@ -342,7 +355,8 @@ class _ContactsScreenState extends ConsumerState<ContactsScreen> {
                               if (_directoryMatches.isNotEmpty) ...[
                                 const SizedBox(height: 10),
                                 ..._directoryMatches.map((u) {
-                                  final tag = u['safipay_tag']?.toString() ?? '';
+                                  final tag =
+                                      u['safipay_tag']?.toString() ?? '';
                                   return _DirectoryUserRow(
                                     user: u,
                                     onSave: () => _quickSaveDirectoryUser(u),
@@ -364,7 +378,7 @@ class _ContactsScreenState extends ConsumerState<ContactsScreen> {
                         child: Row(
                           children: [
                             _CategoryChip(
-                              label: 'All',
+                              label: AppLocalizations.tr('All'),
                               value: 'ALL',
                               selected: _selectedCategory == 'ALL',
                               icon: Icons.people_alt_outlined,
@@ -373,7 +387,7 @@ class _ContactsScreenState extends ConsumerState<ContactsScreen> {
                             ),
                             const SizedBox(width: 8),
                             _CategoryChip(
-                              label: 'Favorites',
+                              label: AppLocalizations.tr('Favorites'),
                               value: 'FAVORITES',
                               selected: _selectedCategory == 'FAVORITES',
                               icon: Icons.star_rounded,
@@ -382,7 +396,7 @@ class _ContactsScreenState extends ConsumerState<ContactsScreen> {
                             ),
                             const SizedBox(width: 8),
                             _CategoryChip(
-                              label: 'Family',
+                              label: AppLocalizations.tr('Family'),
                               value: 'FAMILY',
                               selected: _selectedCategory == 'FAMILY',
                               icon: Icons.favorite_outline_rounded,
@@ -391,7 +405,7 @@ class _ContactsScreenState extends ConsumerState<ContactsScreen> {
                             ),
                             const SizedBox(width: 8),
                             _CategoryChip(
-                              label: 'Friends',
+                              label: AppLocalizations.tr('Friends'),
                               value: 'FRIEND',
                               selected: _selectedCategory == 'FRIEND',
                               icon: Icons.emoji_emotions_outlined,
@@ -400,7 +414,7 @@ class _ContactsScreenState extends ConsumerState<ContactsScreen> {
                             ),
                             const SizedBox(width: 8),
                             _CategoryChip(
-                              label: 'Business',
+                              label: AppLocalizations.tr('Business'),
                               value: 'BUSINESS',
                               selected: _selectedCategory == 'BUSINESS',
                               icon: Icons.business_center_outlined,
@@ -418,7 +432,7 @@ class _ContactsScreenState extends ConsumerState<ContactsScreen> {
 
               // Body List
               recipientsAsync.when(
-                loading: () => const SliverFillRemaining(
+                loading: () => SliverFillRemaining(
                   hasScrollBody: false,
                   child: Center(
                     child: CircularProgressIndicator(color: AppColors.primary),
@@ -430,14 +444,14 @@ class _ContactsScreenState extends ConsumerState<ContactsScreen> {
                     child: SafiClayContainer(
                       child: Column(
                         children: [
-                          const Icon(
+                          Icon(
                             Icons.cloud_off_rounded,
                             size: 42,
                             color: AppColors.textMuted,
                           ),
                           const SizedBox(height: 12),
-                          const Text(
-                            'Unable to load contacts',
+                          Text(
+                            AppLocalizations.tr('Unable to load contacts'),
                             style: TextStyle(fontWeight: FontWeight.w700),
                           ),
                           const SizedBox(height: 6),
@@ -448,7 +462,7 @@ class _ContactsScreenState extends ConsumerState<ContactsScreen> {
                           ),
                           const SizedBox(height: 16),
                           SafiClayButton(
-                            label: 'Retry',
+                            label: AppLocalizations.tr('Retry'),
                             onPressed: () => ref.invalidate(recipientsProvider),
                           ),
                         ],
@@ -477,7 +491,7 @@ class _ContactsScreenState extends ConsumerState<ContactsScreen> {
                                   shape: BoxShape.circle,
                                   boxShadow: AppShadows.claySurface,
                                 ),
-                                child: const Icon(
+                                child: Icon(
                                   Icons.diversity_1_rounded,
                                   size: 34,
                                   color: AppColors.primary,
@@ -485,7 +499,7 @@ class _ContactsScreenState extends ConsumerState<ContactsScreen> {
                               ),
                               const SizedBox(height: 18),
                               Text(
-                                'No Saved Contacts Yet',
+                                AppLocalizations.tr('No Saved Contacts Yet'),
                                 style: Theme.of(context)
                                     .textTheme
                                     .titleLarge
@@ -493,7 +507,7 @@ class _ContactsScreenState extends ConsumerState<ContactsScreen> {
                               ),
                               const SizedBox(height: 8),
                               Text(
-                                'Add family members, friends, or business partners with their @SafiTag so you never have to re-type details for future transfers.',
+                                AppLocalizations.tr('Add family members, friends, or business partners with their @SafiTag so you never have to re-type details for future transfers.'),
                                 textAlign: TextAlign.center,
                                 style: Theme.of(context)
                                     .textTheme
@@ -502,7 +516,7 @@ class _ContactsScreenState extends ConsumerState<ContactsScreen> {
                               ),
                               const SizedBox(height: 22),
                               SafiClayButton(
-                                label: 'Add First Contact',
+                                label: AppLocalizations.tr('Add First Contact'),
                                 icon: Icons.person_add_alt_1_rounded,
                                 onPressed: _openAddContactSheet,
                               ),
@@ -526,7 +540,7 @@ class _ContactsScreenState extends ConsumerState<ContactsScreen> {
                             _searchQuery.isEmpty &&
                             favorites.isNotEmpty) ...[
                           Text(
-                            'Quick Favorites',
+                            AppLocalizations.tr('Quick Favorites'),
                             style: Theme.of(context)
                                 .textTheme
                                 .titleMedium
@@ -554,11 +568,13 @@ class _ContactsScreenState extends ConsumerState<ContactsScreen> {
                           ),
                           const SizedBox(height: 20),
                         ],
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        Wrap(
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          alignment: WrapAlignment.spaceBetween,
                           children: [
                             Text(
-                              'Saved Recipients (${filtered.length})',
+                              AppLocalizations.localizeSystemMessage(
+                                  'Saved Recipients (${filtered.length})'),
                               style: Theme.of(context)
                                   .textTheme
                                   .titleMedium
@@ -574,7 +590,7 @@ class _ContactsScreenState extends ConsumerState<ContactsScreen> {
                                     _searchQuery = '';
                                   });
                                 },
-                                child: const Text('Clear Filter'),
+                                child: Text(AppLocalizations.tr('Clear Filter')),
                               ),
                           ],
                         ),
@@ -584,7 +600,7 @@ class _ContactsScreenState extends ConsumerState<ContactsScreen> {
                             padding: const EdgeInsets.all(24),
                             child: Column(
                               children: [
-                                const Icon(
+                                Icon(
                                   Icons.search_off_rounded,
                                   size: 36,
                                   color: AppColors.textMuted,
@@ -618,6 +634,24 @@ class _ContactsScreenState extends ConsumerState<ContactsScreen> {
                                       final target = _bestIdentifier(contact);
                                       context.push(
                                         '/receive?tag=${Uri.encodeComponent(target)}',
+                                      );
+                                    },
+                                    onDetails: () {
+                                      final target = _bestIdentifier(contact);
+                                      Navigator.of(context, rootNavigator: true)
+                                          .push(
+                                        MaterialPageRoute<void>(
+                                          builder: (_) =>
+                                              _ContactTransactionsPage(
+                                            contact: contact,
+                                            onSend: () => context.push(
+                                              '/transfers?tag=${Uri.encodeComponent(target)}',
+                                            ),
+                                            onRequest: () => context.push(
+                                              '/receive?tag=${Uri.encodeComponent(target)}',
+                                            ),
+                                          ),
+                                        ),
                                       );
                                     },
                                   ),
@@ -661,18 +695,14 @@ class _CategoryChip extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
         decoration: BoxDecoration(
           gradient: selected
-              ? const LinearGradient(
-                  colors: [Color(0xFF2EA08A), Color(0xFF1F7565)],
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                )
+              ? AppColors.primaryGradient
               : null,
           color: selected ? null : AppColors.surface,
           borderRadius: BorderRadius.circular(16),
           border: Border.all(
             color: selected
-                ? Colors.white.withValues(alpha: 0.35)
-                : Colors.white.withValues(alpha: 0.9),
+                ? AppColors.primary.withValues(alpha: 0.45)
+                : AppColors.border,
             width: 1.4,
           ),
           boxShadow:
@@ -684,13 +714,13 @@ class _CategoryChip extends StatelessWidget {
             Icon(
               icon,
               size: 16,
-              color: selected ? Colors.white : AppColors.primaryDark,
+              color: selected ? AppColors.onPrimary : AppColors.primaryDark,
             ),
             const SizedBox(width: 6),
             Text(
               label,
               style: TextStyle(
-                color: selected ? Colors.white : AppColors.textPrimary,
+                color: selected ? AppColors.onPrimary : AppColors.textPrimary,
                 fontWeight: FontWeight.w700,
                 fontSize: 13,
               ),
@@ -737,15 +767,15 @@ class _FavoriteQuickTile extends StatelessWidget {
                   backgroundColor: AppColors.secondarySurface,
                   child: Text(
                     _initials(contact.name),
-                    style: const TextStyle(
+                    style: TextStyle(
                       color: AppColors.primaryDark,
                       fontWeight: FontWeight.w800,
                       fontSize: 14,
                     ),
                   ),
                 ),
-                Positioned(
-                  right: -3,
+                PositionedDirectional(
+                  end: -3,
                   bottom: -2,
                   child: CircularCountryFlag(
                     isoCode: contact.country,
@@ -759,7 +789,7 @@ class _FavoriteQuickTile extends StatelessWidget {
               contact.name.split(' ').first,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
+              style: TextStyle(
                 fontWeight: FontWeight.w700,
                 fontSize: 12,
                 color: AppColors.textPrimary,
@@ -769,7 +799,7 @@ class _FavoriteQuickTile extends StatelessWidget {
               contact.safiTag != null ? '@${contact.safiTag}' : contact.type,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 10,
                 color: AppColors.primary,
                 fontWeight: FontWeight.w600,
@@ -788,6 +818,7 @@ class _ContactClayCard extends StatelessWidget {
   final VoidCallback onDelete;
   final VoidCallback onSend;
   final VoidCallback onRequest;
+  final VoidCallback onDetails;
 
   const _ContactClayCard({
     required this.contact,
@@ -795,6 +826,7 @@ class _ContactClayCard extends StatelessWidget {
     required this.onDelete,
     required this.onSend,
     required this.onRequest,
+    required this.onDetails,
   });
 
   String _initials(String name) {
@@ -856,7 +888,7 @@ class _ContactClayCard extends StatelessWidget {
                     child: Center(
                       child: Text(
                         _initials(contact.name),
-                        style: const TextStyle(
+                        style: TextStyle(
                           color: AppColors.primaryDark,
                           fontWeight: FontWeight.w800,
                           fontSize: 16,
@@ -864,8 +896,8 @@ class _ContactClayCard extends StatelessWidget {
                       ),
                     ),
                   ),
-                  Positioned(
-                    right: -2,
+                  PositionedDirectional(
+                    end: -2,
                     bottom: -2,
                     child: CircularCountryFlag(
                       isoCode: contact.country,
@@ -886,7 +918,7 @@ class _ContactClayCard extends StatelessWidget {
                             contact.name,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontWeight: FontWeight.w700,
                               fontSize: 15,
                               color: AppColors.textPrimary,
@@ -894,7 +926,7 @@ class _ContactClayCard extends StatelessWidget {
                           ),
                         ),
                         const SizedBox(width: 8),
-                        Container(
+                        Flexible(child: Container(
                           padding: const EdgeInsets.symmetric(
                             horizontal: 8,
                             vertical: 3,
@@ -911,7 +943,7 @@ class _ContactClayCard extends StatelessWidget {
                               color: _typeBadgeFg(contact.type),
                             ),
                           ),
-                        ),
+                        )),
                       ],
                     ),
                     const SizedBox(height: 4),
@@ -919,7 +951,7 @@ class _ContactClayCard extends StatelessWidget {
                       subtitle,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 13,
                         color: AppColors.textSecondary,
                         fontWeight: FontWeight.w500,
@@ -930,9 +962,9 @@ class _ContactClayCard extends StatelessWidget {
               ),
               IconButton(
                 onPressed: onToggleFavorite,
-                tooltip: contact.isFavorite
+                tooltip: AppLocalizations.tr(contact.isFavorite
                     ? 'Remove from favorites'
-                    : 'Add to favorites',
+                    : 'Add to favorites'),
                 icon: Icon(
                   contact.isFavorite
                       ? Icons.star_rounded
@@ -944,8 +976,8 @@ class _ContactClayCard extends StatelessWidget {
               ),
               IconButton(
                 onPressed: onDelete,
-                tooltip: 'Delete contact',
-                icon: const Icon(
+                tooltip: AppLocalizations.tr('Delete contact'),
+                icon: Icon(
                   Icons.delete_outline_rounded,
                   size: 20,
                   color: AppColors.textMuted,
@@ -956,74 +988,97 @@ class _ContactClayCard extends StatelessWidget {
           const SizedBox(height: 14),
           Row(
             children: [
-              Expanded(
-                child: GestureDetector(
-                  onTap: onSend,
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(vertical: 11),
-                    decoration: BoxDecoration(
-                      gradient: const LinearGradient(
-                        colors: [Color(0xFF2EA08A), Color(0xFF1F7565)],
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
+              Tooltip(
+                message: AppLocalizations.tr('Send'),
+                child: Material(
+                  color: Colors.transparent,
+                  shape: const CircleBorder(),
+                  child: InkWell(
+                    onTap: onSend,
+                    customBorder: const CircleBorder(),
+                    child: Ink(
+                      width: 46,
+                      height: 46,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        gradient: AppColors.primaryGradient,
+                        boxShadow: AppShadows.clayPrimaryButton,
                       ),
-                      borderRadius: BorderRadius.circular(14),
-                      boxShadow: AppShadows.clayPrimaryButton,
-                    ),
-                    child: const Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Icon(
-                          Icons.north_east_rounded,
-                          size: 16,
-                          color: Colors.white,
-                        ),
-                        SizedBox(width: 6),
-                        Text(
-                          'Send Money',
-                          style: TextStyle(
-                            color: Colors.white,
-                            fontWeight: FontWeight.w700,
-                            fontSize: 13,
-                          ),
-                        ),
-                      ],
+                      child: Icon(
+                        Icons.north_east_rounded,
+                        size: 20,
+                        color: AppColors.onPrimary,
+                      ),
                     ),
                   ),
                 ),
               ),
               const SizedBox(width: 10),
-              Expanded(
-                child: GestureDetector(
-                  onTap: onRequest,
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(vertical: 11),
-                    decoration: BoxDecoration(
-                      color: AppColors.secondarySurface,
-                      borderRadius: BorderRadius.circular(14),
-                      border: Border.all(
-                        color: Colors.white.withValues(alpha: 0.9),
-                        width: 1.2,
+              Tooltip(
+                message: AppLocalizations.tr('Receive'),
+                child: Material(
+                  color: Colors.transparent,
+                  shape: const CircleBorder(),
+                  child: InkWell(
+                    onTap: onRequest,
+                    customBorder: const CircleBorder(),
+                    child: Ink(
+                      width: 46,
+                      height: 46,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: AppColors.secondarySurface,
+                        border: Border.all(
+                          color: Colors.white.withValues(alpha: 0.9),
+                          width: 1.2,
+                        ),
+                      ),
+                      child: Icon(
+                        Icons.south_west_rounded,
+                        size: 20,
+                        color: AppColors.primaryDark,
                       ),
                     ),
-                    child: const Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Icon(
-                          Icons.south_west_rounded,
-                          size: 16,
-                          color: AppColors.primaryDark,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Material(
+                  color: Colors.transparent,
+                  borderRadius: BorderRadius.circular(16),
+                  child: InkWell(
+                    onTap: onDetails,
+                    borderRadius: BorderRadius.circular(16),
+                    child: Ink(
+                      height: 46,
+                      decoration: BoxDecoration(
+                        color: AppColors.secondarySurface,
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(
+                          color: AppColors.primary.withValues(alpha: 0.25),
+                          width: 1.2,
                         ),
-                        SizedBox(width: 6),
-                        Text(
-                          'Request',
-                          style: TextStyle(
+                      ),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(
+                            Icons.visibility_rounded,
+                            size: 19,
                             color: AppColors.primaryDark,
-                            fontWeight: FontWeight.w700,
-                            fontSize: 13,
                           ),
-                        ),
-                      ],
+                          SizedBox(width: 8),
+                          Text(
+                            AppLocalizations.tr('Details'),
+                            style: TextStyle(
+                              color: AppColors.primaryDark,
+                              fontWeight: FontWeight.w800,
+                              fontSize: 13.5,
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 ),
@@ -1099,13 +1154,20 @@ class _AddContactSheetState extends ConsumerState<_AddContactSheet> {
   }
 
   void _selectMatchedUser(Map<String, dynamic> result) {
-    final cIso = result['country_code']?.toString() ?? 'AF';
+    final rawPhone = result['phone']?.toString() ?? '';
+    final selectedCountry = WorldCountries.byPhoneNumber(rawPhone) ??
+        WorldCountries.byIso2(result['country_code']?.toString() ?? 'AF');
+    final dialDigits = selectedCountry.dialCode.replaceAll(RegExp(r'\D'), '');
+    final phoneDigits = rawPhone.replaceAll(RegExp(r'\D'), '');
+    final localPhone = phoneDigits.startsWith(dialDigits)
+        ? phoneDigits.substring(dialDigits.length)
+        : phoneDigits;
     setState(() {
       _nameController.text = result['full_name']?.toString() ?? '';
       _tagController.text = result['safipay_tag']?.toString() ?? '';
       _emailController.text = result['email']?.toString() ?? '';
-      _phoneController.text = result['phone']?.toString() ?? '';
-      _selectedCountry = WorldCountries.byIso2(cIso);
+      _phoneController.text = localPhone;
+      _selectedCountry = selectedCountry;
       _suggestions = const [];
       _lookupMessage = 'Selected SafiPay profile: @${result['safipay_tag']}';
     });
@@ -1121,7 +1183,8 @@ class _AddContactSheetState extends ConsumerState<_AddContactSheet> {
     });
 
     try {
-      final result = await ref.read(supabaseServiceProvider).lookupRecipient(query);
+      final result =
+          await ref.read(supabaseServiceProvider).lookupRecipient(query);
       if (!mounted) return;
       if (result == null) {
         final list = await ref.read(supabaseServiceProvider).searchUsers(query);
@@ -1149,10 +1212,11 @@ class _AddContactSheetState extends ConsumerState<_AddContactSheet> {
 
     setState(() => _saving = true);
     try {
-      var phone = _phoneController.text.trim();
-      if (phone.isNotEmpty && !phone.startsWith('+')) {
-        phone = '${_selectedCountry.dialCode}$phone';
-      }
+      var localPhone =
+          _phoneController.text.trim().replaceAll(RegExp(r'\D'), '');
+      final dialDigits =
+          _selectedCountry.dialCode.replaceAll(RegExp(r'\D'), '');
+      final phone = localPhone.isEmpty ? '' : '+$dialDigits$localPhone';
       await ref.read(supabaseServiceProvider).addRecipient(
             name: _nameController.text,
             type: _type,
@@ -1168,13 +1232,16 @@ class _AddContactSheetState extends ConsumerState<_AddContactSheet> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           backgroundColor: AppColors.success,
-          content: Text('${_nameController.text.trim()} saved to contacts.'),
+          content: Text(AppLocalizations.localizeSystemMessage(
+              '${_nameController.text.trim()} saved to contacts.')),
         ),
       );
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Could not save contact: ${AppException.readable(e)}')),
+        SnackBar(
+            content: Text(AppLocalizations.localizeSystemMessage(
+                'Could not save contact: ${AppException.readable(e)}'))),
       );
     } finally {
       if (mounted) setState(() => _saving = false);
@@ -1195,398 +1262,397 @@ class _AddContactSheetState extends ConsumerState<_AddContactSheet> {
           20,
           28 + MediaQuery.of(context).padding.bottom + bottomInset,
         ),
-        decoration: const BoxDecoration(
+        decoration: BoxDecoration(
           color: AppColors.background,
           borderRadius: BorderRadius.vertical(top: Radius.circular(30)),
         ),
         child: SingleChildScrollView(
           child: Form(
-          key: _formKey,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Center(
-                child: Container(
-                  width: 44,
-                  height: 5,
-                  decoration: BoxDecoration(
-                    color: AppColors.border,
-                    borderRadius: BorderRadius.circular(10),
+            key: _formKey,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Center(
+                  child: Container(
+                    width: 44,
+                    height: 5,
+                    decoration: BoxDecoration(
+                      color: AppColors.border,
+                      borderRadius: BorderRadius.circular(10),
+                    ),
                   ),
                 ),
-              ),
-              const SizedBox(height: 16),
-              Text(
-                'Add Family or Friend',
-                style: Theme.of(context).textTheme.headlineMedium,
-              ),
-              const SizedBox(height: 4),
-              Text(
-                'Quickly find a SafiPay user by @SafiTag or email, or enter contact details manually.',
-                style: Theme.of(context).textTheme.bodySmall,
-              ),
-              const SizedBox(height: 16),
+                const SizedBox(height: 16),
+                Text(
+                  AppLocalizations.tr('Add Family or Friend'),
+                  style: Theme.of(context).textTheme.headlineMedium,
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  AppLocalizations.tr('Quickly find a SafiPay user by @SafiTag or email, or enter contact details manually.'),
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+                const SizedBox(height: 16),
 
-              // Auto-Lookup Box with Live Profile Autocomplete List
-              SafiClayContainer(
-                radius: 22,
-                padding: const EdgeInsets.all(14),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Expanded(
-                          child: TextField(
-                            controller: _lookupController,
-                            onChanged: _onLookupChanged,
-                            decoration: const InputDecoration(
-                              hintText: 'Type name, @safi_tag or email...',
-                              prefixIcon: Icon(Icons.search_rounded, size: 19),
-                              isDense: true,
+                // Auto-Lookup Box with Live Profile Autocomplete List
+                SafiClayContainer(
+                  radius: 22,
+                  padding: const EdgeInsets.all(14),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Expanded(
+                            child: TextField(
+                              controller: _lookupController,
+                              onChanged: _onLookupChanged,
+                              decoration: InputDecoration(
+                                hintText: AppLocalizations.tr('Type name, @safi_tag or email...'),
+                                prefixIcon:
+                                    Icon(Icons.search_rounded, size: 19),
+                                isDense: true,
+                              ),
                             ),
                           ),
-                        ),
-                        const SizedBox(width: 10),
-                        SizedBox(
-                          height: 48,
-                          child: ElevatedButton(
-                            onPressed: _lookingUp ? null : _lookupUser,
-                            style: ElevatedButton.styleFrom(
-                              minimumSize: const Size(82, 48),
-                              padding:
-                                  const EdgeInsets.symmetric(horizontal: 14),
+                          const SizedBox(width: 10),
+                          SizedBox(
+                            height: 48,
+                            child: ElevatedButton(
+                              onPressed: _lookingUp ? null : _lookupUser,
+                              style: ElevatedButton.styleFrom(
+                                minimumSize: const Size(82, 48),
+                                padding:
+                                    const EdgeInsets.symmetric(horizontal: 14),
+                              ),
+                              child: _lookingUp
+                                  ? SizedBox(
+                                      width: 16,
+                                      height: 16,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2,
+                                        color: AppColors.onPrimary,
+                                      ),
+                                    )
+                                  : Text(AppLocalizations.tr('Find')),
                             ),
-                            child: _lookingUp
-                                ? const SizedBox(
-                                    width: 16,
-                                    height: 16,
-                                    child: CircularProgressIndicator(
-                                      strokeWidth: 2,
-                                      color: Colors.white,
+                          ),
+                        ],
+                      ),
+                      if (_suggestions.isNotEmpty) ...[
+                        const SizedBox(height: 10),
+                        Container(
+                          constraints: const BoxConstraints(maxHeight: 190),
+                          decoration: BoxDecoration(
+                            color: AppColors.secondarySurface,
+                            borderRadius: BorderRadius.circular(16),
+                            border: Border.all(color: AppColors.border),
+                          ),
+                          child: ListView.separated(
+                            shrinkWrap: true,
+                            itemCount: _suggestions.length,
+                            separatorBuilder: (_, __) =>
+                                const Divider(height: 1),
+                            itemBuilder: (_, idx) {
+                              final u = _suggestions[idx];
+                              final name = u['full_name']?.toString() ??
+                                  AppLocalizations.tr('User');
+                              final tag = u['safipay_tag']?.toString() ?? '';
+                              final iso = u['country_code']?.toString() ?? 'AF';
+                              final img = u['image_url']?.toString();
+                              return ListTile(
+                                dense: true,
+                                onTap: () => _selectMatchedUser(u),
+                                leading: Stack(
+                                  clipBehavior: Clip.none,
+                                  children: [
+                                    CircleAvatar(
+                                      radius: 18,
+                                      backgroundColor: AppColors.primary,
+                                      backgroundImage:
+                                          (img != null && img.isNotEmpty)
+                                              ? NetworkImage(img)
+                                              : null,
+                                      child: (img == null || img.isEmpty)
+                                          ? Text(
+                                              name.isNotEmpty
+                                                  ? name[0].toUpperCase()
+                                                  : 'S',
+                                              style: TextStyle(
+                                                color: AppColors.onPrimary,
+                                                fontWeight: FontWeight.w800,
+                                                fontSize: 13,
+                                              ),
+                                            )
+                                          : null,
                                     ),
-                                  )
-                                : const Text('Find'),
+                                    PositionedDirectional(
+                                      end: -3,
+                                      bottom: -2,
+                                      child: CircularCountryFlag(
+                                        isoCode: iso,
+                                        size: 14,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                title: Text(
+                                  name,
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.w700,
+                                    fontSize: 13,
+                                  ),
+                                ),
+                                subtitle: Text(
+                                  '@$tag${u['email'] != null ? ' • ${u['email']}' : ''}',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(fontSize: 11),
+                                ),
+                                trailing: Icon(
+                                  Icons.add_circle_outline_rounded,
+                                  color: AppColors.primary,
+                                  size: 20,
+                                ),
+                              );
+                            },
                           ),
                         ),
                       ],
-                    ),
-                    if (_suggestions.isNotEmpty) ...[
-                      const SizedBox(height: 10),
-                      Container(
-                        constraints: const BoxConstraints(maxHeight: 190),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFF3F7F5),
-                          borderRadius: BorderRadius.circular(16),
-                          border: Border.all(color: AppColors.border),
+                      if (_lookupMessage != null) ...[
+                        const SizedBox(height: 8),
+                        Text(
+                          _lookupMessage!,
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: _lookupMessage!.contains('Selected')
+                                ? AppColors.success
+                                : AppColors.textSecondary,
+                          ),
                         ),
-                        child: ListView.separated(
-                          shrinkWrap: true,
-                          itemCount: _suggestions.length,
-                          separatorBuilder: (_, __) => const Divider(height: 1),
-                          itemBuilder: (_, idx) {
-                            final u = _suggestions[idx];
-                            final name = u['full_name']?.toString() ?? 'User';
-                            final tag = u['safipay_tag']?.toString() ?? '';
-                            final iso = u['country_code']?.toString() ?? 'AF';
-                            final img = u['image_url']?.toString();
-                            return ListTile(
-                              dense: true,
-                              onTap: () => _selectMatchedUser(u),
-                              leading: Stack(
-                                clipBehavior: Clip.none,
-                                children: [
-                                  CircleAvatar(
-                                    radius: 18,
-                                    backgroundColor: AppColors.primary,
-                                    backgroundImage: (img != null && img.isNotEmpty)
-                                        ? NetworkImage(img)
-                                        : null,
-                                    child: (img == null || img.isEmpty)
-                                        ? Text(
-                                            name.isNotEmpty
-                                                ? name[0].toUpperCase()
-                                                : 'S',
-                                            style: const TextStyle(
-                                              color: Colors.white,
-                                              fontWeight: FontWeight.w800,
-                                              fontSize: 13,
-                                            ),
-                                          )
-                                        : null,
-                                  ),
-                                  Positioned(
-                                    right: -3,
-                                    bottom: -2,
-                                    child: CircularCountryFlag(
-                                      isoCode: iso,
-                                      size: 14,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                              title: Text(
-                                name,
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.w700,
-                                  fontSize: 13,
-                                ),
-                              ),
-                              subtitle: Text(
-                                '@$tag${u['email'] != null ? ' • ${u['email']}' : ''}',
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(fontSize: 11),
-                              ),
-                              trailing: const Icon(
-                                Icons.add_circle_outline_rounded,
-                                color: AppColors.primary,
-                                size: 20,
-                              ),
-                            );
-                          },
-                        ),
-                      ),
+                      ],
                     ],
-                    if (_lookupMessage != null) ...[
-                      const SizedBox(height: 8),
-                      Text(
-                        _lookupMessage!,
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                          color: _lookupMessage!.contains('Selected')
-                              ? AppColors.success
-                              : AppColors.textSecondary,
-                        ),
-                      ),
-                    ],
-                  ],
+                  ),
                 ),
-              ),
-              const SizedBox(height: 16),
+                const SizedBox(height: 16),
 
-              // Relationship Type (Claymorphic high-contrast pills)
-              Text(
-                'Relationship',
-                style: Theme.of(context)
-                    .textTheme
-                    .labelLarge
-                    ?.copyWith(fontWeight: FontWeight.w700),
-              ),
-              const SizedBox(height: 10),
-              Wrap(
-                spacing: 10,
-                runSpacing: 10,
-                children: const [
-                  ('FAMILY', 'Family', Icons.favorite_outline_rounded),
-                  ('FRIEND', 'Friend', Icons.emoji_emotions_outlined),
-                  ('BUSINESS', 'Business', Icons.business_center_outlined),
-                  ('SAFIPAY', 'SafiPay User', Icons.verified_user_outlined),
-                ].map((item) {
-                  final val = item.$1;
-                  final label = item.$2;
-                  final icon = item.$3;
-                  final selected = _type == val;
-                  return GestureDetector(
-                    onTap: () => setState(() => _type = val),
-                    child: AnimatedContainer(
-                      duration: const Duration(milliseconds: 170),
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 14,
-                        vertical: 10,
-                      ),
-                      decoration: BoxDecoration(
-                        gradient: selected
-                            ? const LinearGradient(
-                                colors: [
-                                  Color(0xFF2EA08A),
-                                  Color(0xFF173C37),
-                                ],
-                                begin: Alignment.topLeft,
-                                end: Alignment.bottomRight,
-                              )
-                            : null,
-                        color: selected ? null : AppColors.surface,
-                        borderRadius: BorderRadius.circular(16),
-                        border: Border.all(
-                          color: selected
-                              ? Colors.white.withValues(alpha: 0.35)
-                              : AppColors.border,
-                          width: 1.4,
+                // Relationship Type (Claymorphic high-contrast pills)
+                Text(
+                  AppLocalizations.tr('Relationship'),
+                  style: Theme.of(context)
+                      .textTheme
+                      .labelLarge
+                      ?.copyWith(fontWeight: FontWeight.w700),
+                ),
+                const SizedBox(height: 10),
+                Wrap(
+                  spacing: 10,
+                  runSpacing: 10,
+                  children: const [
+                    ('FAMILY', 'Family', Icons.favorite_outline_rounded),
+                    ('FRIEND', 'Friend', Icons.emoji_emotions_outlined),
+                    ('BUSINESS', 'Business', Icons.business_center_outlined),
+                    ('SAFIPAY', 'SafiPay User', Icons.verified_user_outlined),
+                  ].map((item) {
+                    final val = item.$1;
+                    final label = item.$2;
+                    final icon = item.$3;
+                    final selected = _type == val;
+                    return GestureDetector(
+                      onTap: () => setState(() => _type = val),
+                      child: AnimatedContainer(
+                        duration: const Duration(milliseconds: 170),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 10,
                         ),
-                        boxShadow: selected
-                            ? AppShadows.clayPrimaryButton
-                            : AppShadows.claySurface,
+                        decoration: BoxDecoration(
+                          gradient: selected
+                              ? AppColors.primaryGradient
+                              : null,
+                          color: selected ? null : AppColors.surface,
+                          borderRadius: BorderRadius.circular(16),
+                          border: Border.all(
+                            color: selected
+                                ? AppColors.primary.withValues(alpha: 0.45)
+                                : AppColors.border,
+                            width: 1.4,
+                          ),
+                          boxShadow: selected
+                              ? AppShadows.clayPrimaryButton
+                              : AppShadows.claySurface,
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              icon,
+                              size: 16,
+                              color: selected
+                                  ? AppColors.onPrimary
+                                  : AppColors.primary,
+                            ),
+                            const SizedBox(width: 7),
+                            Text(
+                              label,
+                              style: TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w700,
+                                color: selected
+                                    ? AppColors.onPrimary
+                                    : AppColors.textPrimary,
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
+                    );
+                  }).toList(),
+                ),
+                const SizedBox(height: 14),
+
+                TextFormField(
+                  controller: _nameController,
+                  decoration: InputDecoration(
+                    labelText: AppLocalizations.tr('Full Name *'),
+                    hintText: AppLocalizations.tr('e.g. Ahmad Safi'),
+                  ),
+                  validator: (v) => (v == null || v.trim().isEmpty)
+                      ? AppLocalizations.tr('Please enter a contact name')
+                      : null,
+                ),
+                const SizedBox(height: 12),
+
+                TextFormField(
+                  controller: _tagController,
+                  decoration: InputDecoration(
+                    labelText: AppLocalizations.tr('@SafiTag (Recommended)'),
+                    hintText: 'ahmad_safi',
+                    prefixText: '@',
+                  ),
+                ),
+                const SizedBox(height: 12),
+
+                TextFormField(
+                  controller: _emailController,
+                  keyboardType: TextInputType.emailAddress,
+                  decoration: InputDecoration(
+                    labelText: AppLocalizations.tr('Email Address'),
+                    hintText: 'name@example.com',
+                  ),
+                ),
+                const SizedBox(height: 12),
+
+                // Country Selector (Shows SVG Flag + Full Country Name + Dial Code)
+                GestureDetector(
+                  onTap: () async {
+                    final picked = await showCountryPickerSheet(
+                      context: context,
+                      title: AppLocalizations.tr('Select Country & Dial Code'),
+                      selectedIso2: _selectedCountry.iso2,
+                      showDialCode: true,
+                    );
+                    if (picked != null && mounted) {
+                      setState(() => _selectedCountry = picked);
+                    }
+                  },
+                  child: SafiClayContainer(
+                    radius: 18,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 12,
+                    ),
+                    child: Row(
+                      children: [
+                        CircularCountryFlag(
+                          isoCode: _selectedCountry.iso2,
+                          size: 26,
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            '${_selectedCountry.name} (${_selectedCountry.dialCode})',
+                            style: const TextStyle(
+                              fontWeight: FontWeight.w700,
+                              fontSize: 13.5,
+                            ),
+                          ),
+                        ),
+                        const Icon(Icons.expand_more_rounded, size: 20),
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 12),
+
+                Row(
+                  children: [
+                    SafiClayContainer(
+                      radius: 16,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 14,
+                      ),
+                      color: AppColors.secondarySurface,
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Icon(
-                            icon,
-                            size: 16,
-                            color: selected ? Colors.white : AppColors.primary,
+                          CircularCountryFlag(
+                            isoCode: _selectedCountry.iso2,
+                            size: 20,
                           ),
-                          const SizedBox(width: 7),
+                          const SizedBox(width: 6),
                           Text(
-                            label,
+                            _selectedCountry.dialCode,
                             style: TextStyle(
+                              fontWeight: FontWeight.w800,
                               fontSize: 13,
-                              fontWeight: FontWeight.w700,
-                              color: selected
-                                  ? Colors.white
-                                  : AppColors.textPrimary,
+                              color: AppColors.primaryDark,
                             ),
                           ),
                         ],
                       ),
                     ),
-                  );
-                }).toList(),
-              ),
-              const SizedBox(height: 14),
-
-              TextFormField(
-                controller: _nameController,
-                decoration: const InputDecoration(
-                  labelText: 'Full Name *',
-                  hintText: 'e.g. Ahmad Safi',
-                ),
-                validator: (v) => (v == null || v.trim().isEmpty)
-                    ? 'Please enter a contact name'
-                    : null,
-              ),
-              const SizedBox(height: 12),
-
-              TextFormField(
-                controller: _tagController,
-                decoration: const InputDecoration(
-                  labelText: '@SafiTag (Recommended)',
-                  hintText: 'ahmad_safi',
-                  prefixText: '@',
-                ),
-              ),
-              const SizedBox(height: 12),
-
-              TextFormField(
-                controller: _emailController,
-                keyboardType: TextInputType.emailAddress,
-                decoration: const InputDecoration(
-                  labelText: 'Email Address',
-                  hintText: 'name@example.com',
-                ),
-              ),
-              const SizedBox(height: 12),
-
-              // Country Selector (Shows SVG Flag + Full Country Name + Dial Code)
-              GestureDetector(
-                onTap: () async {
-                  final picked = await showCountryPickerSheet(
-                    context: context,
-                    title: 'Select Country & Dial Code',
-                    selectedIso2: _selectedCountry.iso2,
-                    showDialCode: true,
-                  );
-                  if (picked != null && mounted) {
-                    setState(() => _selectedCountry = picked);
-                  }
-                },
-                child: SafiClayContainer(
-                  radius: 18,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 14,
-                    vertical: 12,
-                  ),
-                  child: Row(
-                    children: [
-                      CircularCountryFlag(
-                        isoCode: _selectedCountry.iso2,
-                        size: 26,
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Text(
-                          '${_selectedCountry.name} (${_selectedCountry.dialCode})',
-                          style: const TextStyle(
-                            fontWeight: FontWeight.w700,
-                            fontSize: 13.5,
-                          ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: TextFormField(
+                        controller: _phoneController,
+                        keyboardType: TextInputType.phone,
+                        decoration: InputDecoration(
+                          labelText: AppLocalizations.tr('Phone Number (Optional)'),
+                          hintText: '700 000 000',
                         ),
                       ),
-                      const Icon(Icons.expand_more_rounded, size: 20),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
-              ),
-              const SizedBox(height: 12),
+                const SizedBox(height: 10),
 
-              Row(
-                children: [
-                  SafiClayContainer(
-                    radius: 16,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 14,
-                    ),
-                    color: AppColors.secondarySurface,
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        CircularCountryFlag(
-                          isoCode: _selectedCountry.iso2,
-                          size: 20,
-                        ),
-                        const SizedBox(width: 6),
-                        Text(
-                          _selectedCountry.dialCode,
-                          style: const TextStyle(
-                            fontWeight: FontWeight.w800,
-                            fontSize: 13,
-                            color: AppColors.primaryDark,
-                          ),
-                        ),
-                      ],
-                    ),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  value: _isFavorite,
+                  activeThumbColor: AppColors.primary,
+                  title: Text(
+                    AppLocalizations.tr('Pin to Quick Favorites'),
+                    style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
                   ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: TextFormField(
-                      controller: _phoneController,
-                      keyboardType: TextInputType.phone,
-                      decoration: InputDecoration(
-                        labelText: 'Phone Number (Optional)',
-                        hintText: '${_selectedCountry.dialCode} 700 000 000',
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 10),
-
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                value: _isFavorite,
-                activeThumbColor: AppColors.primary,
-                title: const Text(
-                  'Pin to Quick Favorites',
-                  style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
+                  onChanged: (v) => setState(() => _isFavorite = v),
                 ),
-                onChanged: (v) => setState(() => _isFavorite = v),
-              ),
-              const SizedBox(height: 14),
+                const SizedBox(height: 14),
 
-              SafiClayButton(
-                label: 'Save Contact',
-                icon: Icons.check_circle_outline_rounded,
-                isLoading: _saving,
-                onPressed: _save,
-              ),
-            ],
+                SafiClayButton(
+                  label: AppLocalizations.tr('Save Contact'),
+                  icon: Icons.check_circle_outline_rounded,
+                  isLoading: _saving,
+                  onPressed: _save,
+                ),
+              ],
+            ),
           ),
         ),
       ),
-    ),
     );
   }
 }
@@ -1604,7 +1670,8 @@ class _DirectoryUserRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final name = user['full_name']?.toString() ?? 'SafiPay User';
+    final name =
+        user['full_name']?.toString() ?? AppLocalizations.tr('SafiPay User');
     final tag = user['safipay_tag']?.toString() ?? '';
     final iso = user['country_code']?.toString() ?? 'AF';
     final img = user['image_url']?.toString();
@@ -1618,21 +1685,21 @@ class _DirectoryUserRow extends StatelessWidget {
             children: [
               CircleAvatar(
                 radius: 19,
-                backgroundColor: AppColors.primaryDark,
+                backgroundColor: AppColors.primary,
                 backgroundImage:
                     (img != null && img.isNotEmpty) ? NetworkImage(img) : null,
                 child: (img == null || img.isEmpty)
                     ? Text(
                         name.isNotEmpty ? name[0].toUpperCase() : 'S',
-                        style: const TextStyle(
-                          color: Colors.white,
+                        style: TextStyle(
+                          color: AppColors.onPrimary,
                           fontWeight: FontWeight.w800,
                         ),
                       )
                     : null,
               ),
-              Positioned(
-                right: -3,
+              PositionedDirectional(
+                end: -3,
                 bottom: -2,
                 child: CircularCountryFlag(isoCode: iso, size: 15),
               ),
@@ -1654,7 +1721,7 @@ class _DirectoryUserRow extends StatelessWidget {
                 ),
                 Text(
                   '@$tag',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 11.5,
                     color: AppColors.primary,
                     fontWeight: FontWeight.w600,
@@ -1665,7 +1732,7 @@ class _DirectoryUserRow extends StatelessWidget {
           ),
           TextButton(
             onPressed: onSave,
-            child: const Text('Save'),
+            child: Text(AppLocalizations.tr('Save')),
           ),
           GestureDetector(
             onTap: onSend,
@@ -1675,10 +1742,10 @@ class _DirectoryUserRow extends StatelessWidget {
                 color: AppColors.primary,
                 borderRadius: BorderRadius.circular(10),
               ),
-              child: const Text(
-                'Send',
+              child: Text(
+                AppLocalizations.tr('Send'),
                 style: TextStyle(
-                  color: Colors.white,
+                  color: AppColors.onPrimary,
                   fontWeight: FontWeight.w700,
                   fontSize: 11.5,
                 ),
@@ -1686,6 +1753,311 @@ class _DirectoryUserRow extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _ContactTransactionsPage extends ConsumerWidget {
+  final RecipientModel contact;
+  final VoidCallback onSend;
+  final VoidCallback onRequest;
+
+  const _ContactTransactionsPage({
+    required this.contact,
+    required this.onSend,
+    required this.onRequest,
+  });
+
+  bool _matchesContact(TransactionModel tx) {
+    final hay = [
+      tx.title,
+      tx.referenceId,
+      tx.category,
+    ].join(' ').toLowerCase();
+    final needles = <String>[
+      contact.name,
+      if (contact.safiTag != null && contact.safiTag!.isNotEmpty)
+        contact.safiTag!,
+      if (contact.email != null && contact.email!.isNotEmpty) contact.email!,
+      if (contact.phone != null && contact.phone!.isNotEmpty) contact.phone!,
+    ];
+    return needles.any((n) {
+      final t = n.trim().toLowerCase();
+      return t.length >= 2 && hay.contains(t);
+    });
+  }
+
+  String _initials(String name) {
+    final parts = name.trim().split(RegExp(r'\s+'));
+    if (parts.isEmpty || parts.first.isEmpty) return 'SP';
+    if (parts.length == 1) return parts.first[0].toUpperCase();
+    return '${parts.first[0]}${parts.last[0]}'.toUpperCase();
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final txAsync = ref.watch(transactionsProvider);
+    final all = txAsync.valueOrNull ?? const <TransactionModel>[];
+    final matched = all.where(_matchesContact).toList();
+    final subtitle = contact.safiTag != null && contact.safiTag!.isNotEmpty
+        ? '@${contact.safiTag}'
+        : (contact.email ?? contact.phone ?? 'SafiPay Contact');
+
+    return Scaffold(
+      backgroundColor: AppColors.background,
+      appBar: AppBar(
+        backgroundColor: AppColors.background,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 20),
+          onPressed: () => Navigator.of(context).pop(),
+        ),
+        title: Text(
+          AppLocalizations.tr('Contact Details'),
+          style: TextStyle(fontWeight: FontWeight.w800, fontSize: 18),
+        ),
+        centerTitle: true,
+      ),
+      body: SafeArea(
+        top: false,
+        child: ListView(
+          padding: EdgeInsets.fromLTRB(
+            18,
+            10,
+            18,
+            MediaQuery.viewPaddingOf(context).bottom + 24,
+          ),
+          children: [
+            Container(
+              padding: const EdgeInsets.all(20),
+              decoration: BoxDecoration(
+                gradient: AppColors.primaryGradient,
+                borderRadius: BorderRadius.circular(24),
+                boxShadow: AppShadows.claySurface,
+              ),
+              child: Column(
+                children: [
+                  Container(
+                    width: 68,
+                    height: 68,
+                    decoration: BoxDecoration(
+                      color: AppColors.onPrimary.withValues(alpha: 0.16),
+                      shape: BoxShape.circle,
+                      border: Border.all(
+                        color: AppColors.onPrimary.withValues(alpha: 0.35),
+                        width: 2,
+                      ),
+                    ),
+                    alignment: Alignment.center,
+                    child: Text(
+                      _initials(contact.name),
+                      style: TextStyle(
+                        color: AppColors.onPrimary,
+                        fontSize: 24,
+                        fontWeight: FontWeight.w900,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  Text(
+                    contact.name,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      color: AppColors.onPrimary,
+                      fontSize: 20,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    subtitle,
+                    style: TextStyle(
+                      color: AppColors.onPrimary.withValues(alpha: 0.78),
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  if (contact.email != null &&
+                      contact.email!.isNotEmpty &&
+                      subtitle != contact.email) ...[
+                    const SizedBox(height: 4),
+                    Text(
+                      contact.email!,
+                      style: TextStyle(
+                        color: AppColors.onPrimary.withValues(alpha: 0.78),
+                        fontSize: 12,
+                      ),
+                    ),
+                  ],
+                  const SizedBox(height: 16),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: FilledButton.icon(
+                          style: FilledButton.styleFrom(
+                            backgroundColor: AppColors.surface,
+                            foregroundColor: AppColors.primaryDark,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(14),
+                            ),
+                            padding: const EdgeInsets.symmetric(vertical: 12),
+                          ),
+                          onPressed: () {
+                            Navigator.of(context).pop();
+                            onSend();
+                          },
+                          icon: const Icon(Icons.north_east_rounded, size: 18),
+                          label: Text(
+                            AppLocalizations.tr('Send'),
+                            style: const TextStyle(fontWeight: FontWeight.w800),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: AppColors.onPrimary,
+                            side: BorderSide(
+                              color: AppColors.onPrimary.withValues(alpha: 0.45),
+                            ),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(14),
+                            ),
+                            padding: const EdgeInsets.symmetric(vertical: 12),
+                          ),
+                          onPressed: () {
+                            Navigator.of(context).pop();
+                            onRequest();
+                          },
+                          icon: const Icon(Icons.south_west_rounded, size: 18),
+                          label: Text(
+                            AppLocalizations.tr('Receive'),
+                            style: TextStyle(fontWeight: FontWeight.w800),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 20),
+            Text(
+              AppLocalizations.localizeSystemMessage(
+                  'Transactions with ${contact.name} (${matched.length})'),
+              style: TextStyle(
+                fontSize: 15,
+                fontWeight: FontWeight.w800,
+                color: AppColors.textPrimary,
+              ),
+            ),
+            const SizedBox(height: 10),
+            if (txAsync.isLoading)
+              const Padding(
+                padding: EdgeInsets.all(24),
+                child: Center(child: CircularProgressIndicator()),
+              )
+            else if (matched.isEmpty)
+              SafiClayContainer(
+                radius: 20,
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  children: [
+                    Icon(
+                      Icons.receipt_long_rounded,
+                      size: 36,
+                      color: AppColors.textMuted,
+                    ),
+                    const SizedBox(height: 10),
+                    Text(
+                      AppLocalizations.localizeSystemMessage(
+                          'No transactions yet with ${contact.name}'),
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.textPrimary,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      AppLocalizations.tr('Transfers, payment requests, and activity with this contact will appear here.'),
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                  ],
+                ),
+              )
+            else
+              for (final tx in matched) ...[
+                SafiClayContainer(
+                  radius: 20,
+                  padding: const EdgeInsets.all(14),
+                  onTap: () => Navigator.of(context, rootNavigator: true).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => TransactionDetailScreen(tx: tx),
+                    ),
+                  ),
+                  child: Row(
+                    children: [
+                      MerchantLogoAvatar(
+                        merchantName: tx.title,
+                        size: 44,
+                        radius: 13,
+                        isSystem: MerchantLogoAvatar.isSystemTransaction(
+                          title: tx.title,
+                          category: tx.category,
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              tx.title,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w700,
+                                fontSize: 14,
+                              ),
+                            ),
+                            const SizedBox(height: 3),
+                            Text(
+                              '${AppFormatters.shortDate(tx.createdAt)} • ${tx.status}',
+                              style: TextStyle(
+                                fontSize: 11.5,
+                                color: AppColors.textSecondary,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Text(
+                        '${tx.isCredit ? '+' : '-'}${AppFormatters.usd(tx.amountUsd)}',
+                        style: TextStyle(
+                          fontWeight: FontWeight.w800,
+                          fontSize: 14,
+                          color: tx.isCredit
+                              ? AppColors.success
+                              : AppColors.textPrimary,
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 10),
+              ],
+          ],
+        ),
       ),
     );
   }

@@ -1,0 +1,43 @@
+{
+  "$schema": "http://adaptivecards.io/schemas/adaptive-card.json",
+  "type": "AdaptiveCard",
+  "version": "1.5",
+  "body": [
+    {
+      "type": "TextBlock",
+      "text": "SafiPay",
+      "weight": "Bolder",
+      "size": "Large"
+    },
+    {
+      "type": "TextBlock",
+      "text": "Wallet access",
+      "weight": "Bolder",
+      "size": "Medium",
+      "wrap": true
+    },
+    {
+      "type": "TextBlock",
+      "text": "Open SafiPay to view your account securely.",
+      "wrap": true
+    },
+    {
+      "type": "TextBlock",
+      "text": "Account details stay inside SafiPay.",
+      "isSubtle": true,
+      "wrap": true
+    }
+  ],
+  "actions": [
+    {
+      "type": "Action.OpenUrl",
+      "title": "Open wallet",
+      "url": "https://web.safipay.net/#/wallet"
+    },
+    {
+      "type": "Action.OpenUrl",
+      "title": "View activity",
+      "url": "https://web.safipay.net/#/activity"
+    }
+  ]
+}

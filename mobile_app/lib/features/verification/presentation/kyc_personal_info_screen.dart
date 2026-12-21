@@ -6,7 +6,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:intl/intl.dart';
 import '../../../app/theme/app_theme.dart';
 import '../../../core/validators/app_validators.dart';
 import '../../../shared/models/country_data.dart';
@@ -15,6 +14,7 @@ import '../../../shared/widgets/country_picker.dart';
 import '../../../shared/widgets/safipay_components.dart';
 import '../../../shared/widgets/safipay_illustrations.dart';
 
+import '../../../app/localization/app_localizations.dart';
 class KycPersonalInfoScreen extends ConsumerStatefulWidget {
   const KycPersonalInfoScreen({super.key});
 
@@ -81,7 +81,9 @@ class _KycPersonalInfoScreenState extends ConsumerState<KycPersonalInfoScreen> {
     _addressCtrl = TextEditingController(
       text: draft.streetAddress.isNotEmpty
           ? draft.streetAddress
-          : (profile?.residentialAddress ?? ''),
+          : (profile?.residentialAddressJson?['street']?.toString() ??
+              profile?.residentialAddress ??
+              ''),
     );
 
     final nat = (profile?.nationality?.isNotEmpty == true)
@@ -99,19 +101,6 @@ class _KycPersonalInfoScreenState extends ConsumerState<KycPersonalInfoScreen> {
     _incomeRange = _incomeBrackets.contains(draft.incomeRange)
         ? draft.incomeRange
         : _incomeBrackets[1];
-  }
-
-  Future<void> _pickDob() async {
-    final now = DateTime.now();
-    final picked = await showDatePicker(
-      context: context,
-      initialDate: DateTime(now.year - 25, 1, 1),
-      firstDate: DateTime(1920),
-      lastDate: DateTime(now.year - 18, now.month, now.day),
-    );
-    if (picked != null && mounted) {
-      _dobCtrl.text = DateFormat('yyyy-MM-dd').format(picked);
-    }
   }
 
   void _next() {
@@ -142,6 +131,14 @@ class _KycPersonalInfoScreenState extends ConsumerState<KycPersonalInfoScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final signupProfile = ref.watch(userProfileProvider).valueOrNull;
+    ref.listen(userProfileProvider, (previous, next) {
+      final profile = next.valueOrNull;
+      if (profile == null) return;
+      if (_firstCtrl.text.isEmpty) _firstCtrl.text = profile.firstName ?? '';
+      if (_lastCtrl.text.isEmpty) _lastCtrl.text = profile.lastName ?? '';
+      if (_dobCtrl.text.isEmpty) _dobCtrl.text = profile.dateOfBirth ?? '';
+    });
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
@@ -149,7 +146,7 @@ class _KycPersonalInfoScreenState extends ConsumerState<KycPersonalInfoScreen> {
           icon: const Icon(Icons.arrow_back_rounded),
           onPressed: () => context.go('/kyc/introduction'),
         ),
-        title: const Text('Personal Information'),
+        title: Text(AppLocalizations.tr('Personal Information')),
       ),
       body: DedicatedLightSceneBackground(
         tintColor: AppColors.softBlueSurface,
@@ -161,7 +158,7 @@ class _KycPersonalInfoScreenState extends ConsumerState<KycPersonalInfoScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  const LinearProgressIndicator(
+                  LinearProgressIndicator(
                     value: 0.25,
                     minHeight: 6,
                     backgroundColor: AppColors.border,
@@ -169,8 +166,8 @@ class _KycPersonalInfoScreenState extends ConsumerState<KycPersonalInfoScreen> {
                     borderRadius: BorderRadius.all(Radius.circular(4)),
                   ),
                   const SizedBox(height: 20),
-                  const Text(
-                    'Step 1 of 4 • Full Legal Profile',
+                  Text(
+                    AppLocalizations.tr('Step 1 of 4 • Full Legal Profile'),
                     style: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w800,
@@ -178,13 +175,13 @@ class _KycPersonalInfoScreenState extends ConsumerState<KycPersonalInfoScreen> {
                     ),
                   ),
                   const SizedBox(height: 6),
-                  const Text(
-                    'Identity & Financial Profile',
+                  Text(
+                    AppLocalizations.tr('Identity & Financial Profile'),
                     style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
                   ),
                   const SizedBox(height: 6),
-                  const Text(
-                    'Provide your complete legal identity, occupation, and residence details as required by banking compliance.',
+                  Text(
+                    AppLocalizations.tr('Provide your complete legal identity, occupation, and residence details as required by banking compliance.'),
                     style: TextStyle(
                       fontSize: 13,
                       color: AppColors.textSecondary,
@@ -192,7 +189,6 @@ class _KycPersonalInfoScreenState extends ConsumerState<KycPersonalInfoScreen> {
                     ),
                   ),
                   const SizedBox(height: 20),
-
                   SafiClayContainer(
                     radius: 26,
                     child: Column(
@@ -200,22 +196,25 @@ class _KycPersonalInfoScreenState extends ConsumerState<KycPersonalInfoScreen> {
                       children: [
                         TextFormField(
                           controller: _firstCtrl,
+                          readOnly:
+                              signupProfile?.firstName?.isNotEmpty == true,
                           textCapitalization: TextCapitalization.words,
-                          validator: (v) =>
-                              AppValidators.requiredField(v, label: 'Legal first name'),
-                          decoration: const InputDecoration(
-                            labelText: 'Legal First Name *',
+                          validator: (v) => AppValidators.requiredField(v,
+                              label: AppLocalizations.tr('Legal first name')),
+                          decoration: InputDecoration(
+                            labelText: AppLocalizations.tr('Legal First Name *'),
                             prefixIcon: Icon(Icons.person_outline_rounded),
                           ),
                         ),
                         const SizedBox(height: 14),
                         TextFormField(
                           controller: _lastCtrl,
+                          readOnly: signupProfile?.lastName?.isNotEmpty == true,
                           textCapitalization: TextCapitalization.words,
-                          validator: (v) =>
-                              AppValidators.requiredField(v, label: 'Legal last name'),
-                          decoration: const InputDecoration(
-                            labelText: 'Legal Last Name *',
+                          validator: (v) => AppValidators.requiredField(v,
+                              label: AppLocalizations.tr('Legal last name')),
+                          decoration: InputDecoration(
+                            labelText: AppLocalizations.tr('Legal Last Name *'),
                             prefixIcon: Icon(Icons.badge_outlined),
                           ),
                         ),
@@ -223,11 +222,11 @@ class _KycPersonalInfoScreenState extends ConsumerState<KycPersonalInfoScreen> {
                         TextFormField(
                           controller: _dobCtrl,
                           readOnly: true,
-                          onTap: _pickDob,
-                          validator: (v) =>
-                              AppValidators.requiredField(v, label: 'Date of birth'),
-                          decoration: const InputDecoration(
-                            labelText: 'Date of Birth (YYYY-MM-DD) *',
+                          validator: (v) => AppValidators.requiredField(v,
+                              label: AppLocalizations.tr('Date of birth')),
+                          decoration: InputDecoration(
+                            labelText: AppLocalizations.tr('Date of Birth (YYYY-MM-DD) *'),
+                            helperText: AppLocalizations.tr('Imported from sign-up details'),
                             hintText: '1995-05-14',
                             prefixIcon: Icon(Icons.cake_outlined),
                             suffixIcon: Icon(Icons.calendar_month_rounded),
@@ -240,7 +239,7 @@ class _KycPersonalInfoScreenState extends ConsumerState<KycPersonalInfoScreen> {
                           onTap: () async {
                             final picked = await showCountryPickerSheet(
                               context: context,
-                              title: 'Select Nationality',
+                              title: AppLocalizations.tr('Select Nationality'),
                               selectedIso2: _nationalityIso,
                             );
                             if (picked != null && mounted) {
@@ -251,8 +250,8 @@ class _KycPersonalInfoScreenState extends ConsumerState<KycPersonalInfoScreen> {
                             }
                           },
                           child: InputDecorator(
-                            decoration: const InputDecoration(
-                              labelText: 'Nationality *',
+                            decoration: InputDecoration(
+                              labelText: AppLocalizations.tr('Nationality *'),
                             ),
                             child: Row(
                               children: [
@@ -281,7 +280,7 @@ class _KycPersonalInfoScreenState extends ConsumerState<KycPersonalInfoScreen> {
                           onTap: () async {
                             final picked = await showCountryPickerSheet(
                               context: context,
-                              title: 'Country of Residence',
+                              title: AppLocalizations.tr('Country of Residence'),
                               selectedIso2: _residenceIso,
                             );
                             if (picked != null && mounted) {
@@ -292,8 +291,8 @@ class _KycPersonalInfoScreenState extends ConsumerState<KycPersonalInfoScreen> {
                             }
                           },
                           child: InputDecorator(
-                            decoration: const InputDecoration(
-                              labelText: 'Country of Residence *',
+                            decoration: InputDecoration(
+                              labelText: AppLocalizations.tr('Country of Residence *'),
                             ),
                             child: Row(
                               children: [
@@ -320,11 +319,11 @@ class _KycPersonalInfoScreenState extends ConsumerState<KycPersonalInfoScreen> {
                         TextFormField(
                           controller: _occupationCtrl,
                           textCapitalization: TextCapitalization.words,
-                          validator: (v) =>
-                              AppValidators.requiredField(v, label: 'Occupation / Profession'),
-                          decoration: const InputDecoration(
-                            labelText: 'Occupation / Profession *',
-                            hintText: 'Software Engineer, Trader, Student',
+                          validator: (v) => AppValidators.requiredField(v,
+                              label: AppLocalizations.tr('Occupation / Profession')),
+                          decoration: InputDecoration(
+                            labelText: AppLocalizations.tr('Occupation / Profession *'),
+                            hintText: AppLocalizations.tr('Software Engineer, Trader, Student'),
                             prefixIcon: Icon(Icons.work_outline_rounded),
                           ),
                         ),
@@ -332,12 +331,13 @@ class _KycPersonalInfoScreenState extends ConsumerState<KycPersonalInfoScreen> {
 
                         DropdownButtonFormField<String>(
                           initialValue: _incomeRange,
-                          decoration: const InputDecoration(
-                            labelText: 'Monthly Income Range *',
+                          decoration: InputDecoration(
+                            labelText: AppLocalizations.tr('Monthly Income Range *'),
                             prefixIcon: Icon(Icons.payments_outlined),
                           ),
                           items: _incomeBrackets
-                              .map((b) => DropdownMenuItem(value: b, child: Text(b)))
+                              .map((b) =>
+                                  DropdownMenuItem(value: b, child: Text(b)))
                               .toList(),
                           onChanged: (v) {
                             if (v != null) setState(() => _incomeRange = v);
@@ -347,10 +347,10 @@ class _KycPersonalInfoScreenState extends ConsumerState<KycPersonalInfoScreen> {
 
                         TextFormField(
                           controller: _addressCtrl,
-                          validator: (v) =>
-                              AppValidators.requiredField(v, label: 'Residential address'),
-                          decoration: const InputDecoration(
-                            labelText: 'Primary Street Address *',
+                          validator: (v) => AppValidators.requiredField(v,
+                              label: AppLocalizations.tr('Residential address')),
+                          decoration: InputDecoration(
+                            labelText: AppLocalizations.tr('Primary Street Address *'),
                             prefixIcon: Icon(Icons.home_outlined),
                           ),
                         ),
@@ -359,7 +359,7 @@ class _KycPersonalInfoScreenState extends ConsumerState<KycPersonalInfoScreen> {
                   ),
                   const SizedBox(height: 24),
                   SafiClayButton(
-                    label: 'Continue to Document Selection',
+                    label: AppLocalizations.tr('Continue to Document Selection'),
                     icon: Icons.arrow_forward_rounded,
                     onPressed: _next,
                   ),

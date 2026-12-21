@@ -4,6 +4,7 @@
 // ==============================================================================
 
 import 'dart:io';
+import 'package:flutter/foundation.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -11,10 +12,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../../../app/localization/app_localizations.dart';
 import '../../../app/theme/app_theme.dart';
 import '../../../core/api/supabase_service.dart';
 import '../../../core/errors/app_exception.dart';
 import '../../../core/security/app_security.dart';
+import '../../../core/security/web_passkey_service.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../core/validators/app_validators.dart';
 import '../../../shared/models/country_data.dart';
@@ -35,19 +38,19 @@ class ProfileOverviewScreen extends ConsumerWidget {
       builder: (ctx) => AlertDialog(
         backgroundColor: AppColors.surface,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-        title: const Text('Log Out of SafiPay?'),
-        content: const Text(
-          'Your PIN & biometric settings stay securely saved. Sign back in anytime with your email and PIN.',
+        title: Text(AppLocalizations.tr('Log Out of SafiPay?')),
+        content: Text(
+          AppLocalizations.tr('Your PIN & biometric settings stay securely saved. Sign back in anytime with your email and PIN.'),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Cancel'),
+            child: Text(context.tr('Cancel')),
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(backgroundColor: AppColors.error),
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Log Out'),
+            child: Text(context.tr('Sign Out')),
           ),
         ],
       ),
@@ -55,10 +58,98 @@ class ProfileOverviewScreen extends ConsumerWidget {
 
     if (yes == true) {
       AppSecurity.lockSession();
-      await SupabaseService().client.auth.signOut();
+      await SupabaseService().signOutCurrentDevice();
       refreshAllFinancialData(ref);
       if (context.mounted) context.go('/welcome');
     }
+  }
+
+  Future<void> _showThemePicker(BuildContext context, WidgetRef ref) async {
+    final current = ref.read(themeModeProvider);
+    await showModalBottomSheet<void>(
+      context: context,
+      builder: (sheetCtx) {
+        final c = sheetCtx.safiColors;
+        final options = <(ThemeMode, String, IconData)>[
+          (ThemeMode.light, sheetCtx.t('themeLight'), Icons.light_mode_rounded),
+          (ThemeMode.dark, sheetCtx.t('themeDark'), Icons.dark_mode_rounded),
+          (
+            ThemeMode.system,
+            sheetCtx.t('themeSystem'),
+            Icons.brightness_auto_rounded
+          ),
+        ];
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 14, 20, 24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Center(
+                  child: Container(
+                    width: 40,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: c.border,
+                      borderRadius: BorderRadius.circular(2),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                Text(
+                  sheetCtx.tr('Appearance & Theme'),
+                  style: TextStyle(
+                    fontSize: 17,
+                    fontWeight: FontWeight.w800,
+                    color: c.textPrimary,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  sheetCtx.tr(
+                      'Choose your preferred visual theme across SafiPay.'),
+                  style: TextStyle(fontSize: 12.5, color: c.textSecondary),
+                ),
+                const SizedBox(height: 14),
+                for (final opt in options) ...[
+                  ListTile(
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                    tileColor: current == opt.$1
+                        ? c.secondarySurface
+                        : Colors.transparent,
+                    leading: Icon(
+                      opt.$3,
+                      color: current == opt.$1 ? c.primary : c.textSecondary,
+                    ),
+                    title: Text(
+                      opt.$2,
+                      style: TextStyle(
+                        fontWeight: FontWeight.w700,
+                        fontSize: 14,
+                        color: c.textPrimary,
+                      ),
+                    ),
+                    trailing: current == opt.$1
+                        ? Icon(Icons.check_circle_rounded, color: c.primary)
+                        : null,
+                    onTap: () async {
+                      await ref
+                          .read(themeModeProvider.notifier)
+                          .setThemeMode(opt.$1);
+                      if (sheetCtx.mounted) Navigator.pop(sheetCtx);
+                    },
+                  ),
+                  const SizedBox(height: 6),
+                ],
+              ],
+            ),
+          ),
+        );
+      },
+    );
   }
 
   @override
@@ -106,17 +197,12 @@ class ProfileOverviewScreen extends ConsumerWidget {
                     width: 64,
                     height: 64,
                     decoration: BoxDecoration(
-                      gradient: const LinearGradient(
-                        colors: [
-                          Color(0xFF2EA08A),
-                          Color(0xFF173C37),
-                        ],
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                      ),
+                      gradient: AppColors.primaryGradient,
                       shape: BoxShape.circle,
                       border: Border.all(
-                        color: Colors.white,
+                        color: AppColors.isDark
+                            ? AppColors.darkAccentBright.withValues(alpha: 0.55)
+                            : Colors.white,
                         width: 2.2,
                       ),
                       boxShadow: AppShadows.clayPrimaryButton,
@@ -132,10 +218,10 @@ class ProfileOverviewScreen extends ConsumerWidget {
                                   fullName.isNotEmpty
                                       ? fullName[0].toUpperCase()
                                       : 'S',
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontSize: 24,
                                     fontWeight: FontWeight.w800,
-                                    color: Colors.white,
+                                    color: AppColors.onPrimary,
                                   ),
                                 ),
                               ),
@@ -145,17 +231,17 @@ class ProfileOverviewScreen extends ConsumerWidget {
                                 fullName.isNotEmpty
                                     ? fullName[0].toUpperCase()
                                     : 'S',
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontSize: 24,
                                   fontWeight: FontWeight.w800,
-                                  color: Colors.white,
+                                  color: AppColors.onPrimary,
                                 ),
                               ),
                             ),
                     ),
                   ),
-                  Positioned(
-                    right: -2,
+                  PositionedDirectional(
+                    end: -2,
                     bottom: -2,
                     child: CircularCountryFlag(
                       isoCode: countryIso,
@@ -173,7 +259,7 @@ class ProfileOverviewScreen extends ConsumerWidget {
                       fullName,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 18,
                         fontWeight: FontWeight.w800,
                         color: AppColors.textPrimary,
@@ -196,16 +282,16 @@ class ProfileOverviewScreen extends ConsumerWidget {
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Text(
+                          Flexible(child: Text(
                             '@$tag',
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 13.5,
                               color: AppColors.primary,
                               fontWeight: FontWeight.w800,
                             ),
-                          ),
+                          )),
                           const SizedBox(width: 4),
-                          const Icon(
+                          Icon(
                             Icons.copy_rounded,
                             size: 13,
                             color: AppColors.primary,
@@ -219,7 +305,7 @@ class ProfileOverviewScreen extends ConsumerWidget {
                         email,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 12,
                           color: AppColors.textSecondary,
                         ),
@@ -244,7 +330,7 @@ class ProfileOverviewScreen extends ConsumerWidget {
               ),
               child: Row(
                 children: [
-                  const Icon(
+                  Icon(
                     Icons.phone_outlined,
                     size: 15,
                     color: AppColors.primaryDark,
@@ -252,7 +338,7 @@ class ProfileOverviewScreen extends ConsumerWidget {
                   const SizedBox(width: 8),
                   Text(
                     profile.phone!,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 12.5,
                       fontWeight: FontWeight.w700,
                       color: AppColors.primaryDark,
@@ -261,7 +347,7 @@ class ProfileOverviewScreen extends ConsumerWidget {
                   const Spacer(),
                   Text(
                     countryIso.toUpperCase(),
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 11,
                       fontWeight: FontWeight.w800,
                       color: AppColors.textSecondary,
@@ -280,13 +366,13 @@ class ProfileOverviewScreen extends ConsumerWidget {
       color: AppColors.errorSoft,
       padding: const EdgeInsets.symmetric(vertical: 16),
       onTap: () => _confirmLogout(context, ref),
-      child: const Row(
+      child: Row(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
           Icon(Icons.logout_rounded, color: AppColors.error, size: 20),
           SizedBox(width: 8),
           Text(
-            'Log Out',
+            AppLocalizations.tr('Log Out'),
             style: TextStyle(
               color: AppColors.error,
               fontWeight: FontWeight.w800,
@@ -300,7 +386,7 @@ class ProfileOverviewScreen extends ConsumerWidget {
     final settingsSections = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const _SectionHeader('ACCOUNT'),
+        _SectionHeader(context.tr('ACCOUNT & SECURITY')),
         SafiClayContainer(
           radius: 24,
           padding: const EdgeInsets.symmetric(vertical: 4),
@@ -308,14 +394,14 @@ class ProfileOverviewScreen extends ConsumerWidget {
             children: [
               _SettingsTile(
                 icon: Icons.person_outline_rounded,
-                title: 'Personal Information',
-                subtitle: 'Edit phone, address & identity details',
+                title: context.tr('Personal Information'),
+                subtitle: context.tr('Edit phone, address & identity details'),
                 onTap: () => context.push('/profile/personal-information'),
               ),
               const Divider(height: 1),
               _SettingsTile(
                 icon: Icons.verified_user_outlined,
-                title: 'Identity Verification (KYC)',
+                title: context.tr('KYC Verification'),
                 trailing: SafiStatusBadge.fromStatus(kycStatus),
                 onTap: () {
                   if (kycStatus == 'PENDING') {
@@ -332,43 +418,56 @@ class ProfileOverviewScreen extends ConsumerWidget {
               const Divider(height: 1),
               _SettingsTile(
                 icon: Icons.shield_outlined,
-                title: 'Security Center',
-                subtitle: 'PIN, Biometrics, Password & Email',
+                title: context.tr('Security Center'),
+                subtitle: context.tr('PIN, Biometrics, Password & Email'),
                 onTap: () => context.push('/profile/security'),
               ),
             ],
           ),
         ),
         const SizedBox(height: 18),
-        const _SectionHeader('PREFERENCES'),
+        _SectionHeader(context.tr('PREFERENCES')),
         SafiClayContainer(
           radius: 24,
           padding: const EdgeInsets.symmetric(vertical: 4),
           child: Column(
             children: [
               _SettingsTile(
+                icon: context.isDarkMode
+                    ? Icons.dark_mode_rounded
+                    : Icons.light_mode_rounded,
+                title: context.tr('Appearance & Theme'),
+                subtitle: switch (ref.watch(themeModeProvider)) {
+                  ThemeMode.dark => context.t('themeDark'),
+                  ThemeMode.system => context.t('themeSystem'),
+                  ThemeMode.light => context.t('themeLight'),
+                },
+                onTap: () => _showThemePicker(context, ref),
+              ),
+              const Divider(height: 1),
+              _SettingsTile(
                 icon: Icons.language_rounded,
-                title: 'Language',
-                subtitle: 'English (US)',
+                title: context.tr('Language'),
+                subtitle: AppLocalizations.languageDisplayName,
                 onTap: () => context.push('/profile/language'),
               ),
               const Divider(height: 1),
               _SettingsTile(
                 icon: Icons.notifications_none_rounded,
-                title: 'Notification Settings',
+                title: context.tr('Notification Settings'),
                 onTap: () => context.push('/profile/notifications'),
               ),
               const Divider(height: 1),
               _SettingsTile(
                 icon: Icons.privacy_tip_outlined,
-                title: 'Privacy Settings',
+                title: context.tr('Privacy Settings'),
                 onTap: () => context.push('/profile/privacy'),
               ),
             ],
           ),
         ),
         const SizedBox(height: 18),
-        const _SectionHeader('SUPPORT & COMPLIANCE'),
+        _SectionHeader(context.tr('SUPPORT & COMPLIANCE')),
         SafiClayContainer(
           radius: 24,
           padding: const EdgeInsets.symmetric(vertical: 4),
@@ -376,14 +475,15 @@ class ProfileOverviewScreen extends ConsumerWidget {
             children: [
               _SettingsTile(
                 icon: Icons.support_agent_rounded,
-                title: 'Help Center & Support Tickets',
+                title: context.tr('Help Center & Support Tickets'),
                 onTap: () => context.push('/support'),
               ),
               const Divider(height: 1),
               _SettingsTile(
                 icon: Icons.gavel_rounded,
-                title: 'Legal Center & Fees',
-                subtitle: 'Terms, Privacy, Cardholder Terms & Risk',
+                title: context.tr('Legal Center & Fees'),
+                subtitle:
+                    context.tr('Terms, Privacy, Cardholder Terms & Risk'),
                 onTap: () => context.push('/profile/legal'),
               ),
             ],
@@ -416,11 +516,11 @@ class ProfileOverviewScreen extends ConsumerWidget {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Column(
+                    Expanded(child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'Profile & Settings',
+                          AppLocalizations.tr('Profile & Settings'),
                           style: Theme.of(context)
                               .textTheme
                               .headlineMedium
@@ -428,17 +528,17 @@ class ProfileOverviewScreen extends ConsumerWidget {
                         ),
                         const SizedBox(height: 2),
                         Text(
-                          'Account identity, security & compliance',
+                          AppLocalizations.tr('Account identity, security & compliance'),
                           style: Theme.of(context).textTheme.bodySmall,
                         ),
                       ],
-                    ),
+                    )),
                     SafiClayContainer(
                       radius: 16,
                       padding: const EdgeInsets.all(10),
                       onTap: () => ref.invalidate(userProfileProvider),
                       child: profileAsync.isLoading
-                          ? const SizedBox(
+                          ? SizedBox(
                               width: 18,
                               height: 18,
                               child: CircularProgressIndicator(
@@ -446,7 +546,7 @@ class ProfileOverviewScreen extends ConsumerWidget {
                                 color: AppColors.primary,
                               ),
                             )
-                          : const Icon(
+                          : Icon(
                               Icons.sync_rounded,
                               size: 20,
                               color: AppColors.primaryDark,
@@ -455,7 +555,6 @@ class ProfileOverviewScreen extends ConsumerWidget {
                   ],
                 ),
                 const SizedBox(height: 20),
-
                 if (isDesktop)
                   DesktopResponsiveColumns(
                     primaryFlex: 5,
@@ -494,10 +593,10 @@ class _SectionHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.only(left: 4, bottom: 8),
+      padding: const EdgeInsetsDirectional.only(start: 4, bottom: 8),
       child: Text(
-        text,
-        style: const TextStyle(
+        AppLocalizations.tr(text),
+        style: TextStyle(
           fontSize: 11,
           fontWeight: FontWeight.w800,
           color: AppColors.textMuted,
@@ -536,11 +635,15 @@ class _SettingsTile extends StatelessWidget {
         ),
         child: Icon(icon, color: AppColors.primaryDark, size: 20),
       ),
-      title: Text(title, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
+      title: Text(title,
+          style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
       subtitle: subtitle != null
-          ? Text(subtitle!, style: const TextStyle(fontSize: 12, color: AppColors.textSecondary))
+          ? Text(subtitle!,
+              style:
+                  TextStyle(fontSize: 12, color: AppColors.textSecondary))
           : null,
-      trailing: trailing ?? const Icon(Icons.chevron_right_rounded, color: AppColors.textMuted),
+      trailing: trailing ??
+          Icon(AppLocalizations.chevronForward(context), color: AppColors.textMuted),
     );
   }
 }
@@ -554,6 +657,67 @@ class PersonalInfoScreen extends ConsumerStatefulWidget {
 }
 
 class _PersonalInfoScreenState extends ConsumerState<PersonalInfoScreen> {
+  Future<void> _changeAvatar() async {
+    try {
+      final image = await ImagePicker().pickImage(
+        source: ImageSource.gallery,
+        maxWidth: 1024,
+        maxHeight: 1024,
+        imageQuality: 85,
+      );
+      if (image == null || !mounted) return;
+      final messenger = ScaffoldMessenger.of(context);
+      messenger.showSnackBar(
+          SnackBar(content: Text(AppLocalizations.tr('Uploading profile photo…'))));
+      await SupabaseService().uploadProfileAvatar(await image.readAsBytes());
+      if (mounted) {
+        ref.invalidate(userProfileProvider);
+        messenger.hideCurrentSnackBar();
+        messenger.showSnackBar(
+            SnackBar(content: Text(AppLocalizations.tr('Profile photo updated.'))));
+      }
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content: Text(AppLocalizations.localizeSystemMessage(
+                'Photo upload failed: ${AppException.readable(error)}'))));
+      }
+    }
+  }
+
+  Future<void> _removeAvatar() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialog) => AlertDialog(
+        title: Text(AppLocalizations.tr('Remove profile photo?')),
+        content: Text(AppLocalizations.tr('Your initials will appear on your profile.')),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(dialog, false),
+              child: Text(AppLocalizations.tr('Cancel'))),
+          FilledButton(
+              onPressed: () => Navigator.pop(dialog, true),
+              child: Text(AppLocalizations.tr('Remove'))),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    try {
+      await SupabaseService().removeProfileAvatar();
+      ref.invalidate(userProfileProvider);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(AppLocalizations.tr('Profile photo removed.'))));
+      }
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content: Text(AppLocalizations.localizeSystemMessage(
+                'Could not remove photo: ${AppException.readable(error)}'))));
+      }
+    }
+  }
+
   String _isoFor(String? raw) {
     if (raw == null || raw.trim().isEmpty) return 'AF';
     final lower = raw.trim().toLowerCase();
@@ -592,7 +756,7 @@ class _PersonalInfoScreenState extends ConsumerState<PersonalInfoScreen> {
 
     return Scaffold(
       backgroundColor: AppColors.background,
-      appBar: AppBar(title: const Text('Personal Information')),
+      appBar: AppBar(title: Text(AppLocalizations.tr('Personal Information'))),
       body: SafeArea(
         bottom: false,
         child: RefreshIndicator(
@@ -607,12 +771,49 @@ class _PersonalInfoScreenState extends ConsumerState<PersonalInfoScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                const _SectionHeader('PROFILE PHOTO'),
+                SafiClayContainer(
+                  radius: 24,
+                  padding: const EdgeInsets.all(18),
+                  child: Row(children: [
+                    CircleAvatar(
+                      radius: 32,
+                      backgroundColor: AppColors.secondarySurface,
+                      foregroundImage: p?.imageUrl?.isNotEmpty == true
+                          ? NetworkImage(p!.imageUrl!)
+                          : null,
+                      child: Icon(Icons.person_outline_rounded,
+                          color: AppColors.primaryDark, size: 30),
+                    ),
+                    const SizedBox(width: 14),
+                    Expanded(
+                        child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(AppLocalizations.tr('Your profile photo'),
+                            style: TextStyle(fontWeight: FontWeight.w800)),
+                        const SizedBox(height: 4),
+                        Wrap(spacing: 8, children: [
+                          TextButton.icon(
+                              onPressed: _changeAvatar,
+                              icon: const Icon(Icons.photo_library_outlined),
+                              label: Text(AppLocalizations.tr('Choose photo'))),
+                          if (p?.imageUrl?.isNotEmpty == true)
+                            TextButton(
+                                onPressed: _removeAvatar,
+                                child: Text(AppLocalizations.tr('Remove'))),
+                        ]),
+                      ],
+                    )),
+                  ]),
+                ),
+                const SizedBox(height: 18),
                 // Locked Notice Banner
                 SafiClayContainer(
                   radius: 22,
                   color: AppColors.softBlueSurface,
                   padding: const EdgeInsets.all(14),
-                  child: const Row(
+                  child: Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Icon(Icons.lock_outline_rounded,
@@ -620,7 +821,7 @@ class _PersonalInfoScreenState extends ConsumerState<PersonalInfoScreen> {
                       SizedBox(width: 10),
                       Expanded(
                         child: Text(
-                          'Verified legal details (name, date of birth, country & residential address) are locked for compliance. To change your address, submit an Address Change Appeal below.',
+                          AppLocalizations.tr('Verified legal details (name, date of birth, country & residential address) are locked for compliance. To change your address, submit an Address Change Appeal below.'),
                           style: TextStyle(
                             fontSize: 12,
                             color: AppColors.textPrimary,
@@ -643,13 +844,14 @@ class _PersonalInfoScreenState extends ConsumerState<PersonalInfoScreen> {
                     children: [
                       _LockedInfoRow(
                         icon: Icons.person_outline_rounded,
-                        label: 'First Name',
-                        value: p?.firstName ?? p?.fullName.split(' ').first ?? '-',
+                        label: AppLocalizations.tr('First Name'),
+                        value:
+                            p?.firstName ?? p?.fullName.split(' ').first ?? '-',
                       ),
                       const Divider(height: 20),
                       _LockedInfoRow(
                         icon: Icons.badge_outlined,
-                        label: 'Last Name',
+                        label: AppLocalizations.tr('Last Name'),
                         value: p?.lastName ?? '-',
                       ),
                       const Divider(height: 20),
@@ -663,18 +865,18 @@ class _PersonalInfoScreenState extends ConsumerState<PersonalInfoScreen> {
                       const Divider(height: 20),
                       _LockedInfoRow(
                         icon: Icons.cake_outlined,
-                        label: 'Date of Birth',
+                        label: AppLocalizations.tr('Date of Birth'),
                         value: p?.dateOfBirth ?? 'Not set yet',
                       ),
                       const Divider(height: 20),
                       _LockedCountryRow(
-                        label: 'Nationality',
+                        label: AppLocalizations.tr('Nationality'),
                         countryName: natCountryName,
                         isoCode: natIso,
                       ),
                       const Divider(height: 20),
                       _LockedCountryRow(
-                        label: 'Country of Residence',
+                        label: AppLocalizations.tr('Country of Residence'),
                         countryName: resCountryName,
                         isoCode: resIso,
                       ),
@@ -683,7 +885,7 @@ class _PersonalInfoScreenState extends ConsumerState<PersonalInfoScreen> {
                         const Divider(height: 20),
                         _LockedInfoRow(
                           icon: Icons.work_outline_rounded,
-                          label: 'Occupation',
+                          label: AppLocalizations.tr('Occupation'),
                           value: p.occupation!,
                         ),
                       ],
@@ -692,7 +894,7 @@ class _PersonalInfoScreenState extends ConsumerState<PersonalInfoScreen> {
                         const Divider(height: 20),
                         _LockedInfoRow(
                           icon: Icons.payments_outlined,
-                          label: 'Income Bracket',
+                          label: AppLocalizations.tr('Income Bracket'),
                           value: p.incomeRange!,
                         ),
                       ],
@@ -710,18 +912,18 @@ class _PersonalInfoScreenState extends ConsumerState<PersonalInfoScreen> {
                     children: [
                       _LockedInfoRow(
                         icon: Icons.email_outlined,
-                        label: 'Email Address',
+                        label: AppLocalizations.tr('Email Address'),
                         value: p?.email.isNotEmpty == true ? p!.email : '-',
                         trailing: TextButton(
                           onPressed: () =>
                               context.push('/profile/change-email'),
-                          child: const Text('Change'),
+                          child: Text(AppLocalizations.tr('Change')),
                         ),
                       ),
                       const Divider(height: 20),
                       _LockedInfoRow(
                         icon: Icons.phone_outlined,
-                        label: 'Phone Number',
+                        label: AppLocalizations.tr('Phone Number'),
                         value: p?.phone?.isNotEmpty == true ? p!.phone! : '-',
                       ),
                     ],
@@ -739,7 +941,7 @@ class _PersonalInfoScreenState extends ConsumerState<PersonalInfoScreen> {
                     children: [
                       _LockedInfoRow(
                         icon: Icons.home_outlined,
-                        label: 'Street / Full Address',
+                        label: AppLocalizations.tr('Street / Full Address'),
                         value: p?.residentialAddress?.isNotEmpty == true
                             ? p!.residentialAddress!
                             : 'Complete KYC to lock address',
@@ -750,14 +952,14 @@ class _PersonalInfoScreenState extends ConsumerState<PersonalInfoScreen> {
                           Expanded(
                             child: _LockedInfoRow(
                               icon: Icons.location_city_outlined,
-                              label: 'City',
+                              label: AppLocalizations.tr('City'),
                               value: p?.city ?? '-',
                             ),
                           ),
                           Expanded(
                             child: _LockedInfoRow(
                               icon: Icons.markunread_mailbox_outlined,
-                              label: 'Postal Code',
+                              label: AppLocalizations.tr('Postal Code'),
                               value: p?.postalCode ?? '-',
                             ),
                           ),
@@ -765,7 +967,7 @@ class _PersonalInfoScreenState extends ConsumerState<PersonalInfoScreen> {
                       ),
                       const SizedBox(height: 18),
                       SafiClayButton(
-                        label: 'Submit Address Change Appeal',
+                        label: AppLocalizations.tr('Submit Address Change Appeal'),
                         icon: Icons.edit_location_alt_outlined,
                         isSecondary: true,
                         onPressed: () => _openAddressAppealSheet(p),
@@ -778,22 +980,23 @@ class _PersonalInfoScreenState extends ConsumerState<PersonalInfoScreen> {
                 // 4. Address Change Appeals History (Admin Queue Synced)
                 const _SectionHeader('MY ADDRESS APPEALS'),
                 appealsAsync.when(
-                  loading: () => const SafiClayContainer(
+                  loading: () => SafiClayContainer(
                     child: Center(
                       child:
                           CircularProgressIndicator(color: AppColors.primary),
                     ),
                   ),
                   error: (e, _) => SafiClayContainer(
-                    child: Text('Could not load appeals: $e'),
+                    child: Text(AppLocalizations.localizeSystemMessage(
+                        'Could not load appeals: $e')),
                   ),
                   data: (appeals) {
                     if (appeals.isEmpty) {
                       return SafiClayContainer(
                         radius: 22,
                         padding: const EdgeInsets.all(18),
-                        child: const Text(
-                          'No address change appeals submitted. If you move or need a correction, submit an appeal above for Admin review.',
+                        child: Text(
+                          AppLocalizations.tr('No address change appeals submitted. If you move or need a correction, submit an appeal above for Admin review.'),
                           style: TextStyle(
                             fontSize: 12.5,
                             color: AppColors.textSecondary,
@@ -812,9 +1015,9 @@ class _PersonalInfoScreenState extends ConsumerState<PersonalInfoScreen> {
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Row(
-                                  mainAxisAlignment:
-                                      MainAxisAlignment.spaceBetween,
+                                Wrap(
+                                  alignment:
+                                      WrapAlignment.spaceBetween,
                                   children: [
                                     Text(
                                       '${a.requestedCity}, ${a.requestedCountry}',
@@ -829,15 +1032,15 @@ class _PersonalInfoScreenState extends ConsumerState<PersonalInfoScreen> {
                                 const SizedBox(height: 4),
                                 Text(
                                   '${a.requestedStreet}${a.requestedPostalCode != null ? ' • ${a.requestedPostalCode}' : ''}',
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontSize: 12.5,
                                     color: AppColors.textSecondary,
                                   ),
                                 ),
                                 const SizedBox(height: 4),
                                 Text(
-                                  'Reason: ${a.reason}',
-                                  style: const TextStyle(
+                                  '${AppLocalizations.tr('Reason')}: ${a.reason}',
+                                  style: TextStyle(
                                     fontSize: 12,
                                     color: AppColors.textMuted,
                                   ),
@@ -846,8 +1049,8 @@ class _PersonalInfoScreenState extends ConsumerState<PersonalInfoScreen> {
                                     a.adminNotes!.trim().isNotEmpty) ...[
                                   const SizedBox(height: 6),
                                   Text(
-                                    'Admin Note: ${a.adminNotes}',
-                                    style: const TextStyle(
+                                    '${AppLocalizations.tr('Admin Note')}: ${a.adminNotes}',
+                                    style: TextStyle(
                                       fontSize: 12,
                                       fontWeight: FontWeight.w700,
                                       color: AppColors.primaryDark,
@@ -857,7 +1060,7 @@ class _PersonalInfoScreenState extends ConsumerState<PersonalInfoScreen> {
                                 const SizedBox(height: 6),
                                 Text(
                                   AppFormatters.shortDate(a.createdAt),
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontSize: 11,
                                     color: AppColors.textMuted,
                                   ),
@@ -904,7 +1107,7 @@ class _LockedInfoRow extends StatelessWidget {
             children: [
               Text(
                 label,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 11,
                   fontWeight: FontWeight.w600,
                   color: AppColors.textMuted,
@@ -913,7 +1116,7 @@ class _LockedInfoRow extends StatelessWidget {
               const SizedBox(height: 2),
               Text(
                 value.isEmpty ? '-' : value,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 14,
                   fontWeight: FontWeight.w700,
                   color: AppColors.textPrimary,
@@ -925,7 +1128,7 @@ class _LockedInfoRow extends StatelessWidget {
         if (trailing != null)
           trailing!
         else
-          const Icon(Icons.lock_rounded, size: 14, color: AppColors.textMuted),
+          Icon(Icons.lock_rounded, size: 14, color: AppColors.textMuted),
       ],
     );
   }
@@ -954,7 +1157,7 @@ class _LockedCountryRow extends StatelessWidget {
             children: [
               Text(
                 label,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 11,
                   fontWeight: FontWeight.w600,
                   color: AppColors.textMuted,
@@ -963,7 +1166,7 @@ class _LockedCountryRow extends StatelessWidget {
               const SizedBox(height: 2),
               Text(
                 countryName,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 14,
                   fontWeight: FontWeight.w700,
                   color: AppColors.textPrimary,
@@ -972,7 +1175,7 @@ class _LockedCountryRow extends StatelessWidget {
             ],
           ),
         ),
-        const Icon(Icons.lock_rounded, size: 14, color: AppColors.textMuted),
+        Icon(Icons.lock_rounded, size: 14, color: AppColors.textMuted),
       ],
     );
   }
@@ -1047,9 +1250,9 @@ class _AddressAppealSheetState extends State<_AddressAppealSheet> {
       if (!mounted) return;
       Navigator.pop(context);
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
+        SnackBar(
           backgroundColor: AppColors.success,
-          content: Text('Address change appeal submitted for Admin review.'),
+          content: Text(AppLocalizations.tr('Address change appeal submitted for Admin review.')),
         ),
       );
     } catch (e) {
@@ -1076,7 +1279,7 @@ class _AddressAppealSheetState extends State<_AddressAppealSheet> {
           20,
           28 + MediaQuery.of(context).padding.bottom + bottomInset,
         ),
-        decoration: const BoxDecoration(
+        decoration: BoxDecoration(
           color: AppColors.background,
           borderRadius: BorderRadius.vertical(top: Radius.circular(30)),
         ),
@@ -1104,15 +1307,13 @@ class _AddressAppealSheetState extends State<_AddressAppealSheet> {
                       width: 44,
                       height: 44,
                       decoration: BoxDecoration(
-                        gradient: const LinearGradient(
-                          colors: [Color(0xFF2EA08A), Color(0xFF173C37)],
-                        ),
+                        gradient: AppColors.primaryGradient,
                         borderRadius: BorderRadius.circular(14),
                         boxShadow: AppShadows.clayPrimaryButton,
                       ),
-                      child: const Icon(
+                      child: Icon(
                         Icons.edit_location_alt_rounded,
-                        color: Colors.white,
+                        color: AppColors.onPrimary,
                         size: 22,
                       ),
                     ),
@@ -1122,12 +1323,12 @@ class _AddressAppealSheetState extends State<_AddressAppealSheet> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            'Address Change Appeal',
+                            AppLocalizations.tr('Address Change Appeal'),
                             style: Theme.of(context).textTheme.headlineMedium,
                           ),
                           const SizedBox(height: 2),
                           Text(
-                            'Compliance review queue • Cloudflare R2 Vault',
+                            AppLocalizations.tr('Compliance review queue • Cloudflare R2 Vault'),
                             style: Theme.of(context).textTheme.bodySmall,
                           ),
                         ],
@@ -1136,15 +1337,14 @@ class _AddressAppealSheetState extends State<_AddressAppealSheet> {
                   ],
                 ),
                 const SizedBox(height: 16),
-
                 SafiClayContainer(
                   radius: 24,
                   padding: const EdgeInsets.all(18),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text(
-                        'NEW COUNTRY OF RESIDENCE',
+                      Text(
+                        AppLocalizations.tr('NEW COUNTRY OF RESIDENCE'),
                         style: TextStyle(
                           fontSize: 10.5,
                           fontWeight: FontWeight.w800,
@@ -1157,7 +1357,7 @@ class _AddressAppealSheetState extends State<_AddressAppealSheet> {
                         onTap: () async {
                           final picked = await showCountryPickerSheet(
                             context: context,
-                            title: 'Select New Country',
+                            title: AppLocalizations.tr('Select New Country'),
                             selectedIso2: _country.iso2,
                           );
                           if (picked != null && mounted) {
@@ -1170,7 +1370,7 @@ class _AddressAppealSheetState extends State<_AddressAppealSheet> {
                             vertical: 13,
                           ),
                           decoration: BoxDecoration(
-                            color: const Color(0xFFF3F7F5),
+                            color: AppColors.secondarySurface,
                             borderRadius: BorderRadius.circular(16),
                             border: Border.all(color: AppColors.border),
                           ),
@@ -1196,9 +1396,8 @@ class _AddressAppealSheetState extends State<_AddressAppealSheet> {
                         ),
                       ),
                       const SizedBox(height: 14),
-
-                      const Text(
-                        'NEW STREET ADDRESS',
+                      Text(
+                        AppLocalizations.tr('NEW STREET ADDRESS'),
                         style: TextStyle(
                           fontSize: 10.5,
                           fontWeight: FontWeight.w800,
@@ -1213,7 +1412,7 @@ class _AddressAppealSheetState extends State<_AddressAppealSheet> {
                           vertical: 4,
                         ),
                         decoration: BoxDecoration(
-                          color: const Color(0xFFF3F7F5),
+                          color: AppColors.secondarySurface,
                           borderRadius: BorderRadius.circular(16),
                           border: Border.all(color: AppColors.border),
                         ),
@@ -1221,10 +1420,10 @@ class _AddressAppealSheetState extends State<_AddressAppealSheet> {
                           controller: _streetCtrl,
                           validator: (v) => AppValidators.requiredField(
                             v,
-                            label: 'New street address',
+                            label: AppLocalizations.tr('New street address'),
                           ),
-                          decoration: const InputDecoration(
-                            hintText: 'Building, street name & unit number',
+                          decoration: InputDecoration(
+                            hintText: AppLocalizations.tr('Building, street name & unit number'),
                             border: InputBorder.none,
                             enabledBorder: InputBorder.none,
                             focusedBorder: InputBorder.none,
@@ -1233,15 +1432,14 @@ class _AddressAppealSheetState extends State<_AddressAppealSheet> {
                         ),
                       ),
                       const SizedBox(height: 14),
-
                       Row(
                         children: [
                           Expanded(
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                const Text(
-                                  'CITY',
+                                Text(
+                                  AppLocalizations.tr('CITY'),
                                   style: TextStyle(
                                     fontSize: 10.5,
                                     fontWeight: FontWeight.w800,
@@ -1256,7 +1454,7 @@ class _AddressAppealSheetState extends State<_AddressAppealSheet> {
                                     vertical: 4,
                                   ),
                                   decoration: BoxDecoration(
-                                    color: const Color(0xFFF3F7F5),
+                                    color: AppColors.secondarySurface,
                                     borderRadius: BorderRadius.circular(16),
                                     border: Border.all(color: AppColors.border),
                                   ),
@@ -1265,10 +1463,10 @@ class _AddressAppealSheetState extends State<_AddressAppealSheet> {
                                     validator: (v) =>
                                         AppValidators.requiredField(
                                       v,
-                                      label: 'City',
+                                      label: AppLocalizations.tr('City'),
                                     ),
-                                    decoration: const InputDecoration(
-                                      hintText: 'City',
+                                    decoration: InputDecoration(
+                                      hintText: AppLocalizations.tr('City'),
                                       border: InputBorder.none,
                                       enabledBorder: InputBorder.none,
                                       focusedBorder: InputBorder.none,
@@ -1284,8 +1482,8 @@ class _AddressAppealSheetState extends State<_AddressAppealSheet> {
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                const Text(
-                                  'POSTAL CODE',
+                                Text(
+                                  AppLocalizations.tr('POSTAL CODE'),
                                   style: TextStyle(
                                     fontSize: 10.5,
                                     fontWeight: FontWeight.w800,
@@ -1300,14 +1498,14 @@ class _AddressAppealSheetState extends State<_AddressAppealSheet> {
                                     vertical: 4,
                                   ),
                                   decoration: BoxDecoration(
-                                    color: const Color(0xFFF3F7F5),
+                                    color: AppColors.secondarySurface,
                                     borderRadius: BorderRadius.circular(16),
                                     border: Border.all(color: AppColors.border),
                                   ),
                                   child: TextFormField(
                                     controller: _postalCtrl,
-                                    decoration: const InputDecoration(
-                                      hintText: 'Optional',
+                                    decoration: InputDecoration(
+                                      hintText: AppLocalizations.tr('Optional'),
                                       border: InputBorder.none,
                                       enabledBorder: InputBorder.none,
                                       focusedBorder: InputBorder.none,
@@ -1321,9 +1519,8 @@ class _AddressAppealSheetState extends State<_AddressAppealSheet> {
                         ],
                       ),
                       const SizedBox(height: 14),
-
-                      const Text(
-                        'REASON FOR CHANGE',
+                      Text(
+                        AppLocalizations.tr('REASON FOR CHANGE'),
                         style: TextStyle(
                           fontSize: 10.5,
                           fontWeight: FontWeight.w800,
@@ -1335,7 +1532,7 @@ class _AddressAppealSheetState extends State<_AddressAppealSheet> {
                       Container(
                         padding: const EdgeInsets.all(14),
                         decoration: BoxDecoration(
-                          color: const Color(0xFFF3F7F5),
+                          color: AppColors.secondarySurface,
                           borderRadius: BorderRadius.circular(16),
                           border: Border.all(color: AppColors.border),
                         ),
@@ -1344,11 +1541,11 @@ class _AddressAppealSheetState extends State<_AddressAppealSheet> {
                           maxLines: 2,
                           validator: (v) => AppValidators.requiredField(
                             v,
-                            label: 'Reason for appeal',
+                            label: AppLocalizations.tr('Reason for appeal'),
                           ),
-                          decoration: const InputDecoration(
+                          decoration: InputDecoration(
                             hintText:
-                                'Relocated residence, updated lease or utility bill',
+                                AppLocalizations.tr('Relocated residence, updated lease or utility bill'),
                             border: InputBorder.none,
                             enabledBorder: InputBorder.none,
                             focusedBorder: InputBorder.none,
@@ -1361,7 +1558,6 @@ class _AddressAppealSheetState extends State<_AddressAppealSheet> {
                   ),
                 ),
                 const SizedBox(height: 14),
-
                 SafiClayContainer(
                   radius: 20,
                   padding: const EdgeInsets.all(15),
@@ -1402,8 +1598,8 @@ class _AddressAppealSheetState extends State<_AddressAppealSheet> {
                                 fontWeight: FontWeight.w800,
                               ),
                             ),
-                            const Text(
-                              'Utility bill, bank statement or lease (Cloudflare R2)',
+                            Text(
+                              AppLocalizations.tr('Utility bill, bank statement or lease (Cloudflare R2)'),
                               style: TextStyle(
                                 fontSize: 11,
                                 color: AppColors.textSecondary,
@@ -1416,9 +1612,8 @@ class _AddressAppealSheetState extends State<_AddressAppealSheet> {
                   ),
                 ),
                 const SizedBox(height: 18),
-
                 SafiClayButton(
-                  label: 'Submit Appeal to Admin',
+                  label: AppLocalizations.tr('Submit Appeal to Admin'),
                   icon: Icons.send_rounded,
                   isLoading: _submitting,
                   onPressed: _submit,
@@ -1442,6 +1637,8 @@ class SecurityCenterScreen extends ConsumerStatefulWidget {
 }
 
 class _SecurityCenterScreenState extends ConsumerState<SecurityCenterScreen> {
+  int? _passkeyCount;
+  bool _passkeyBusy = false;
   bool _bioEnabled = false;
   bool _twoFactor = false;
   bool _requireTransferPin = true;
@@ -1455,6 +1652,14 @@ class _SecurityCenterScreenState extends ConsumerState<SecurityCenterScreen> {
   }
 
   Future<void> _load() async {
+    if (kIsWeb && WebPasskeyService.supported) {
+      try {
+        final keys = await SupabaseService().client.auth.passkey.list();
+        if (mounted) setState(() => _passkeyCount = keys.length);
+      } catch (_) {
+        if (mounted) setState(() => _passkeyCount = null);
+      }
+    }
     final bio = await AppSecurity.isBiometricsEnabled();
     final hasPin = await AppSecurity.isPinSet();
     final secRow = await SupabaseService().getUserSecuritySettings();
@@ -1470,6 +1675,104 @@ class _SecurityCenterScreenState extends ConsumerState<SecurityCenterScreen> {
     }
   }
 
+  Future<void> _registerPasskey() async {
+    if (_passkeyBusy) return;
+    setState(() => _passkeyBusy = true);
+    try {
+      await WebPasskeyService.register();
+      await _load();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(AppLocalizations.tr('Passkey registered successfully.'))),
+        );
+      }
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+              content: Text(
+                  AppLocalizations.tr('Passkey setup was cancelled or could not be completed. Check your device security settings and try again.'))),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _passkeyBusy = false);
+    }
+  }
+
+  Future<void> _managePasskeys() async {
+    if (_passkeyBusy) return;
+    try {
+      final keys = await SupabaseService().client.auth.passkey.list();
+      if (!mounted) return;
+      final action = await showDialog<String>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: Text(AppLocalizations.tr('Manage passkeys')),
+          content: SizedBox(
+            width: 380,
+            child: SingleChildScrollView(
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                if (keys.isEmpty) Text(AppLocalizations.tr('No passkeys registered yet.')),
+                for (final key in keys)
+                  ListTile(
+                    leading: const Icon(Icons.key_rounded),
+                    title: Text(key.friendlyName ?? AppLocalizations.tr('Passkey')),
+                    subtitle: Text(
+                        '${AppLocalizations.tr('Added')} ${AppFormatters.dateOnly(key.createdAt.toIso8601String())}'),
+                    trailing: IconButton(
+                      tooltip: AppLocalizations.tr('Remove passkey'),
+                      icon: const Icon(Icons.delete_outline_rounded),
+                      onPressed: () => Navigator.pop(ctx, key.id),
+                    ),
+                  ),
+              ]),
+            ),
+          ),
+          actions: [
+            TextButton(
+                onPressed: () => Navigator.pop(ctx),
+                child: Text(AppLocalizations.tr('Close'))),
+            TextButton(
+                onPressed: () => Navigator.pop(ctx, 'add'),
+                child: Text(AppLocalizations.tr('Add passkey'))),
+          ],
+        ),
+      );
+      if (!mounted || action == null) return;
+      if (action == 'add') {
+        await _registerPasskey();
+        return;
+      }
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: Text(AppLocalizations.tr('Remove passkey?')),
+          content: Text(
+              AppLocalizations.tr('This passkey will no longer unlock or sign in to SafiPay.')),
+          actions: [
+            TextButton(
+                onPressed: () => Navigator.pop(ctx, false),
+                child: Text(AppLocalizations.tr('Cancel'))),
+            TextButton(
+                onPressed: () => Navigator.pop(ctx, true),
+                child: Text(AppLocalizations.tr('Remove'))),
+          ],
+        ),
+      );
+      if (confirmed == true) {
+        await SupabaseService().client.auth.passkey.delete(passkeyId: action);
+        await _load();
+      }
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+              content: Text(AppLocalizations.tr('Unable to manage passkeys. Please try again.'))),
+        );
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final logsAsync = ref.watch(securityAuditLogsProvider);
@@ -1477,7 +1780,7 @@ class _SecurityCenterScreenState extends ConsumerState<SecurityCenterScreen> {
 
     return Scaffold(
       backgroundColor: AppColors.background,
-      appBar: AppBar(title: const Text('Security Center')),
+      appBar: AppBar(title: Text(AppLocalizations.tr('Security Center'))),
       body: SafeArea(
         bottom: false,
         child: RefreshIndicator(
@@ -1500,15 +1803,13 @@ class _SecurityCenterScreenState extends ConsumerState<SecurityCenterScreen> {
                       width: 52,
                       height: 52,
                       decoration: BoxDecoration(
-                        gradient: const LinearGradient(
-                          colors: [Color(0xFF2EA08A), Color(0xFF173C37)],
-                        ),
+                        gradient: AppColors.primaryGradient,
                         borderRadius: BorderRadius.circular(17),
                         boxShadow: AppShadows.clayPrimaryButton,
                       ),
-                      child: const Icon(
+                      child: Icon(
                         Icons.verified_user_rounded,
-                        color: Colors.white,
+                        color: AppColors.onPrimary,
                         size: 26,
                       ),
                     ),
@@ -1517,8 +1818,8 @@ class _SecurityCenterScreenState extends ConsumerState<SecurityCenterScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Text(
-                            'Account Shield Active',
+                          Text(
+                            AppLocalizations.tr('Account Shield Active'),
                             style: TextStyle(
                               fontWeight: FontWeight.w800,
                               fontSize: 16,
@@ -1529,7 +1830,7 @@ class _SecurityCenterScreenState extends ConsumerState<SecurityCenterScreen> {
                             _loading
                                 ? 'Syncing hardware & Supabase security...'
                                 : '${_pinSet ? '6-Digit PIN Active' : 'PIN Pending'} • ${_bioEnabled ? 'Biometrics On' : 'Biometrics Off'}',
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 12,
                               color: AppColors.textSecondary,
                             ),
@@ -1550,51 +1851,57 @@ class _SecurityCenterScreenState extends ConsumerState<SecurityCenterScreen> {
                   children: [
                     _SettingsTile(
                       icon: Icons.pin_outlined,
-                      title: 'Change 6-Digit Security PIN',
-                      subtitle: _pinSet ? 'Persisted across logins' : 'Set a 6-digit PIN',
+                      title: AppLocalizations.tr('Change 6-Digit Security PIN'),
+                      subtitle: _pinSet
+                          ? 'Persisted across logins'
+                          : 'Set a 6-digit PIN',
                       onTap: () => context.push('/security/create-pin'),
                     ),
                     const Divider(height: 1),
                     _SettingsTile(
                       icon: Icons.lock_reset_rounded,
-                      title: 'Change Password',
-                      subtitle: 'Requires current password & 6-digit OTP',
+                      title: AppLocalizations.tr('Change Password'),
+                      subtitle: AppLocalizations.tr('Requires current password & 6-digit OTP'),
                       onTap: () => context.push('/profile/change-password'),
                     ),
                     const Divider(height: 1),
                     _SettingsTile(
                       icon: Icons.mark_email_read_outlined,
-                      title: 'Change Email Address',
-                      subtitle: 'Verify via 6-digit confirmation code',
+                      title: AppLocalizations.tr('Change Email Address'),
+                      subtitle: AppLocalizations.tr('Verify via 6-digit confirmation code'),
                       onTap: () => context.push('/profile/change-email'),
                     ),
                     const Divider(height: 1),
                     _SettingsTile(
                       icon: Icons.devices_other_rounded,
-                      title: 'Login Activity & Active Devices',
-                      subtitle: 'View device models, countries, times & log out',
+                      title: AppLocalizations.tr('Login Activity & Active Devices'),
+                      subtitle:
+                          AppLocalizations.tr('View device models, countries, times & log out'),
                       onTap: () =>
                           context.push('/profile/security/login-activity'),
                     ),
                     const Divider(height: 1),
                     _SettingsTile(
                       icon: Icons.key_rounded,
-                      title: 'Passkeys (WebAuthn)',
-                      subtitle: 'Configured for safipay.net',
-                      trailing: const SafiStatusBadge(
-                        label: 'ENABLED',
-                        textColor: AppColors.success,
-                        bgColor: AppColors.successSoft,
-                      ),
-                      onTap: () {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(
-                            content: Text(
-                              'Passkey Relying Party is active on safipay.net.',
-                            ),
-                          ),
-                        );
-                      },
+                      title: AppLocalizations.tr('Passkeys (WebAuthn)'),
+                      subtitle: kIsWeb
+                          ? (!WebPasskeyService.supported
+                              ? 'Unavailable in this browser'
+                              : _passkeyCount == null
+                                  ? 'Unable to load registered passkeys'
+                                  : '$_passkeyCount registered · Manage device passkeys')
+                          : 'Manage passkeys from the web app',
+                      onTap:
+                          kIsWeb && WebPasskeyService.supported && !_passkeyBusy
+                              ? _managePasskeys
+                              : () {
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(
+                                      content: Text(
+                                          AppLocalizations.tr('Use the web app in a supported browser to register a passkey.')),
+                                    ),
+                                  );
+                                },
                     ),
                   ],
                 ),
@@ -1607,37 +1914,46 @@ class _SecurityCenterScreenState extends ConsumerState<SecurityCenterScreen> {
                 padding: const EdgeInsets.symmetric(vertical: 6),
                 child: Column(
                   children: [
-                    SwitchListTile(
-                      secondary: const Icon(Icons.fingerprint_rounded,
-                          color: AppColors.primary),
-                      title: const Text('Biometric Login',
-                          style: TextStyle(
-                              fontWeight: FontWeight.w700, fontSize: 14)),
-                      subtitle: const Text(
-                          'Face ID / Fingerprint unlock stored in DB',
-                          style: TextStyle(fontSize: 12)),
-                      activeThumbColor: AppColors.primary,
-                      value: _bioEnabled,
-                      onChanged: (v) async {
-                        await AppSecurity.setBiometricsEnabled(v);
-                        await SupabaseService().recordSecurityEvent(
-                          eventType: v
-                              ? 'BIOMETRICS_ENABLED'
-                              : 'BIOMETRICS_DISABLED',
-                        );
-                        ref.invalidate(securityAuditLogsProvider);
-                        if (mounted) setState(() => _bioEnabled = v);
-                      },
-                    ),
+                    if (kIsWeb)
+                      ListTile(
+                        leading: Icon(Icons.fingerprint_rounded,
+                            color: AppColors.primary),
+                        title: Text(AppLocalizations.tr('Device verification')),
+                        subtitle: Text(
+                            AppLocalizations.tr('Use Passkeys above to unlock with your device security prompt.')),
+                      )
+                    else
+                      SwitchListTile(
+                        secondary: Icon(Icons.fingerprint_rounded,
+                            color: AppColors.primary),
+                        title: Text(AppLocalizations.tr('Biometric Login'),
+                            style: TextStyle(
+                                fontWeight: FontWeight.w700, fontSize: 14)),
+                        subtitle: Text(
+                            AppLocalizations.tr('Face ID / Fingerprint unlock stored in DB'),
+                            style: TextStyle(fontSize: 12)),
+                        activeThumbColor: AppColors.primary,
+                        value: _bioEnabled,
+                        onChanged: (v) async {
+                          await AppSecurity.setBiometricsEnabled(v);
+                          await SupabaseService().recordSecurityEvent(
+                            eventType: v
+                                ? 'BIOMETRICS_ENABLED'
+                                : 'BIOMETRICS_DISABLED',
+                          );
+                          ref.invalidate(securityAuditLogsProvider);
+                          if (mounted) setState(() => _bioEnabled = v);
+                        },
+                      ),
                     const Divider(height: 1),
                     SwitchListTile(
-                      secondary: const Icon(Icons.send_to_mobile_rounded,
+                      secondary: Icon(Icons.send_to_mobile_rounded,
                           color: AppColors.primary),
-                      title: const Text('Require PIN for Transfers',
+                      title: Text(AppLocalizations.tr('Require PIN for Transfers'),
                           style: TextStyle(
                               fontWeight: FontWeight.w700, fontSize: 14)),
-                      subtitle: const Text(
-                          'Step-up PIN/Biometrics for P2P & Card funding',
+                      subtitle: Text(
+                          AppLocalizations.tr('Step-up PIN/Biometrics for P2P & Card funding'),
                           style: TextStyle(fontSize: 12)),
                       activeThumbColor: AppColors.primary,
                       value: _requireTransferPin,
@@ -1649,13 +1965,13 @@ class _SecurityCenterScreenState extends ConsumerState<SecurityCenterScreen> {
                     ),
                     const Divider(height: 1),
                     SwitchListTile(
-                      secondary: const Icon(Icons.security_rounded,
+                      secondary: Icon(Icons.security_rounded,
                           color: AppColors.primary),
-                      title: const Text('Two-Factor Authentication',
+                      title: Text(AppLocalizations.tr('Two-Factor Authentication'),
                           style: TextStyle(
                               fontWeight: FontWeight.w700, fontSize: 14)),
-                      subtitle: const Text(
-                          'Email OTP confirmation on sensitive actions',
+                      subtitle: Text(
+                          AppLocalizations.tr('Email OTP confirmation on sensitive actions'),
                           style: TextStyle(fontSize: 12)),
                       activeThumbColor: AppColors.primary,
                       value: _twoFactor,
@@ -1677,7 +1993,7 @@ class _SecurityCenterScreenState extends ConsumerState<SecurityCenterScreen> {
 
               const _SectionHeader('CURRENT DEVICE & LIVE NETWORK'),
               devAsync.when(
-                loading: () => const SafiClayContainer(
+                loading: () => SafiClayContainer(
                   radius: 22,
                   child: Row(
                     children: [
@@ -1690,7 +2006,7 @@ class _SecurityCenterScreenState extends ConsumerState<SecurityCenterScreen> {
                         ),
                       ),
                       SizedBox(width: 12),
-                      Text('Detecting device hardware & IP geolocation...'),
+                      Text(AppLocalizations.tr('Detecting device hardware & IP geolocation...')),
                     ],
                   ),
                 ),
@@ -1703,7 +2019,8 @@ class _SecurityCenterScreenState extends ConsumerState<SecurityCenterScreen> {
                     children: [
                       Row(
                         children: [
-                          CircularCountryFlag(isoCode: dev.countryCode, size: 32),
+                          CircularCountryFlag(
+                              isoCode: dev.countryCode, size: 32),
                           const SizedBox(width: 12),
                           Expanded(
                             child: Column(
@@ -1719,7 +2036,7 @@ class _SecurityCenterScreenState extends ConsumerState<SecurityCenterScreen> {
                                 const SizedBox(height: 2),
                                 Text(
                                   dev.locationSummary,
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontSize: 12.5,
                                     fontWeight: FontWeight.w700,
                                     color: AppColors.primary,
@@ -1728,8 +2045,8 @@ class _SecurityCenterScreenState extends ConsumerState<SecurityCenterScreen> {
                               ],
                             ),
                           ),
-                          const SafiStatusBadge(
-                            label: 'THIS DEVICE',
+                          SafiStatusBadge(
+                            label: AppLocalizations.tr('THIS DEVICE'),
                             textColor: AppColors.success,
                             bgColor: AppColors.successSoft,
                           ),
@@ -1738,14 +2055,14 @@ class _SecurityCenterScreenState extends ConsumerState<SecurityCenterScreen> {
                       const Divider(height: 22),
                       _LockedInfoRow(
                         icon: Icons.public_rounded,
-                        label: 'Public IP Address',
+                        label: AppLocalizations.tr('Public IP Address'),
                         value: dev.ipAddress,
                       ),
                       if (dev.isp.isNotEmpty) ...[
                         const Divider(height: 16),
                         _LockedInfoRow(
                           icon: Icons.router_outlined,
-                          label: 'Network Provider (ISP)',
+                          label: AppLocalizations.tr('Network Provider (ISP)'),
                           value: dev.isp,
                         ),
                       ],
@@ -1757,27 +2074,27 @@ class _SecurityCenterScreenState extends ConsumerState<SecurityCenterScreen> {
 
               const _SectionHeader('LOGGED-IN DEVICES & SECURITY ACTIVITY'),
               logsAsync.when(
-                loading: () => const SafiClayContainer(
+                loading: () => SafiClayContainer(
                   child: Center(
                     child: CircularProgressIndicator(color: AppColors.primary),
                   ),
                 ),
                 error: (e, _) => SafiClayContainer(
-                  child: Text('Could not load security audit logs: $e'),
+                  child: Text(AppLocalizations.localizeSystemMessage(
+                      'Could not load security audit logs: $e')),
                 ),
                 data: (logs) {
                   if (logs.isEmpty) {
                     return SafiClayContainer(
                       radius: 22,
                       padding: const EdgeInsets.all(18),
-                      child: const Row(
+                      child: Row(
                         children: [
-                          Icon(Icons.devices_rounded,
-                              color: AppColors.primary),
+                          Icon(Icons.devices_rounded, color: AppColors.primary),
                           SizedBox(width: 12),
                           Expanded(
                             child: Text(
-                              'This device session is active and protected. Login history with device model, IP address & country appears here automatically.',
+                              AppLocalizations.tr('This device session is active and protected. Login history with device model, IP address & country appears here automatically.'),
                               style: TextStyle(
                                 fontSize: 12.5,
                                 color: AppColors.textSecondary,
@@ -1819,7 +2136,7 @@ class _SecurityCenterScreenState extends ConsumerState<SecurityCenterScreen> {
                                           borderRadius:
                                               BorderRadius.circular(11),
                                         ),
-                                        child: const Icon(
+                                        child: Icon(
                                           Icons.devices_rounded,
                                           size: 18,
                                           color: AppColors.primaryDark,
@@ -1870,8 +2187,6 @@ class LanguageSettingsScreen extends ConsumerStatefulWidget {
 
 class _LanguageSettingsScreenState
     extends ConsumerState<LanguageSettingsScreen> {
-  String _selectedCode = 'en';
-
   static const _languages = <Map<String, dynamic>>[
     {
       'code': 'en',
@@ -1881,46 +2196,18 @@ class _LanguageSettingsScreenState
       'live': true,
     },
     {
-      'code': 'fa_ir',
-      'iso': 'IR',
-      'title': 'Persian (فارسی)',
-      'subtitle': 'Coming soon • Full localization in progress',
-      'live': false,
-    },
-    {
       'code': 'fa_af',
       'iso': 'AF',
       'title': 'Dari (دری)',
-      'subtitle': 'Coming soon • Full localization in progress',
-      'live': false,
+      'subtitle': 'Full RTL Dari interface across all screens',
+      'live': true,
     },
     {
-      'code': 'ar',
-      'iso': 'AE',
-      'title': 'Arabic (العربية)',
-      'subtitle': 'Coming soon • Full localization in progress',
-      'live': false,
-    },
-    {
-      'code': 'tr',
-      'iso': 'TR',
-      'title': 'Turkish (Türkçe)',
-      'subtitle': 'Coming soon • Full localization in progress',
-      'live': false,
-    },
-    {
-      'code': 'de',
-      'iso': 'DE',
-      'title': 'German (Deutsch)',
-      'subtitle': 'Coming soon • Full localization in progress',
-      'live': false,
-    },
-    {
-      'code': 'fr',
-      'iso': 'FR',
-      'title': 'French (Français)',
-      'subtitle': 'Coming soon • Full localization in progress',
-      'live': false,
+      'code': 'ps',
+      'iso': 'AF',
+      'title': 'Pashto (پښتو)',
+      'subtitle': 'Full RTL Pashto interface across all screens',
+      'live': true,
     },
   ];
 
@@ -1929,37 +2216,28 @@ class _LanguageSettingsScreenState
     String title,
     bool isLive,
   ) async {
-    if (!isLive) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          backgroundColor: AppColors.primaryDark,
-          content: Text(
-            '$title is coming soon. SafiPay is currently available in English only.',
-          ),
-        ),
-      );
-      return;
-    }
-
-    setState(() => _selectedCode = code);
+    await ref.read(localeProvider.notifier).setLocale(code);
     try {
       await SupabaseService().updateProfile({'preferred_language': code});
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          backgroundColor: AppColors.success,
-          content: Text('Language set to English (US).'),
-        ),
-      );
     } catch (_) {}
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        backgroundColor: context.safiColors.success,
+        content: Text(
+          AppLocalizations.localizeSystemMessage('Language set to $title'),
+        ),
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
+    final c = context.safiColors;
+    final selectedCode = ref.watch(localeProvider);
     return Scaffold(
-      backgroundColor: AppColors.background,
-      appBar: AppBar(title: const Text('Language')),
+      backgroundColor: c.background,
+      appBar: AppBar(title: Text(context.tr('Language'))),
       body: SafeArea(
         bottom: false,
         child: ListView(
@@ -1968,18 +2246,21 @@ class _LanguageSettingsScreenState
             SafiClayContainer(
               radius: 24,
               padding: const EdgeInsets.all(16),
-              color: AppColors.secondarySurface,
-              child: const Row(
+              color: c.secondarySurface,
+              child: Row(
                 children: [
-                  CircularCountryFlag(isoCode: 'US', size: 32),
-                  SizedBox(width: 12),
+                  CircularCountryFlag(
+                    isoCode: selectedCode == 'en' ? 'US' : 'AF',
+                    size: 32,
+                  ),
+                  const SizedBox(width: 12),
                   Expanded(
                     child: Text(
-                      'English (US) is currently the active language across SafiPay. Additional regional languages are coming soon.',
+                      AppLocalizations.languageDisplayName,
                       style: TextStyle(
-                        fontSize: 12.5,
-                        color: AppColors.primaryDark,
-                        fontWeight: FontWeight.w600,
+                        fontSize: 13.5,
+                        color: c.primaryContrast,
+                        fontWeight: FontWeight.w700,
                         height: 1.4,
                       ),
                     ),
@@ -1994,7 +2275,7 @@ class _LanguageSettingsScreenState
               child: Column(
                 children: [
                   for (var i = 0; i < _languages.length; i++) ...[
-                    if (i > 0) const Divider(height: 1),
+                    if (i > 0) Divider(height: 1, color: c.divider),
                     Builder(
                       builder: (_) {
                         final lang = _languages[i];
@@ -2002,37 +2283,34 @@ class _LanguageSettingsScreenState
                         final iso = lang['iso'] as String;
                         final title = lang['title'] as String;
                         final isLive = lang['live'] as bool;
-                        final selected = _selectedCode == code;
-                        return Opacity(
-                          opacity: isLive ? 1.0 : 0.76,
-                          child: ListTile(
-                            onTap: () => _selectLanguage(code, title, isLive),
-                            leading: CircularCountryFlag(isoCode: iso, size: 34),
-                            title: Text(
-                              title,
-                              style: TextStyle(
-                                fontWeight: FontWeight.w700,
-                                fontSize: 14,
-                                color: isLive
-                                    ? AppColors.textPrimary
-                                    : AppColors.textSecondary,
-                              ),
+                        final selected = selectedCode == code;
+                        return ListTile(
+                          onTap: () => _selectLanguage(code, title, isLive),
+                          leading: CircularCountryFlag(isoCode: iso, size: 34),
+                          title: Text(
+                            context.tr(title),
+                            style: TextStyle(
+                              fontWeight: FontWeight.w700,
+                              fontSize: 14,
+                              color: c.textPrimary,
                             ),
-                            subtitle: Text(
-                              lang['subtitle'] as String,
-                              style: const TextStyle(fontSize: 11.5),
-                            ),
-                            trailing: isLive && selected
-                                ? const Icon(
-                                    Icons.check_circle_rounded,
-                                    color: AppColors.primary,
-                                  )
-                                : const SafiStatusBadge(
-                                    label: 'SOON',
-                                    textColor: AppColors.primaryDark,
-                                    bgColor: AppColors.secondarySurface,
-                                  ),
                           ),
+                          subtitle: Text(
+                            context.tr(lang['subtitle'] as String),
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              color: c.textSecondary,
+                            ),
+                          ),
+                          trailing: selected
+                              ? Icon(
+                                  Icons.check_circle_rounded,
+                                  color: c.primary,
+                                )
+                              : Icon(
+                                  Icons.radio_button_unchecked_rounded,
+                                  color: c.textMuted,
+                                ),
                         );
                       },
                     ),
@@ -2047,179 +2325,91 @@ class _LanguageSettingsScreenState
   }
 }
 
-/// Screen 69: Notification Preferences (100% Backed by `public.notification_preferences`)
-class NotificationSettingsScreen extends ConsumerStatefulWidget {
+/// Screen 69: Essential security and transaction notices stay enabled.
+class NotificationSettingsScreen extends StatelessWidget {
   const NotificationSettingsScreen({super.key});
 
   @override
-  ConsumerState<NotificationSettingsScreen> createState() =>
-      _NotificationSettingsScreenState();
-}
-
-class _NotificationSettingsScreenState
-    extends ConsumerState<NotificationSettingsScreen> {
-  NotificationPrefsModel? _draft;
-  bool _saving = false;
-
-  Future<void> _update(NotificationPrefsModel next) async {
-    final prev = _draft;
-    setState(() {
-      _draft = next;
-      _saving = true;
-    });
-    try {
-      await SupabaseService().saveNotificationPrefs(next);
-      ref.invalidate(notificationPrefsProvider);
-    } catch (e) {
-      if (mounted) {
-        setState(() => _draft = prev);
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Failed to save preference: $e')),
-        );
-      }
-    } finally {
-      if (mounted) setState(() => _saving = false);
-    }
-  }
-
-  @override
   Widget build(BuildContext context) {
-    final prefsAsync = ref.watch(notificationPrefsProvider);
-    final prefs =
-        _draft ?? prefsAsync.valueOrNull ?? const NotificationPrefsModel();
-
+    const rowStyle = TextStyle(fontWeight: FontWeight.w700, fontSize: 14);
+    const detailStyle = TextStyle(fontSize: 12);
     return Scaffold(
       backgroundColor: AppColors.background,
-      appBar: AppBar(
-        title: const Text('Notification Settings'),
-        actions: [
-          if (_saving)
-            const Padding(
-              padding: EdgeInsets.only(right: 16),
-              child: Center(
-                child: SizedBox(
-                  width: 16,
-                  height: 16,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2,
-                    color: AppColors.primary,
-                  ),
-                ),
-              ),
-            ),
-        ],
-      ),
+      appBar: AppBar(title: Text(AppLocalizations.tr('Notification Settings'))),
       body: SafeArea(
         bottom: false,
-        child: prefsAsync.isLoading && _draft == null
-            ? const Center(
-                child: CircularProgressIndicator(color: AppColors.primary),
-              )
-            : ListView(
-                padding: const EdgeInsets.fromLTRB(20, 16, 20, 120),
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(20, 16, 20, 120),
+          children: [
+            Text(
+              AppLocalizations.tr('SafiPay sends important security, identity, account and money movement updates. Push alerts require permission on your phone; email alerts go to your account email.'),
+              style: TextStyle(color: AppColors.textSecondary, height: 1.4),
+            ),
+            const SizedBox(height: 18),
+            const _SectionHeader('DELIVERY CHANNELS'),
+            SafiClayContainer(
+              radius: 24,
+              padding: const EdgeInsets.symmetric(vertical: 4),
+              child: Column(
                 children: [
-                  const _SectionHeader('DELIVERY CHANNELS'),
-                  SafiClayContainer(
-                    radius: 24,
-                    padding: const EdgeInsets.symmetric(vertical: 4),
-                    child: Column(
-                      children: [
-                        SwitchListTile(
-                          secondary: const Icon(
-                              Icons.notifications_active_outlined,
-                              color: AppColors.primary),
-                          title: const Text('Push Notifications',
-                              style: TextStyle(
-                                  fontWeight: FontWeight.w700, fontSize: 14)),
-                          subtitle: const Text(
-                              'Instant mobile banners & payment alerts',
-                              style: TextStyle(fontSize: 12)),
-                          activeThumbColor: AppColors.primary,
-                          value: prefs.pushEnabled,
-                          onChanged: (v) =>
-                              _update(prefs.copyWith(pushEnabled: v)),
-                        ),
-                        const Divider(height: 1),
-                        SwitchListTile(
-                          secondary: const Icon(Icons.mark_email_unread_outlined,
-                              color: AppColors.primary),
-                          title: const Text('Email Receipts & Security Alerts',
-                              style: TextStyle(
-                                  fontWeight: FontWeight.w700, fontSize: 14)),
-                          subtitle: const Text(
-                              'Delivered from SafiPay Security to your email',
-                              style: TextStyle(fontSize: 12)),
-                          activeThumbColor: AppColors.primary,
-                          value: prefs.emailEnabled,
-                          onChanged: (v) =>
-                              _update(prefs.copyWith(emailEnabled: v)),
-                        ),
-                      ],
-                    ),
+                  ListTile(
+                    leading: Icon(Icons.notifications_active_outlined,
+                        color: AppColors.primary),
+                    title: Text(AppLocalizations.tr('Push Notifications'), style: rowStyle),
+                    subtitle: Text(
+                        AppLocalizations.tr('To registered phones when device permission is on'),
+                        style: detailStyle),
+                    trailing: Text(AppLocalizations.tr('Required')),
                   ),
-                  const SizedBox(height: 18),
-
-                  const _SectionHeader('ALERT CATEGORIES'),
-                  SafiClayContainer(
-                    radius: 24,
-                    padding: const EdgeInsets.symmetric(vertical: 4),
-                    child: Column(
-                      children: [
-                        SwitchListTile(
-                          title: const Text('Transaction & Card Spend Alerts',
-                              style: TextStyle(
-                                  fontWeight: FontWeight.w700, fontSize: 14)),
-                          activeThumbColor: AppColors.primary,
-                          value: prefs.txAlerts,
-                          onChanged: (v) =>
-                              _update(prefs.copyWith(txAlerts: v)),
-                        ),
-                        const Divider(height: 1),
-                        SwitchListTile(
-                          title: const Text('Deposits & P2P Transfers',
-                              style: TextStyle(
-                                  fontWeight: FontWeight.w700, fontSize: 14)),
-                          activeThumbColor: AppColors.primary,
-                          value: prefs.depositTransferAlerts,
-                          onChanged: (v) => _update(
-                              prefs.copyWith(depositTransferAlerts: v)),
-                        ),
-                        const Divider(height: 1),
-                        SwitchListTile(
-                          title: const Text(
-                              'Card 60-Day / \$200 Activity Warnings',
-                              style: TextStyle(
-                                  fontWeight: FontWeight.w700, fontSize: 14)),
-                          activeThumbColor: AppColors.primary,
-                          value: prefs.cardLifecycleAlerts,
-                          onChanged: (v) =>
-                              _update(prefs.copyWith(cardLifecycleAlerts: v)),
-                        ),
-                        const Divider(height: 1),
-                        SwitchListTile(
-                          title: const Text('Security & Login Alerts',
-                              style: TextStyle(
-                                  fontWeight: FontWeight.w700, fontSize: 14)),
-                          activeThumbColor: AppColors.primary,
-                          value: prefs.securityAlerts,
-                          onChanged: (v) =>
-                              _update(prefs.copyWith(securityAlerts: v)),
-                        ),
-                        const Divider(height: 1),
-                        SwitchListTile(
-                          title: const Text('Account & Compliance Notices',
-                              style: TextStyle(
-                                  fontWeight: FontWeight.w700, fontSize: 14)),
-                          activeThumbColor: AppColors.primary,
-                          value: prefs.accountNotices,
-                          onChanged: (v) =>
-                              _update(prefs.copyWith(accountNotices: v)),
-                        ),
-                      ],
-                    ),
+                  const Divider(height: 1),
+                  ListTile(
+                    leading: Icon(Icons.mark_email_unread_outlined,
+                        color: AppColors.primary),
+                    title: Text(AppLocalizations.tr('Email Receipts & Security Alerts'),
+                        style: rowStyle),
+                    subtitle: Text(AppLocalizations.tr('Sent from SafiPay to your account email'),
+                        style: detailStyle),
+                    trailing: Text(AppLocalizations.tr('Required')),
                   ),
                 ],
               ),
+            ),
+            const SizedBox(height: 18),
+            const _SectionHeader('ALERT CATEGORIES'),
+            SafiClayContainer(
+              radius: 24,
+              padding: const EdgeInsets.symmetric(vertical: 4),
+              child: Column(
+                children: [
+                  ListTile(
+                      title:
+                          Text(AppLocalizations.tr('Transactions & card payments'), style: rowStyle),
+                      trailing: Text(AppLocalizations.tr('On'))),
+                  Divider(height: 1),
+                  ListTile(
+                      title: Text(AppLocalizations.tr('Deposits, withdrawals & transfers'),
+                          style: rowStyle),
+                      trailing: Text(AppLocalizations.tr('On'))),
+                  Divider(height: 1),
+                  ListTile(
+                      title: Text(AppLocalizations.tr('Identity verification & documents'),
+                          style: rowStyle),
+                      trailing: Text(AppLocalizations.tr('On'))),
+                  Divider(height: 1),
+                  ListTile(
+                      title: Text(AppLocalizations.tr('Account restrictions & security'),
+                          style: rowStyle),
+                      trailing: Text(AppLocalizations.tr('On'))),
+                  Divider(height: 1),
+                  ListTile(
+                      title: Text(AppLocalizations.tr('Support messages & ticket updates'),
+                          style: rowStyle),
+                      trailing: Text(AppLocalizations.tr('On'))),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -2252,7 +2442,9 @@ class _PrivacySettingsScreenState extends ConsumerState<PrivacySettingsScreen> {
       if (mounted) {
         setState(() => _draft = prev);
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Failed to update privacy settings: $e')),
+          SnackBar(
+              content: Text(AppLocalizations.localizeSystemMessage(
+                  'Failed to update privacy settings: $e'))),
         );
       }
     } finally {
@@ -2267,17 +2459,19 @@ class _PrivacySettingsScreenState extends ConsumerState<PrivacySettingsScreen> {
       ref.invalidate(privacySettingsProvider);
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
+        SnackBar(
           backgroundColor: AppColors.success,
           content: Text(
-            'Personal data archive request recorded for compliance processing.',
+            AppLocalizations.tr('Personal data archive request recorded for compliance processing.'),
           ),
         ),
       );
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Request failed: ${AppException.readable(e)}')),
+        SnackBar(
+            content: Text(AppLocalizations.localizeSystemMessage(
+                'Request failed: ${AppException.readable(e)}'))),
       );
     } finally {
       if (mounted) setState(() => _exporting = false);
@@ -2293,11 +2487,11 @@ class _PrivacySettingsScreenState extends ConsumerState<PrivacySettingsScreen> {
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
-        title: const Text('Privacy Settings'),
+        title: Text(AppLocalizations.tr('Privacy Settings')),
         actions: [
           if (_saving)
-            const Padding(
-              padding: EdgeInsets.only(right: 16),
+            Padding(
+              padding: EdgeInsetsDirectional.only(end: 16),
               child: Center(
                 child: SizedBox(
                   width: 16,
@@ -2314,7 +2508,7 @@ class _PrivacySettingsScreenState extends ConsumerState<PrivacySettingsScreen> {
       body: SafeArea(
         bottom: false,
         child: settingsAsync.isLoading && _draft == null
-            ? const Center(
+            ? Center(
                 child: CircularProgressIndicator(color: AppColors.primary),
               )
             : ListView(
@@ -2327,11 +2521,11 @@ class _PrivacySettingsScreenState extends ConsumerState<PrivacySettingsScreen> {
                     child: Column(
                       children: [
                         SwitchListTile(
-                          title: const Text('Discoverable by @SafiTag',
+                          title: Text(AppLocalizations.tr('Discoverable by @SafiTag'),
                               style: TextStyle(
                                   fontWeight: FontWeight.w700, fontSize: 14)),
-                          subtitle: const Text(
-                              'Allow contacts to find you via your handle',
+                          subtitle: Text(
+                              AppLocalizations.tr('Allow contacts to find you via your handle'),
                               style: TextStyle(fontSize: 12)),
                           activeThumbColor: AppColors.primary,
                           value: s.searchableByTag,
@@ -2340,7 +2534,7 @@ class _PrivacySettingsScreenState extends ConsumerState<PrivacySettingsScreen> {
                         ),
                         const Divider(height: 1),
                         SwitchListTile(
-                          title: const Text('Discoverable by Email',
+                          title: Text(AppLocalizations.tr('Discoverable by Email'),
                               style: TextStyle(
                                   fontWeight: FontWeight.w700, fontSize: 14)),
                           activeThumbColor: AppColors.primary,
@@ -2350,7 +2544,7 @@ class _PrivacySettingsScreenState extends ConsumerState<PrivacySettingsScreen> {
                         ),
                         const Divider(height: 1),
                         SwitchListTile(
-                          title: const Text('Discoverable by Phone Number',
+                          title: Text(AppLocalizations.tr('Discoverable by Phone Number'),
                               style: TextStyle(
                                   fontWeight: FontWeight.w700, fontSize: 14)),
                           activeThumbColor: AppColors.primary,
@@ -2360,7 +2554,7 @@ class _PrivacySettingsScreenState extends ConsumerState<PrivacySettingsScreen> {
                         ),
                         const Divider(height: 1),
                         SwitchListTile(
-                          title: const Text('Show Profile Photo in Transfers',
+                          title: Text(AppLocalizations.tr('Show Profile Photo in Transfers'),
                               style: TextStyle(
                                   fontWeight: FontWeight.w700, fontSize: 14)),
                           activeThumbColor: AppColors.primary,
@@ -2372,7 +2566,6 @@ class _PrivacySettingsScreenState extends ConsumerState<PrivacySettingsScreen> {
                     ),
                   ),
                   const SizedBox(height: 18),
-
                   const _SectionHeader('VISIBILITY & TELEMETRY'),
                   SafiClayContainer(
                     radius: 24,
@@ -2380,12 +2573,12 @@ class _PrivacySettingsScreenState extends ConsumerState<PrivacySettingsScreen> {
                     child: Column(
                       children: [
                         SwitchListTile(
-                          title: const Text(
-                              'Mask Dollar Amounts in Notifications',
+                          title: Text(
+                              AppLocalizations.tr('Mask Dollar Amounts in Notifications'),
                               style: TextStyle(
                                   fontWeight: FontWeight.w700, fontSize: 14)),
-                          subtitle: const Text(
-                              'Hide exact USD figures on lock-screen previews',
+                          subtitle: Text(
+                              AppLocalizations.tr('Hide exact USD figures on lock-screen previews'),
                               style: TextStyle(fontSize: 12)),
                           activeThumbColor: AppColors.primary,
                           value: s.hideAmountsInNotifications,
@@ -2394,11 +2587,11 @@ class _PrivacySettingsScreenState extends ConsumerState<PrivacySettingsScreen> {
                         ),
                         const Divider(height: 1),
                         SwitchListTile(
-                          title: const Text('Diagnostic Crash Telemetry',
+                          title: Text(AppLocalizations.tr('Diagnostic Crash Telemetry'),
                               style: TextStyle(
                                   fontWeight: FontWeight.w700, fontSize: 14)),
-                          subtitle: const Text(
-                              'Share anonymized stability diagnostics',
+                          subtitle: Text(
+                              AppLocalizations.tr('Share anonymized stability diagnostics'),
                               style: TextStyle(fontSize: 12)),
                           activeThumbColor: AppColors.primary,
                           value: s.analyticsOptIn,
@@ -2409,7 +2602,6 @@ class _PrivacySettingsScreenState extends ConsumerState<PrivacySettingsScreen> {
                     ),
                   ),
                   const SizedBox(height: 18),
-
                   const _SectionHeader('DATA OWNERSHIP & GDPR'),
                   SafiClayContainer(
                     radius: 24,
@@ -2417,8 +2609,8 @@ class _PrivacySettingsScreenState extends ConsumerState<PrivacySettingsScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        const Text(
-                          'Download Your SafiPay Archive',
+                        Text(
+                          AppLocalizations.tr('Download Your SafiPay Archive'),
                           style: TextStyle(
                             fontWeight: FontWeight.w800,
                             fontSize: 15,
@@ -2429,14 +2621,14 @@ class _PrivacySettingsScreenState extends ConsumerState<PrivacySettingsScreen> {
                           s.lastExportRequestedAt != null
                               ? 'Last export requested: ${AppFormatters.shortDate(s.lastExportRequestedAt)}'
                               : 'Request a copy of your profile, ledger statements, and KYC submission metadata.',
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 12,
                             color: AppColors.textSecondary,
                           ),
                         ),
                         const SizedBox(height: 14),
                         SafiClayButton(
-                          label: 'Request Personal Data Export',
+                          label: AppLocalizations.tr('Request Personal Data Export'),
                           icon: Icons.download_for_offline_outlined,
                           isSecondary: true,
                           isLoading: _exporting,
@@ -2476,7 +2668,7 @@ class LegalCenterScreen extends ConsumerWidget {
           22,
           28 + MediaQuery.of(ctx).padding.bottom,
         ),
-        decoration: const BoxDecoration(
+        decoration: BoxDecoration(
           color: AppColors.background,
           borderRadius: BorderRadius.vertical(top: Radius.circular(30)),
         ),
@@ -2502,7 +2694,7 @@ class LegalCenterScreen extends ConsumerWidget {
                 padding: const EdgeInsets.all(18),
                 child: Text(
                   body,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 13.5,
                     color: AppColors.textPrimary,
                     height: 1.6,
@@ -2523,7 +2715,7 @@ class LegalCenterScreen extends ConsumerWidget {
 
     return Scaffold(
       backgroundColor: AppColors.background,
-      appBar: AppBar(title: const Text('Legal & Compliance')),
+      appBar: AppBar(title: Text(AppLocalizations.tr('Legal & Compliance'))),
       body: SafeArea(
         bottom: false,
         child: ListView(
@@ -2539,12 +2731,12 @@ class LegalCenterScreen extends ConsumerWidget {
                     children: [
                       const SafiPayBrandMark(size: 38),
                       const SizedBox(width: 12),
-                      const Expanded(
+                      Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              'SAFI INTERNATIONAL CAPITAL LTD',
+                              AppLocalizations.tr('SAFI INTERNATIONAL CAPITAL LTD'),
                               style: TextStyle(
                                 fontWeight: FontWeight.w800,
                                 fontSize: 14,
@@ -2563,8 +2755,8 @@ class LegalCenterScreen extends ConsumerWidget {
                     ],
                   ),
                   const SizedBox(height: 14),
-                  const Text(
-                    'SafiPay operates under strict KYC/AML identity verification, encrypted vault storage, and regulated virtual card issuing program rules.',
+                  Text(
+                    AppLocalizations.tr('SafiPay operates under strict KYC/AML identity verification, encrypted vault storage, and regulated virtual card issuing program rules.'),
                     style: TextStyle(
                       fontSize: 12.5,
                       color: AppColors.textSecondary,
@@ -2575,7 +2767,6 @@ class LegalCenterScreen extends ConsumerWidget {
               ),
             ),
             const SizedBox(height: 18),
-
             const _SectionHeader('LIVE FEE & CARD POLICY SCHEDULE'),
             SafiClayContainer(
               radius: 24,
@@ -2615,7 +2806,6 @@ class LegalCenterScreen extends ConsumerWidget {
               ),
             ),
             const SizedBox(height: 18),
-
             const _SectionHeader('OFFICIAL AGREEMENTS & POLICIES'),
             SafiClayContainer(
               radius: 24,
@@ -2624,11 +2814,11 @@ class LegalCenterScreen extends ConsumerWidget {
                 children: [
                   _SettingsTile(
                     icon: Icons.description_outlined,
-                    title: 'Terms & Conditions',
-                    subtitle: 'Platform usage, wallet custody & eligibility',
+                    title: AppLocalizations.tr('Terms & Conditions'),
+                    subtitle: AppLocalizations.tr('Platform usage, wallet custody & eligibility'),
                     onTap: () => _openDocument(
                       context,
-                      title: 'Terms & Conditions',
+                      title: AppLocalizations.tr('Terms & Conditions'),
                       body:
                           'By using SafiPay (operated by SAFI INTERNATIONAL CAPITAL LTD), you agree to provide accurate legal identity details, safeguard your 6-digit PIN and passkeys, and use virtual Visa cards strictly for lawful global commerce. Accounts remain subject to KYC/AML screening and sanctions restrictions.',
                     ),
@@ -2636,11 +2826,11 @@ class LegalCenterScreen extends ConsumerWidget {
                   const Divider(height: 1),
                   _SettingsTile(
                     icon: Icons.privacy_tip_outlined,
-                    title: 'Privacy & Vault Policy',
-                    subtitle: 'Cloudflare R2 encrypted storage & GDPR rights',
+                    title: AppLocalizations.tr('Privacy & Vault Policy'),
+                    subtitle: AppLocalizations.tr('Cloudflare R2 encrypted storage & GDPR rights'),
                     onTap: () => _openDocument(
                       context,
-                      title: 'Privacy & Data Protection',
+                      title: AppLocalizations.tr('Privacy & Data Protection'),
                       body:
                           'Identity documents, selfies, and address proofs are encrypted in transit via TLS and stored inside our access-controlled Cloudflare R2 Private Vault for regulatory review. Full card PAN and CVV numbers are never persisted inside SafiPay databases and are retrieved transiently only upon biometric or PIN verification.',
                     ),
@@ -2648,11 +2838,12 @@ class LegalCenterScreen extends ConsumerWidget {
                   const Divider(height: 1),
                   _SettingsTile(
                     icon: Icons.credit_card_outlined,
-                    title: 'Virtual Cardholder Agreement',
-                    subtitle: '60-day / \$200 activity & decline rate protection',
+                    title: AppLocalizations.tr('Virtual Cardholder Agreement'),
+                    subtitle:
+                        '60-day / \$200 activity & decline rate protection',
                     onTap: () => _openDocument(
                       context,
-                      title: 'Virtual Visa Cardholder Terms',
+                      title: AppLocalizations.tr('Virtual Visa Cardholder Terms'),
                       body:
                           'Issued Virtual Visa Cards require at least \$${settings.inactivityMinVolumeUsd.toStringAsFixed(2)} in qualifying cumulative activity over ${settings.inactivityMaxDays} consecutive days. Automated warnings are sent on Day 45 and Day 55; cards below threshold on Day 60 are automatically closed after unloading remaining balance back to your SafiPay USD wallet. Repeated declined transactions above program thresholds may trigger temporary card protection.',
                     ),
@@ -2660,11 +2851,11 @@ class LegalCenterScreen extends ConsumerWidget {
                   const Divider(height: 1),
                   _SettingsTile(
                     icon: Icons.gavel_rounded,
-                    title: 'Risk & Compliance Disclosures',
-                    subtitle: 'Supported rails, digital assets & dispute rules',
+                    title: AppLocalizations.tr('Risk & Compliance Disclosures'),
+                    subtitle: AppLocalizations.tr('Supported rails, digital assets & dispute rules'),
                     onTap: () => _openDocument(
                       context,
-                      title: 'Risk Disclosures',
+                      title: AppLocalizations.tr('Risk Disclosures'),
                       body:
                           'On-chain USDT and USDC deposits must strictly match the selected network (TRC20, BEP20, or ERC20); transfers sent on unsupported networks cannot be recovered. Legal identity and residential address fields lock upon verification and require formal Admin review via an Address Change Appeal.',
                     ),
@@ -2693,7 +2884,7 @@ class _LegalFeeRow extends StatelessWidget {
         Expanded(
           child: Text(
             label,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 13,
               color: AppColors.textSecondary,
             ),
@@ -2701,7 +2892,7 @@ class _LegalFeeRow extends StatelessWidget {
         ),
         Text(
           value,
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 13.5,
             fontWeight: FontWeight.w800,
             color: AppColors.primaryDark,
@@ -2742,16 +2933,16 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
       final user = SupabaseService().currentUser;
       if (user?.email != null) {
         await SupabaseService().client.auth.signInWithPassword(
-          email: user!.email!,
-          password: _currentPassCtrl.text,
-        );
+              email: user!.email!,
+              password: _currentPassCtrl.text,
+            );
       }
       await SupabaseService().client.auth.reauthenticate();
       setState(() => _reauthSent = true);
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('6-digit reauthentication code sent to your email.'),
+        SnackBar(
+          content: Text(AppLocalizations.tr('6-digit reauthentication code sent to your email.')),
           backgroundColor: AppColors.success,
         ),
       );
@@ -2794,8 +2985,8 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
 
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Password updated successfully!'),
+        SnackBar(
+          content: Text(AppLocalizations.tr('Password updated successfully!')),
           backgroundColor: AppColors.success,
         ),
       );
@@ -2820,7 +3011,7 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.background,
-      appBar: AppBar(title: const Text('Change Password')),
+      appBar: AppBar(title: Text(AppLocalizations.tr('Change Password'))),
       body: SafeArea(
         bottom: false,
         child: SingleChildScrollView(
@@ -2841,10 +3032,12 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                       TextFormField(
                         controller: _currentPassCtrl,
                         obscureText: true,
-                        validator: (v) => AppValidators.requiredField(v, label: 'Current password'),
-                        decoration: const InputDecoration(
-                          labelText: 'Current Password',
-                          prefixIcon: Icon(Icons.lock_outline_rounded, size: 20),
+                        validator: (v) => AppValidators.requiredField(v,
+                            label: AppLocalizations.tr('Current password')),
+                        decoration: InputDecoration(
+                          labelText: AppLocalizations.tr('Current Password'),
+                          prefixIcon:
+                              Icon(Icons.lock_outline_rounded, size: 20),
                         ),
                       ),
                       const SizedBox(height: 14),
@@ -2852,8 +3045,8 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                         controller: _newPassCtrl,
                         obscureText: true,
                         validator: AppValidators.password,
-                        decoration: const InputDecoration(
-                          labelText: 'New Password',
+                        decoration: InputDecoration(
+                          labelText: AppLocalizations.tr('New Password'),
                           prefixIcon: Icon(Icons.lock_reset_rounded, size: 20),
                         ),
                       ),
@@ -2861,9 +3054,10 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                       TextFormField(
                         controller: _confirmPassCtrl,
                         obscureText: true,
-                        decoration: const InputDecoration(
-                          labelText: 'Confirm New Password',
-                          prefixIcon: Icon(Icons.lock_outline_rounded, size: 20),
+                        decoration: InputDecoration(
+                          labelText: AppLocalizations.tr('Confirm New Password'),
+                          prefixIcon:
+                              Icon(Icons.lock_outline_rounded, size: 20),
                         ),
                       ),
                       const SizedBox(height: 14),
@@ -2874,8 +3068,8 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                               controller: _reauthCodeCtrl,
                               keyboardType: TextInputType.number,
                               maxLength: 6,
-                              decoration: const InputDecoration(
-                                labelText: '6-Digit Reauth Code (if required)',
+                              decoration: InputDecoration(
+                                labelText: AppLocalizations.tr('6-Digit Reauth Code (if required)'),
                                 counterText: '',
                               ),
                             ),
@@ -2886,7 +3080,8 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                             height: 52,
                             child: OutlinedButton(
                               onPressed: _loading ? null : _sendReauthCode,
-                              child: Text(_reauthSent ? 'Resend' : 'Send Code'),
+                              child: Text(AppLocalizations.tr(
+                                  _reauthSent ? 'Resend' : 'Send Code')),
                             ),
                           ),
                         ],
@@ -2896,7 +3091,7 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                 ),
                 const SizedBox(height: 24),
                 SafiClayButton(
-                  label: 'Update Password',
+                  label: AppLocalizations.tr('Update Password'),
                   icon: Icons.check_circle_outline_rounded,
                   isLoading: _loading,
                   onPressed: _submit,
@@ -2917,7 +3112,7 @@ class LoginActivityScreen extends ConsumerWidget {
   Future<void> _logoutCurrentDevice(BuildContext context, WidgetRef ref) async {
     AppSecurity.lockSession();
     await SupabaseService().recordSecurityEvent(eventType: 'MANUAL_LOGOUT');
-    await SupabaseService().client.auth.signOut();
+    await SupabaseService().signOutCurrentDevice();
     refreshAllFinancialData(ref);
     if (context.mounted) context.go('/welcome');
   }
@@ -2928,19 +3123,19 @@ class LoginActivityScreen extends ConsumerWidget {
       builder: (ctx) => AlertDialog(
         backgroundColor: AppColors.surface,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-        title: const Text('Log Out All Devices?'),
-        content: const Text(
-          'This will immediately revoke active sessions across every phone and browser signed into your SafiPay account.',
+        title: Text(AppLocalizations.tr('Log Out All Devices?')),
+        content: Text(
+          AppLocalizations.tr('This will immediately revoke active sessions across every phone and browser signed into your SafiPay account.'),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Cancel'),
+            child: Text(AppLocalizations.tr('Cancel')),
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(backgroundColor: AppColors.error),
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Log Out Everywhere'),
+            child: Text(AppLocalizations.tr('Log Out Everywhere')),
           ),
         ],
       ),
@@ -2959,7 +3154,7 @@ class LoginActivityScreen extends ConsumerWidget {
 
     return Scaffold(
       backgroundColor: AppColors.background,
-      appBar: AppBar(title: const Text('Login Activity')),
+      appBar: AppBar(title: Text(AppLocalizations.tr('Login Activity'))),
       body: SafeArea(
         bottom: false,
         child: RefreshIndicator(
@@ -2972,12 +3167,12 @@ class LoginActivityScreen extends ConsumerWidget {
             padding: const EdgeInsets.fromLTRB(20, 14, 20, 40),
             children: [
               devAsync.when(
-                loading: () => const SafiClayContainer(
+                loading: () => SafiClayContainer(
                   child: Row(
                     children: [
                       CircularProgressIndicator(color: AppColors.primary),
                       SizedBox(width: 14),
-                      Text('Scanning active device & IP location...'),
+                      Flexible(child: Text(AppLocalizations.tr('Scanning active device & IP location...'))),
                     ],
                   ),
                 ),
@@ -2990,7 +3185,8 @@ class LoginActivityScreen extends ConsumerWidget {
                     children: [
                       Row(
                         children: [
-                          CircularCountryFlag(isoCode: dev.countryCode, size: 36),
+                          CircularCountryFlag(
+                              isoCode: dev.countryCode, size: 36),
                           const SizedBox(width: 12),
                           Expanded(
                             child: Column(
@@ -3005,7 +3201,7 @@ class LoginActivityScreen extends ConsumerWidget {
                                 ),
                                 Text(
                                   '${dev.locationSummary} • IP ${dev.ipAddress}',
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontSize: 12,
                                     color: AppColors.primary,
                                     fontWeight: FontWeight.w700,
@@ -3014,8 +3210,8 @@ class LoginActivityScreen extends ConsumerWidget {
                               ],
                             ),
                           ),
-                          const SafiStatusBadge(
-                            label: 'ACTIVE NOW',
+                          SafiStatusBadge(
+                            label: AppLocalizations.tr('ACTIVE NOW'),
                             textColor: AppColors.success,
                             bgColor: AppColors.successSoft,
                           ),
@@ -3026,7 +3222,7 @@ class LoginActivityScreen extends ConsumerWidget {
                         children: [
                           Expanded(
                             child: SafiClayButton(
-                              label: 'Log Out Device',
+                              label: AppLocalizations.tr('Log Out Device'),
                               icon: Icons.logout_rounded,
                               isSecondary: true,
                               onPressed: () =>
@@ -3040,9 +3236,9 @@ class LoginActivityScreen extends ConsumerWidget {
                 ),
               ),
               const SizedBox(height: 18),
-
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              Wrap(
+                crossAxisAlignment: WrapCrossAlignment.center,
+                alignment: WrapAlignment.spaceBetween,
                 children: [
                   const _SectionHeader('ALL LOGGED-IN SESSIONS & TIMELINE'),
                   logsAsync.whenOrNull(
@@ -3050,7 +3246,7 @@ class LoginActivityScreen extends ConsumerWidget {
                           padding: const EdgeInsets.only(bottom: 8),
                           child: Text(
                             '${logs.length} Events',
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 11.5,
                               fontWeight: FontWeight.w800,
                               color: AppColors.primary,
@@ -3062,7 +3258,7 @@ class LoginActivityScreen extends ConsumerWidget {
                 ],
               ),
               logsAsync.when(
-                loading: () => const Center(
+                loading: () => Center(
                   child: CircularProgressIndicator(color: AppColors.primary),
                 ),
                 error: (e, _) => SafiClayContainer(
@@ -3070,10 +3266,10 @@ class LoginActivityScreen extends ConsumerWidget {
                 ),
                 data: (logs) {
                   if (logs.isEmpty) {
-                    return const SafiClayContainer(
+                    return SafiClayContainer(
                       radius: 22,
                       child: Text(
-                        'Every login and unlock from mobile or web devices with exact country flag, model, IP and timestamp appears here for both you and Compliance Admins.',
+                        AppLocalizations.tr('Every login and unlock from mobile or web devices with exact country flag, model, IP and timestamp appears here for both you and Compliance Admins.'),
                         style: TextStyle(
                           fontSize: 12.5,
                           color: AppColors.textSecondary,
@@ -3102,7 +3298,7 @@ class LoginActivityScreen extends ConsumerWidget {
                                       isoCode: log.countryCode!,
                                       size: 32,
                                     )
-                                  : const Icon(
+                                  : Icon(
                                       Icons.smartphone_rounded,
                                       color: AppColors.primaryDark,
                                       size: 28,
@@ -3122,7 +3318,7 @@ class LoginActivityScreen extends ConsumerWidget {
                                     const SizedBox(height: 3),
                                     Text(
                                       '${loc.isNotEmpty ? loc : 'Verified Location'}${log.ipAddress != null ? ' • IP ${log.ipAddress}' : ''}',
-                                      style: const TextStyle(
+                                      style: TextStyle(
                                         fontSize: 12,
                                         color: AppColors.primaryDark,
                                         fontWeight: FontWeight.w600,
@@ -3131,7 +3327,7 @@ class LoginActivityScreen extends ConsumerWidget {
                                     const SizedBox(height: 3),
                                     Text(
                                       '${log.eventType.replaceAll('_', ' ')} • ${AppFormatters.shortDate(log.createdAt)}',
-                                      style: const TextStyle(
+                                      style: TextStyle(
                                         fontSize: 11.5,
                                         color: AppColors.textSecondary,
                                       ),
@@ -3148,26 +3344,25 @@ class LoginActivityScreen extends ConsumerWidget {
                 },
               ),
               const SizedBox(height: 16),
-
               SafiClayContainer(
                 radius: 22,
                 color: AppColors.errorSoft,
                 padding: const EdgeInsets.symmetric(vertical: 16),
                 onTap: () => _logoutAllDevices(context, ref),
-                child: const Row(
+                child: Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
                     Icon(Icons.phonelink_erase_rounded,
                         color: AppColors.error, size: 20),
                     SizedBox(width: 8),
-                    Text(
-                      'Log Out From All Devices',
+                    Flexible(child: Text(
+                      AppLocalizations.tr('Log Out From All Devices'),
                       style: TextStyle(
                         color: AppColors.error,
                         fontWeight: FontWeight.w800,
                         fontSize: 14.5,
                       ),
-                    ),
+                    )),
                   ],
                 ),
               ),
@@ -3208,8 +3403,8 @@ class _ChangeEmailScreenState extends ConsumerState<ChangeEmailScreen> {
 
     try {
       await SupabaseService().client.auth.updateUser(
-        UserAttributes(email: _newEmailCtrl.text.trim()),
-      );
+            UserAttributes(email: _newEmailCtrl.text.trim()),
+          );
       setState(() => _codeSent = true);
     } catch (e) {
       setState(() => _error = AppException.readable(e));
@@ -3220,8 +3415,8 @@ class _ChangeEmailScreenState extends ConsumerState<ChangeEmailScreen> {
 
   Future<void> _verifyNewEmailCode() async {
     if (_otpCtrl.text.trim().length != 6) {
-      setState(() =>
-          _error = 'Enter the 6-digit verification code sent to your new email.');
+      setState(() => _error =
+          'Enter the 6-digit verification code sent to your new email.');
       return;
     }
 
@@ -3233,18 +3428,18 @@ class _ChangeEmailScreenState extends ConsumerState<ChangeEmailScreen> {
     try {
       final newEmail = _newEmailCtrl.text.trim();
       await SupabaseService().client.auth.verifyOTP(
-        email: newEmail,
-        token: _otpCtrl.text.trim(),
-        type: OtpType.emailChange,
-      );
+            email: newEmail,
+            token: _otpCtrl.text.trim(),
+            type: OtpType.emailChange,
+          );
       await SupabaseService().updateProfile({'email': newEmail});
       await SupabaseService().recordSecurityEvent(eventType: 'EMAIL_CHANGED');
       ref.invalidate(userProfileProvider);
 
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Email address updated and verified!'),
+        SnackBar(
+          content: Text(AppLocalizations.tr('Email address updated and verified!')),
           backgroundColor: AppColors.success,
         ),
       );
@@ -3269,7 +3464,7 @@ class _ChangeEmailScreenState extends ConsumerState<ChangeEmailScreen> {
 
     return Scaffold(
       backgroundColor: AppColors.background,
-      appBar: AppBar(title: const Text('Change Email Address')),
+      appBar: AppBar(title: Text(AppLocalizations.tr('Change Email Address'))),
       body: SafeArea(
         bottom: false,
         child: SingleChildScrollView(
@@ -3286,15 +3481,13 @@ class _ChangeEmailScreenState extends ConsumerState<ChangeEmailScreen> {
                       width: 50,
                       height: 50,
                       decoration: BoxDecoration(
-                        gradient: const LinearGradient(
-                          colors: [Color(0xFF2EA08A), Color(0xFF173C37)],
-                        ),
+                        gradient: AppColors.primaryGradient,
                         borderRadius: BorderRadius.circular(16),
                         boxShadow: AppShadows.clayPrimaryButton,
                       ),
-                      child: const Icon(
+                      child: Icon(
                         Icons.mark_email_read_outlined,
-                        color: Colors.white,
+                        color: AppColors.onPrimary,
                         size: 24,
                       ),
                     ),
@@ -3303,8 +3496,8 @@ class _ChangeEmailScreenState extends ConsumerState<ChangeEmailScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Text(
-                            'Secure Email Migration',
+                          Text(
+                            AppLocalizations.tr('Secure Email Migration'),
                             style: TextStyle(
                               fontWeight: FontWeight.w800,
                               fontSize: 16.5,
@@ -3315,7 +3508,7 @@ class _ChangeEmailScreenState extends ConsumerState<ChangeEmailScreen> {
                             _codeSent
                                 ? 'Enter the 6-digit security code sent to ${_newEmailCtrl.text.trim()}'
                                 : 'Update your primary SafiPay login and receipt email with 6-digit OTP verification.',
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 12,
                               color: AppColors.textSecondary,
                               height: 1.4,
@@ -3328,12 +3521,10 @@ class _ChangeEmailScreenState extends ConsumerState<ChangeEmailScreen> {
                 ),
               ),
               const SizedBox(height: 16),
-
               if (_error != null) ...[
                 SafiErrorBanner(message: _error!),
                 const SizedBox(height: 16),
               ],
-
               SafiClayContainer(
                 radius: 26,
                 padding: const EdgeInsets.all(20),
@@ -3341,8 +3532,8 @@ class _ChangeEmailScreenState extends ConsumerState<ChangeEmailScreen> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     if (currentEmail.isNotEmpty) ...[
-                      const Text(
-                        'CURRENT VERIFIED EMAIL',
+                      Text(
+                        AppLocalizations.tr('CURRENT VERIFIED EMAIL'),
                         style: TextStyle(
                           fontSize: 10.5,
                           fontWeight: FontWeight.w800,
@@ -3362,29 +3553,28 @@ class _ChangeEmailScreenState extends ConsumerState<ChangeEmailScreen> {
                         ),
                         child: Row(
                           children: [
-                            const Icon(Icons.verified_rounded,
+                            Icon(Icons.verified_rounded,
                                 size: 17, color: AppColors.success),
                             const SizedBox(width: 8),
                             Expanded(
                               child: Text(
                                 currentEmail,
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontWeight: FontWeight.w700,
                                   fontSize: 13.5,
                                   color: AppColors.primaryDark,
                                 ),
                               ),
                             ),
-                            const Icon(Icons.lock_outline_rounded,
+                            Icon(Icons.lock_outline_rounded,
                                 size: 15, color: AppColors.textMuted),
                           ],
                         ),
                       ),
                       const SizedBox(height: 18),
                     ],
-
-                    const Text(
-                      'NEW EMAIL ADDRESS',
+                    Text(
+                      AppLocalizations.tr('NEW EMAIL ADDRESS'),
                       style: TextStyle(
                         fontSize: 10.5,
                         fontWeight: FontWeight.w800,
@@ -3399,7 +3589,7 @@ class _ChangeEmailScreenState extends ConsumerState<ChangeEmailScreen> {
                         vertical: 4,
                       ),
                       decoration: BoxDecoration(
-                        color: const Color(0xFFF3F7F5),
+                        color: AppColors.secondarySurface,
                         borderRadius: BorderRadius.circular(16),
                         border: Border.all(color: AppColors.border),
                       ),
@@ -3418,10 +3608,9 @@ class _ChangeEmailScreenState extends ConsumerState<ChangeEmailScreen> {
                         ),
                       ),
                     ),
-
                     if (_codeSent) ...[
                       const SizedBox(height: 18),
-                      const Text(
+                      Text(
                         '6-DIGIT VERIFICATION CODE',
                         style: TextStyle(
                           fontSize: 10.5,
@@ -3437,7 +3626,7 @@ class _ChangeEmailScreenState extends ConsumerState<ChangeEmailScreen> {
                           vertical: 4,
                         ),
                         decoration: BoxDecoration(
-                          color: const Color(0xFFF3F7F5),
+                          color: AppColors.secondarySurface,
                           borderRadius: BorderRadius.circular(16),
                           border: Border.all(
                             color: AppColors.primary.withValues(alpha: 0.4),
@@ -3475,11 +3664,11 @@ class _ChangeEmailScreenState extends ConsumerState<ChangeEmailScreen> {
                                       _codeSent = false;
                                       _otpCtrl.clear();
                                     }),
-                            child: const Text('Change Email'),
+                            child: Text(AppLocalizations.tr('Change Email')),
                           ),
                           TextButton(
                             onPressed: _loading ? null : _requestEmailChange,
-                            child: const Text('Resend Code'),
+                            child: Text(AppLocalizations.tr('Resend Code')),
                           ),
                         ],
                       ),
@@ -3488,7 +3677,6 @@ class _ChangeEmailScreenState extends ConsumerState<ChangeEmailScreen> {
                 ),
               ),
               const SizedBox(height: 22),
-
               SafiClayButton(
                 label: _codeSent
                     ? 'Verify & Update Email'

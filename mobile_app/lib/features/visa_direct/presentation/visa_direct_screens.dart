@@ -3,6 +3,7 @@
 // File: lib/features/visa_direct/presentation/visa_direct_screens.dart
 // ==============================================================================
 
+import 'package:safipay_app/core/utils/payment_amount.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -17,6 +18,7 @@ import '../../../shared/services/app_providers.dart';
 import '../../../shared/widgets/safipay_components.dart';
 import '../../../shared/widgets/safipay_illustrations.dart';
 
+import '../../../app/localization/app_localizations.dart';
 /// Screen 49: Receive Money via Visa Direct
 class VisaDirectReceiveScreen extends ConsumerWidget {
   const VisaDirectReceiveScreen({super.key});
@@ -31,7 +33,7 @@ class VisaDirectReceiveScreen extends ConsumerWidget {
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
-        title: const Text('Receive via Visa Direct'),
+        title: Text(AppLocalizations.tr('Receive via Visa Direct')),
       ),
       body: SafeArea(
         child: SingleChildScrollView(
@@ -44,11 +46,12 @@ class VisaDirectReceiveScreen extends ConsumerWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    Wrap(
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      alignment: WrapAlignment.spaceBetween,
                       children: [
-                        const Text(
-                          'Push-to-Card Deposits',
+                        Text(
+                          AppLocalizations.tr('Push-to-Card Deposits'),
                           style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
                         ),
                         SafiStatusBadge.fromStatus(
@@ -57,14 +60,14 @@ class VisaDirectReceiveScreen extends ConsumerWidget {
                       ],
                     ),
                     const SizedBox(height: 10),
-                    const Text(
-                      'Receive eligible Visa Direct payouts to your virtual Visa card number where supported by the sending platform and issuer.',
+                    Text(
+                      AppLocalizations.tr('Receive eligible Visa Direct payouts to your virtual Visa card number where supported by the sending platform and issuer.'),
                       style: TextStyle(fontSize: 13, color: AppColors.textSecondary, height: 1.45),
                     ),
                     const SizedBox(height: 18),
                     if (activeCard != null) ...[
-                      const Text(
-                        'Your Card Reference',
+                      Text(
+                        AppLocalizations.tr('Your Card Reference'),
                         style: TextStyle(fontSize: 11, color: AppColors.textMuted),
                       ),
                       const SizedBox(height: 6),
@@ -89,14 +92,14 @@ class VisaDirectReceiveScreen extends ConsumerWidget {
                             TextButton.icon(
                               onPressed: () => context.go('/cards'),
                               icon: const Icon(Icons.visibility_outlined, size: 17),
-                              label: const Text('Reveal Full PAN'),
+                              label: Text(AppLocalizations.tr('Reveal Full PAN')),
                             ),
                           ],
                         ),
                       ),
                     ] else
                       SafiClayButton(
-                        label: 'Issue a Virtual Visa Card First',
+                        label: AppLocalizations.tr('Issue a Virtual Visa Card First'),
                         icon: Icons.credit_card_rounded,
                         onPressed: () => context.push('/cards/order'),
                       ),
@@ -110,8 +113,8 @@ class VisaDirectReceiveScreen extends ConsumerWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text(
-                      'Fees & Restrictions',
+                    Text(
+                      AppLocalizations.tr('Fees & Restrictions'),
                       style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
                     ),
                     const SizedBox(height: 12),
@@ -119,8 +122,8 @@ class VisaDirectReceiveScreen extends ConsumerWidget {
                     const Divider(height: 20),
                     const _InfoLine('Settlement Currency', 'USD'),
                     const Divider(height: 20),
-                    const Text(
-                      'Important Note: Availability depends on the external sender platform, regional rules, and issuer permissions.',
+                    Text(
+                      AppLocalizations.tr('Important Note: Availability depends on the external sender platform, regional rules, and issuer permissions.'),
                       style: TextStyle(fontSize: 12, color: AppColors.textSecondary, height: 1.4),
                     ),
                   ],
@@ -129,7 +132,7 @@ class VisaDirectReceiveScreen extends ConsumerWidget {
               const SizedBox(height: 20),
 
               SafiClayButton(
-                label: 'Receive via @SafiTag QR Instead',
+                label: AppLocalizations.tr('Receive via @SafiTag QR Instead'),
                 icon: Icons.qr_code_2_rounded,
                 isSecondary: true,
                 onPressed: () => context.push('/receive'),
@@ -150,11 +153,12 @@ class _InfoLine extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+    return Wrap(
+      crossAxisAlignment: WrapCrossAlignment.center,
+      alignment: WrapAlignment.spaceBetween,
       children: [
-        Text(label, style: const TextStyle(fontSize: 13, color: AppColors.textSecondary)),
-        Text(value, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
+        Text(AppLocalizations.tr(label), style: TextStyle(fontSize: 13, color: AppColors.textSecondary)),
+        Text(AppLocalizations.localizeSystemMessage(value), style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
       ],
     );
   }
@@ -177,7 +181,7 @@ class _VisaDirectSendScreenState extends ConsumerState<VisaDirectSendScreen> {
 
   void _review() {
     if (!_formKey.currentState!.validate()) return;
-    final amount = double.tryParse(_amountCtrl.text.trim()) ?? 0.0;
+    final amount = parsePaymentAmount(_amountCtrl.text) ?? 0.0;
     ref.read(transferDraftProvider.notifier).state = TransferDraft(
       destinationCardNumber: _cardCtrl.text.replaceAll(RegExp(r'\s+'), ''),
       recipientName: _nameCtrl.text.trim(),
@@ -198,7 +202,7 @@ class _VisaDirectSendScreenState extends ConsumerState<VisaDirectSendScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.background,
-      appBar: AppBar(title: const Text('Visa Direct Send')),
+      appBar: AppBar(title: Text(AppLocalizations.tr('Visa Direct Send'))),
       body: SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(20),
@@ -207,13 +211,13 @@ class _VisaDirectSendScreenState extends ConsumerState<VisaDirectSendScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const Text(
-                  'Send to External Visa Card',
+                Text(
+                  AppLocalizations.tr('Send to External Visa Card'),
                   style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
                 ),
                 const SizedBox(height: 6),
-                const Text(
-                  'Transfer USD directly to an eligible external 16-digit Visa card.',
+                Text(
+                  AppLocalizations.tr('Transfer USD directly to an eligible external 16-digit Visa card.'),
                   style: TextStyle(fontSize: 13, color: AppColors.textSecondary),
                 ),
                 const SizedBox(height: 20),
@@ -227,8 +231,8 @@ class _VisaDirectSendScreenState extends ConsumerState<VisaDirectSendScreen> {
                         inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                         maxLength: 16,
                         validator: AppValidators.cardNumber16,
-                        decoration: const InputDecoration(
-                          labelText: 'Destination 16-Digit Visa Card Number',
+                        decoration: InputDecoration(
+                          labelText: AppLocalizations.tr('Destination 16-Digit Visa Card Number'),
                           counterText: '',
                           prefixIcon: Icon(Icons.credit_card_rounded, size: 20),
                         ),
@@ -237,9 +241,9 @@ class _VisaDirectSendScreenState extends ConsumerState<VisaDirectSendScreen> {
                       TextFormField(
                         controller: _nameCtrl,
                         textCapitalization: TextCapitalization.words,
-                        validator: (v) => AppValidators.requiredField(v, label: 'Recipient name'),
-                        decoration: const InputDecoration(
-                          labelText: 'Cardholder Name',
+                        validator: (v) => AppValidators.requiredField(v, label: AppLocalizations.tr('Recipient name')),
+                        decoration: InputDecoration(
+                          labelText: AppLocalizations.tr('Cardholder Name'),
                           prefixIcon: Icon(Icons.person_outline_rounded, size: 20),
                         ),
                       ),
@@ -248,8 +252,8 @@ class _VisaDirectSendScreenState extends ConsumerState<VisaDirectSendScreen> {
                         controller: _amountCtrl,
                         keyboardType: const TextInputType.numberWithOptions(decimal: true),
                         validator: (v) => AppValidators.positiveAmount(v, min: 5.0),
-                        decoration: const InputDecoration(
-                          labelText: 'Amount (USD)',
+                        decoration: InputDecoration(
+                          labelText: AppLocalizations.tr('Amount (USD)'),
                           prefixText: '\$ ',
                           prefixIcon: Icon(Icons.attach_money_rounded, size: 20),
                         ),
@@ -261,7 +265,7 @@ class _VisaDirectSendScreenState extends ConsumerState<VisaDirectSendScreen> {
 
                 ElevatedButton(
                   onPressed: _review,
-                  child: const Text('Review Visa Direct Transfer'),
+                  child: Text(AppLocalizations.tr('Review Visa Direct Transfer')),
                 ),
               ],
             ),
@@ -288,6 +292,7 @@ class _VisaDirectReviewScreenState
   String? _error;
 
   Future<void> _execute() async {
+    if (_processing || _result != null) return;
     final draft = ref.read(transferDraftProvider);
     setState(() {
       _processing = true;
@@ -300,12 +305,14 @@ class _VisaDirectReviewScreenState
         recipientName: draft.recipientName,
         amountUsd: draft.amountUsd,
       );
+      if (!mounted) return;
       refreshAllFinancialData(ref);
       setState(() {
         _processing = false;
         _result = res;
       });
     } catch (e) {
+      if (!mounted) return;
       setState(() {
         _processing = false;
         _error = AppException.readable(e);
@@ -329,14 +336,14 @@ class _VisaDirectReviewScreenState
     if (_processing) {
       return Scaffold(
         backgroundColor: AppColors.background,
-        body: const Center(
+        body: Center(
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               CircularProgressIndicator(color: AppColors.primary),
               SizedBox(height: 20),
               Text(
-                'Processing Visa Direct Transfer...',
+                AppLocalizations.tr('Processing Visa Direct Transfer...'),
                 style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
               ),
             ],
@@ -351,7 +358,7 @@ class _VisaDirectReviewScreenState
         body: DedicatedLightSceneBackground(
           tintColor: AppColors.successSoft,
           child: SafeArea(
-            child: Padding(
+            child: SingleChildScrollView(
               padding: const EdgeInsets.all(24),
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
@@ -370,21 +377,23 @@ class _VisaDirectReviewScreenState
                     ),
                   ),
                   const SizedBox(height: 14),
-                  const Text(
-                    'Visa Direct Submitted',
+                  Text(
+                    AppLocalizations.tr(_result!['simulationMode'] == true
+                        ? 'Test only · No funds moved'
+                        : 'Visa Direct Submitted'),
                     textAlign: TextAlign.center,
-                    style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800),
+                    style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w800),
                   ),
                   const SizedBox(height: 8),
                   Text(
-                    'Reference: ${_result!['providerRef']}',
+                    '${AppLocalizations.tr('Reference')}: ${_result!['providerRef']}',
                     textAlign: TextAlign.center,
-                    style: const TextStyle(fontSize: 13, color: AppColors.textSecondary),
+                    style: TextStyle(fontSize: 13, color: AppColors.textSecondary),
                   ),
                   const SizedBox(height: 28),
                   ElevatedButton(
                     onPressed: () => context.go('/home'),
-                    child: const Text('Done'),
+                    child: Text(AppLocalizations.tr('Done')),
                   ),
                 ],
               ),
@@ -396,7 +405,7 @@ class _VisaDirectReviewScreenState
 
     return Scaffold(
       backgroundColor: AppColors.background,
-      appBar: AppBar(title: const Text('Review Transfer')),
+      appBar: AppBar(title: Text(AppLocalizations.tr('Review Transfer'))),
       body: SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(20),
@@ -424,10 +433,10 @@ class _VisaDirectReviewScreenState
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        const Text('Total Debit', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
+                        Text(AppLocalizations.tr('Total Debit'), style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
                         Text(
                           AppFormatters.usd(total),
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontWeight: FontWeight.w900,
                             fontSize: 18,
                             color: AppColors.primary,
@@ -441,7 +450,7 @@ class _VisaDirectReviewScreenState
               const SizedBox(height: 24),
               ElevatedButton(
                 onPressed: _execute,
-                child: const Text('Confirm & Send via Visa Direct'),
+                child: Text(AppLocalizations.tr('Confirm & Send via Visa Direct')),
               ),
             ],
           ),
