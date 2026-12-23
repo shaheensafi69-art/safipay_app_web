@@ -8,6 +8,8 @@
 	<array>
 		<string>applinks:safipay.net</string>
 		<string>applinks:www.safipay.net</string>
+		<string>webcredentials:safipay.net</string>
+		<string>webcredentials:www.safipay.net</string>
 	</array>
 	<key>com.apple.developer.in-app-payments</key>
 	<array>

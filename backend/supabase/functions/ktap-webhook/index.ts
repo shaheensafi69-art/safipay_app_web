@@ -203,6 +203,51 @@ serve(async (req: Request) => {
           .update({ status: "BLOCKED", provider_status: "BLOCKED" })
           .eq("id", card.id);
       }
+    } else if (
+      (eventType === "deposit.credited" ||
+        eventType === "card.deposit" ||
+        eventType === "card.deposited" ||
+        eventType === "card.crypto_deposit") &&
+      card
+    ) {
+      const creditedUsd = Number(data.credited_usd || data.amount_usd || data.amount || 0);
+      if (creditedUsd > 0) {
+        const nextBalance = Number(card.card_balance_usd || 0) + creditedUsd;
+        await supabase
+          .from("virtual_cards")
+          .update({
+            card_balance_usd: nextBalance,
+            last_activity_at: new Date().toISOString(),
+            updated_at: new Date().toISOString(),
+          })
+          .eq("id", card.id);
+
+        const token = String(data.token || data.asset || data.currency || "USDC").toUpperCase();
+        const network = String(data.network || data.chain || "CRYPTO").toUpperCase();
+        const rawRef = String(data.deposit_id || data.transaction_id || data.tx_hash || eventId);
+        const depTxId = rawRef.startsWith("dep_") ? rawRef : `dep_${rawRef}`;
+        await supabase.from("card_transactions").upsert(
+          {
+            card_id: card.id,
+            ktap_card_id: ktapCardId,
+            user_id: card.user_id,
+            ktap_tx_id: depTxId,
+            tx_type: "DEPOSIT",
+            merchant_name: `Direct Crypto Deposit (${token} • ${network})`,
+            mcc: "0000",
+            billing_amount_usd: creditedUsd,
+            original_amount: Number(data.original_amount || creditedUsd),
+            original_currency: token,
+            provider_fee_usd: Number(data.fee_usd || 0),
+            safipay_fee_usd: Number(data.fee_usd || 0),
+            status: "SETTLED",
+            is_pending: false,
+            raw_event_id: eventId,
+            occurred_at: data.occurred_at || new Date().toISOString(),
+          },
+          { onConflict: "ktap_tx_id" }
+        );
+      }
     } else if (eventType === "card.status_changed" && card && data.status) {
       await supabase
         .from("virtual_cards")

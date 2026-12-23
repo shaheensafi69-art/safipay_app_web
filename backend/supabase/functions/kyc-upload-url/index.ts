@@ -65,16 +65,32 @@ serve(async (req: Request) => {
       );
     }
 
+    const proofTypes: Record<string, { extension: string; contentType: string }> = {
+      "application/pdf": { extension: "pdf", contentType: "application/pdf" },
+      "image/jpeg": { extension: "jpg", contentType: "image/jpeg" },
+      "image/png": { extension: "png", contentType: "image/png" },
+      "image/webp": { extension: "webp", contentType: "image/webp" },
+    };
+    const requestedProofType = String(body?.addressProofContentType || "image/jpeg");
+    const proof = proofTypes[requestedProofType] || proofTypes["image/jpeg"];
+    const videoTypes: Record<string, { extension: string; contentType: string }> = {
+      "video/mp4": { extension: "mp4", contentType: "video/mp4" },
+      "video/webm": { extension: "webm", contentType: "video/webm" },
+    };
+    const requestedVideoType = String(body?.livenessVideoContentType || "video/mp4");
+    const video = videoTypes[requestedVideoType] || videoTypes["video/mp4"];
     const frontKey = `kyc/${user.id}/${timestamp}_front.jpg`;
     const backKey = `kyc/${user.id}/${timestamp}_back.jpg`;
     const selfieKey = `kyc/${user.id}/${timestamp}_selfie.jpg`;
-    const addressProofKey = `kyc/${user.id}/${timestamp}_address_proof.jpg`;
+    const addressProofKey = `kyc/${user.id}/${timestamp}_address_proof.${proof.extension}`;
+    const livenessVideoKey = `kyc/${user.id}/${timestamp}_liveness.${video.extension}`;
 
-    const [frontUploadUrl, backUploadUrl, selfieUploadUrl, addressProofUploadUrl] = await Promise.all([
+    const [frontUploadUrl, backUploadUrl, selfieUploadUrl, addressProofUploadUrl, livenessVideoUploadUrl] = await Promise.all([
       r2.getPresignedPutUrl(frontKey, "image/jpeg", 1200),
       r2.getPresignedPutUrl(backKey, "image/jpeg", 1200),
       r2.getPresignedPutUrl(selfieKey, "image/jpeg", 1200),
-      r2.getPresignedPutUrl(addressProofKey, "image/jpeg", 1200),
+      r2.getPresignedPutUrl(addressProofKey, proof.contentType, 1200),
+      r2.getPresignedPutUrl(livenessVideoKey, video.contentType, 1200),
     ]);
 
     return new Response(
@@ -87,6 +103,8 @@ serve(async (req: Request) => {
         backUploadUrl,
         selfieUploadUrl,
         addressProofUploadUrl,
+        livenessVideoKey,
+        livenessVideoUploadUrl,
       }),
       { headers: { ...corsHeaders, "Content-Type": "application/json" } },
     );

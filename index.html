@@ -73,24 +73,12 @@
     <div class="sp-sub">Loading your Emerald banking workspace...</div>
   </div>
   <script>
-    (function () {
-      var buildTag = '20261215-desktop-v2';
-      try {
-        if (localStorage.getItem('safipay_web_build') !== buildTag) {
-          localStorage.setItem('safipay_web_build', buildTag);
-          if ('serviceWorker' in navigator) {
-            navigator.serviceWorker.getRegistrations().then(function (regs) {
-              regs.forEach(function (r) { r.unregister(); });
-            });
-          }
-          if ('caches' in window) {
-            caches.keys().then(function (names) {
-              names.forEach(function (n) { caches.delete(n); });
-            });
-          }
-        }
-      } catch (_) {}
-    })();
+    if ('serviceWorker' in navigator && window.isSecureContext) {
+      window.addEventListener('load', function () {
+        navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' })
+          .catch(function (error) { console.warn('SafiPay service worker:', error); });
+      });
+    }
     window.addEventListener('flutter-first-frame', function () {
       var el = document.getElementById('safipay-loader');
       if (el) {
@@ -99,6 +87,8 @@
       }
     });
   </script>
-  <script src="flutter_bootstrap.js?v=2026121502" async></script>
+  <script src="pwa-window.js?v=1" defer></script>
+  <script src="passkeys.js?v=2"></script>
+  <script src="flutter_bootstrap.js?v=2026121601" async></script>
 </body>
 </html>

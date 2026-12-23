@@ -1,7 +1,7 @@
 {
   "name": "SafiPay — Digital Wallet & Virtual Visa Cards",
   "short_name": "SafiPay",
-  "start_url": ".",
+  "start_url": "/",
   "display": "standalone",
   "background_color": "#F7F9F8",
   "theme_color": "#278B78",
@@ -9,9 +9,230 @@
   "orientation": "any",
   "prefer_related_applications": false,
   "icons": [
-    { "src": "icons/Icon-192.png", "sizes": "192x192", "type": "image/png" },
-    { "src": "icons/Icon-512.png", "sizes": "512x512", "type": "image/png" },
-    { "src": "icons/Icon-maskable-192.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable" },
-    { "src": "icons/Icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
-  ]
+    {
+      "src": "icons/Icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "icons/Icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "icons/Icon-maskable-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "icons/Icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "id": "/",
+  "scope": "/",
+  "categories": [
+    "finance",
+    "business"
+  ],
+  "lang": "en",
+  "dir": "ltr",
+  "screenshots": [
+    {
+      "src": "screenshots/financial-wallet.png",
+      "sizes": "941x1672",
+      "type": "image/png",
+      "form_factor": "narrow",
+      "label": "SafiPay Global Financial Wallet"
+    },
+    {
+      "src": "screenshots/cards.png",
+      "sizes": "941x1672",
+      "type": "image/png",
+      "form_factor": "narrow",
+      "label": "SafiPay Global Cards Experience"
+    },
+    {
+      "src": "screenshots/transfers.png",
+      "sizes": "941x1672",
+      "type": "image/png",
+      "form_factor": "narrow",
+      "label": "SafiPay Instant Global Transfers"
+    },
+    {
+      "src": "screenshots/family.png",
+      "sizes": "941x1671",
+      "type": "image/png",
+      "form_factor": "narrow",
+      "label": "SafiPay Family and Friends"
+    },
+    {
+      "src": "screenshots/multi-currency.png",
+      "sizes": "941x1672",
+      "type": "image/png",
+      "form_factor": "narrow",
+      "label": "SafiPay Multi-Currency Banking"
+    },
+    {
+      "src": "screenshots/verification.png",
+      "sizes": "941x1671",
+      "type": "image/png",
+      "form_factor": "narrow",
+      "label": "SafiPay Secure Verification"
+    },
+    {
+      "src": "screenshots/banking-banner.png",
+      "sizes": "1774x887",
+      "type": "image/png",
+      "form_factor": "wide",
+      "label": "SafiPay Global Digital Banking"
+    },
+    {
+      "src": "screenshots/feature-graphic.png",
+      "sizes": "1024x500",
+      "type": "image/png",
+      "form_factor": "wide",
+      "label": "SafiPay Feature Graphic"
+    }
+  ],
+  "related_applications": [
+    {
+      "platform": "play",
+      "id": "net.safipay.app",
+      "url": "https://play.google.com/store/apps/details?id=net.safipay.app"
+    },
+    {
+      "platform": "windows",
+      "id": "ShaheenSafi.SafiPay_0sw2bkjvb7hr0!App",
+      "url": "https://apps.microsoft.com/detail/9NNH207SPJ3R"
+    }
+  ],
+  "display_override": [
+    "tabbed",
+    "window-controls-overlay",
+    "standalone"
+  ],
+  "launch_handler": {
+    "client_mode": "navigate-existing"
+  },
+  "shortcuts": [
+    {
+      "name": "SafiPay Wallet",
+      "short_name": "Wallet",
+      "description": "Open your wallet",
+      "url": "/#/wallet",
+      "icons": [
+        {
+          "src": "icons/Icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "SafiPay Cards",
+      "short_name": "Cards",
+      "description": "Manage your cards",
+      "url": "/#/cards",
+      "icons": [
+        {
+          "src": "icons/Icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "SafiPay Activity",
+      "short_name": "Activity",
+      "description": "View your transactions",
+      "url": "/#/activity",
+      "icons": [
+        {
+          "src": "icons/Icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "SafiPay Notifications",
+      "short_name": "Alerts",
+      "description": "View your notifications",
+      "url": "/#/notifications",
+      "icons": [
+        {
+          "src": "icons/Icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    }
+  ],
+  "file_handlers": [
+    {
+      "action": "/receipt.html",
+      "accept": {
+        "application/pdf": [
+          ".pdf"
+        ]
+      },
+      "launch_type": "single-client"
+    }
+  ],
+  "protocol_handlers": [
+    {
+      "protocol": "web+safipay",
+      "url": "/open.html?uri=%s"
+    }
+  ],
+  "share_target": {
+    "action": "/share.html",
+    "method": "POST",
+    "enctype": "application/x-www-form-urlencoded",
+    "params": {
+      "title": "title",
+      "text": "text",
+      "url": "url"
+    }
+  },
+  "edge_side_panel": {
+    "preferred_width": 480
+  },
+  "note_taking": {
+    "new_note_url": "/notes.html"
+  },
+  "scope_extensions": [
+    {
+      "type": "origin",
+      "origin": "https://safipay.net"
+    }
+  ],
+  "tab_strip": {
+    "new_tab_button": {
+      "url": "/"
+    }
+  },
+  "widgets": [
+    {
+      "name": "SafiPay Wallet Access",
+      "description": "Quick access to your wallet and activity. Account details require sign in.",
+      "tag": "safipay-wallet",
+      "template": "safipay-wallet",
+      "ms_ac_template": "/widgets/wallet-template.json",
+      "screenshots": [
+        {
+          "src": "/widgets/wallet-preview.png",
+          "sizes": "600x400",
+          "label": "SafiPay wallet access widget",
+          "platform": "windows"
+        }
+      ],
+      "auth": false
+    }
+  ],
+  "iarc_rating_id": "ea8632e4-06e3-8303-85e0-3fa3de3faeb9"
 }

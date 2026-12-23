@@ -21,6 +21,15 @@ class AppConfig {
       dotenv.env['SUPABASE_PUBLISHABLE_KEY'] ??
       'sb_publishable_K9o4dwcnqjfaeoIxplnVIg_x-IbKyVx';
 
+  // SafiPay Digital Commerce Database (Public Client Keys Only)
+  static String get commerceSupabaseUrl =>
+      dotenv.env['COMMERCE_SUPABASE_URL'] ??
+      'https://oosbsewjmxguzdsvszkx.supabase.co';
+
+  static String get commerceSupabasePublishableKey =>
+      dotenv.env['COMMERCE_SUPABASE_PUBLISHABLE_KEY'] ??
+      'sb_publishable_DG5bcGvzqMvaHkOLaTQmTw_X8VphgOi';
+
   // Upload grants and binary uploads are handled by the Cloudflare Worker;
   // Supabase remains the auth/database provider and never stores KYC files.
   static String get kycUploadApiUrl =>

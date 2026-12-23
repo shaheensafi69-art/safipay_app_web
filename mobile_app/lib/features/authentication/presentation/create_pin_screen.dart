@@ -3,10 +3,13 @@
 // File: lib/features/authentication/presentation/create_pin_screen.dart
 // ==============================================================================
 
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
 import 'package:go_router/go_router.dart';
 import '../../../app/theme/app_theme.dart';
+import '../../../core/notifications/push_notification_service.dart';
 import '../../../core/security/app_security.dart';
 import '../../../shared/widgets/safipay_components.dart';
 
@@ -70,6 +73,8 @@ class _CreatePinScreenState extends State<CreatePinScreen> {
 
     await AppSecurity.savePin(_firstPin);
     AppSecurity.markSessionUnlocked();
+    unawaited(
+        PushNotificationService.instance.ensureRegistered(forceRefresh: true));
     final bioRecorded = await AppSecurity.hasBiometricChoiceRecorded();
     if (!mounted) return;
     if (kIsWeb || bioRecorded) {

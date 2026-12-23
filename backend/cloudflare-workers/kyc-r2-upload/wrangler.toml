@@ -1,0 +1,12 @@
+name = "safipay-kyc-r2-upload"
+main = "src/index.ts"
+compatibility_date = "2026-12-15"
+workers_dev = true
+
+[[r2_buckets]]
+binding = "KYC_BUCKET"
+bucket_name = "safipay-kyc-vault"
+
+[vars]
+SUPABASE_URL = "https://ooggxsdzislttjgktqxq.supabase.co"
+SUPABASE_PUBLISHABLE_KEY = "sb_publishable_K9o4dwcnqjfaeoIxplnVIg_x-IbKyVx"

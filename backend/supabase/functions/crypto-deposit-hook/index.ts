@@ -16,110 +16,32 @@ serve(async (req: Request) => {
     return new Response("ok", { headers: corsHeaders });
   }
 
+  const reply = (payload: unknown, status: number) => new Response(
+    JSON.stringify(payload), { status, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+  );
+  if (req.method !== "POST") return reply({ error: "POST required" }, 405);
+  // This is an internal settlement endpoint, never a public provider webhook.
+  // The trusted backend must verify the chain event and beneficiary first.
+  const key = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  if (!key || req.headers.get("Authorization") !== `Bearer ${key}`) {
+    return reply({ error: "Trusted settlement service required" }, 403);
+  }
   try {
-    const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
-    const supabaseServiceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
-    const supabase = createClient(supabaseUrl, supabaseServiceKey);
-
-    const body = await req.json();
-    const { userId, txHash, network, tokenSymbol, grossAmountUsd } = body;
-
-    if (!userId || !txHash || !grossAmountUsd) {
-      return new Response(JSON.stringify({ error: "Missing required deposit fields" }), {
-        status: 400,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
-    }
-
-    const gross = Number(grossAmountUsd);
-    if (gross <= 0) {
-      return new Response(JSON.stringify({ error: "Deposit amount must be positive" }), {
-        status: 400,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
-    }
-
-    // Check idempotency by txHash
-    const { data: existingEntry } = await supabase
-      .from("ledger_entries")
-      .select("id")
-      .eq("idempotency_key", `crypto_dep_${txHash}`)
-      .maybeSingle();
-
-    if (existingEntry) {
-      return new Response(JSON.stringify({ status: "already_credited" }), {
-        status: 200,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
-    }
-
-    // Read platform settings fee
-    const { data: settings } = await supabase.from("platform_settings").select("*").single();
-    const feePct = Number(settings?.crypto_topup_fee_percent || 3.25) / 100;
-    const feeAmount = Number((gross * feePct).toFixed(4));
-    const netCredit = Number((gross - feeAmount).toFixed(4));
-
-    // Credit user wallet
-    const { data: wallet } = await supabase
-      .from("user_wallets")
-      .select("available_balance")
-      .eq("user_id", userId)
-      .single();
-
-    const currentBal = Number(wallet?.available_balance || 0);
-    const newBal = currentBal + netCredit;
-
-    await supabase
-      .from("user_wallets")
-      .update({ available_balance: newBal, updated_at: new Date().toISOString() })
-      .eq("user_id", userId);
-
-    // Record ledger entries
-    const txGroupId = crypto.randomUUID();
-    await supabase.from("ledger_entries").insert([
-      {
-        tx_group_id: txGroupId,
-        account_owner_id: userId,
-        account_code: "USER_WALLET",
-        entry_type: "CREDIT",
-        amount: netCredit,
-        balance_after: newBal,
-        category: "CRYPTO_DEPOSIT",
-        idempotency_key: `crypto_dep_${txHash}`,
-        metadata: {
-          tx_hash: txHash,
-          network: network || "TRC20",
-          token: tokenSymbol || "USDT",
-          gross_amount: gross,
-          fee_amount: feeAmount,
-        },
-      },
-      {
-        tx_group_id: txGroupId,
-        account_owner_id: null,
-        account_code: "REVENUE_TOPUP_FEES",
-        entry_type: "CREDIT",
-        amount: feeAmount,
-        category: "CRYPTO_DEPOSIT",
-        idempotency_key: `crypto_fee_${txHash}`,
-        metadata: { tx_hash: txHash },
-      },
-    ]);
-
-    return new Response(
-      JSON.stringify({
-        success: true,
-        grossAmount: gross,
-        feeAmount,
-        netCredit,
-        newBalance: newBal,
-      }),
-      { headers: { ...corsHeaders, "Content-Type": "application/json" } }
-    );
-  } catch (err: any) {
-    return new Response(JSON.stringify({ error: err.message }), {
-      status: 500,
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
+    const { userId, txHash, network, tokenSymbol, grossAmountUsd } = await req.json();
+    if (typeof userId !== "string" || typeof txHash !== "string" ||
+        typeof network !== "string" || typeof tokenSymbol !== "string" ||
+        typeof grossAmountUsd !== "number" || !Number.isFinite(grossAmountUsd) ||
+        grossAmountUsd <= 0) return reply({ error: "Invalid deposit" }, 400);
+    const client = createClient(Deno.env.get("SUPABASE_URL")!, key);
+    const { data, error } = await client.rpc("post_confirmed_crypto_deposit", {
+      p_user: userId, p_hash: txHash, p_network: network.toUpperCase(),
+      p_token: tokenSymbol.toUpperCase(), p_amount: grossAmountUsd,
     });
+    if (error || data?.success !== true) {
+      return reply({ error: "Deposit could not be posted" }, error?.code === "P0001" ? 409 : 500);
+    }
+    return reply(data, 200);
+  } catch {
+    return reply({ error: "Unable to process deposit" }, 500);
   }
 });

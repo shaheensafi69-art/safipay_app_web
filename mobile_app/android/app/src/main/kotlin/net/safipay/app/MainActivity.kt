@@ -7,12 +7,24 @@ import android.nfc.tech.IsoDep
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import androidx.credentials.CreatePublicKeyCredentialRequest
+import androidx.credentials.CreatePublicKeyCredentialResponse
+import androidx.credentials.CredentialManager
+import androidx.credentials.GetCredentialRequest
+import androidx.credentials.GetPublicKeyCredentialOption
+import androidx.credentials.PublicKeyCredential
+import androidx.credentials.exceptions.CreateCredentialCancellationException
+import androidx.credentials.exceptions.CreateCredentialException
+import androidx.credentials.exceptions.GetCredentialCancellationException
+import androidx.credentials.exceptions.GetCredentialException
+import androidx.lifecycle.lifecycleScope
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
+import kotlinx.coroutines.launch
 import java.io.File
 import java.security.SecureRandom
 import java.text.SimpleDateFormat
@@ -22,6 +34,7 @@ import java.util.Locale
 class MainActivity : FlutterFragmentActivity() {
     private val nfcChannelName = "net.safipay.app/nfc"
     private val ocrChannelName = "net.safipay.app/card_ocr"
+    private val passkeyChannelName = "net.safipay.app/passkey"
     private var nfcAdapter: NfcAdapter? = null
     private var pendingResult: MethodChannel.Result? = null
     private val mainHandler = Handler(Looper.getMainLooper())
@@ -102,6 +115,58 @@ class MainActivity : FlutterFragmentActivity() {
                                 }
                         } catch (e: Exception) {
                             result.error("OCR_ERROR", e.message ?: "Unable to process image", null)
+                        }
+                    }
+                    else -> result.notImplemented()
+                }
+            }
+
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, passkeyChannelName)
+            .setMethodCallHandler { call, result ->
+                val cm = CredentialManager.create(this)
+                when (call.method) {
+                    "isSupported" -> result.success(true)
+                    "createCredential" -> {
+                        val requestJson = call.argument<String>("requestJson")
+                        if (requestJson.isNullOrBlank()) {
+                            result.error("INVALID_ARGS", "Missing passkey options JSON.", null)
+                            return@setMethodCallHandler
+                        }
+                        lifecycleScope.launch {
+                            try {
+                                val req = CreatePublicKeyCredentialRequest(requestJson)
+                                val resp = cm.createCredential(this@MainActivity, req)
+                                    as CreatePublicKeyCredentialResponse
+                                result.success(resp.registrationResponseJson)
+                            } catch (_: CreateCredentialCancellationException) {
+                                result.error("CANCELLED", "Passkey registration was cancelled.", null)
+                            } catch (e: CreateCredentialException) {
+                                result.error("CREATE_FAILED", e.message ?: "Passkey creation failed.", null)
+                            } catch (e: Exception) {
+                                result.error("PASSKEY_ERROR", e.message ?: "Passkey error.", null)
+                            }
+                        }
+                    }
+                    "getCredential" -> {
+                        val requestJson = call.argument<String>("requestJson")
+                        if (requestJson.isNullOrBlank()) {
+                            result.error("INVALID_ARGS", "Missing passkey assertion JSON.", null)
+                            return@setMethodCallHandler
+                        }
+                        lifecycleScope.launch {
+                            try {
+                                val option = GetPublicKeyCredentialOption(requestJson)
+                                val req = GetCredentialRequest(listOf(option))
+                                val resp = cm.getCredential(this@MainActivity, req)
+                                val cred = resp.credential as PublicKeyCredential
+                                result.success(cred.authenticationResponseJson)
+                            } catch (_: GetCredentialCancellationException) {
+                                result.error("CANCELLED", "Passkey sign-in was cancelled.", null)
+                            } catch (e: GetCredentialException) {
+                                result.error("GET_FAILED", e.message ?: "Passkey sign-in failed.", null)
+                            } catch (e: Exception) {
+                                result.error("PASSKEY_ERROR", e.message ?: "Passkey error.", null)
+                            }
                         }
                     }
                     else -> result.notImplemented()

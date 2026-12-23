@@ -1,0 +1,7 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>SafiPay</title>
+<body style="font:16px system-ui;color:#173c37;background:#f7f9f8;padding:24px"><h1>SafiPay</h1><p>Opening your app.</p><a href="/">Go to SafiPay</a>
+<script>
+const uri = new URLSearchParams(location.search).get('uri') || '';
+const routes = {'web+safipay:wallet':'/wallet','web+safipay:cards':'/cards','web+safipay:activity':'/activity','web+safipay:notifications':'/notifications'};
+location.replace('/#' + (routes[uri] || '/home'));
+</script></body></html>

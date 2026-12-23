@@ -3,6 +3,8 @@
 // File: lib/features/profile/presentation/profile_screens.dart
 // ==============================================================================
 
+// ignore_for_file: experimental_member_use
+
 import 'dart:io';
 import 'package:flutter/foundation.dart';
 
@@ -1638,7 +1640,6 @@ class SecurityCenterScreen extends ConsumerStatefulWidget {
 
 class _SecurityCenterScreenState extends ConsumerState<SecurityCenterScreen> {
   int? _passkeyCount;
-  bool _passkeyBusy = false;
   bool _bioEnabled = false;
   bool _twoFactor = false;
   bool _requireTransferPin = true;
@@ -1652,9 +1653,9 @@ class _SecurityCenterScreenState extends ConsumerState<SecurityCenterScreen> {
   }
 
   Future<void> _load() async {
-    if (kIsWeb && WebPasskeyService.supported) {
+    if (WebPasskeyService.supported) {
       try {
-        final keys = await SupabaseService().client.auth.passkey.list();
+        final keys = await WebPasskeyService.listPasskeys();
         if (mounted) setState(() => _passkeyCount = keys.length);
       } catch (_) {
         if (mounted) setState(() => _passkeyCount = null);
@@ -1675,101 +1676,14 @@ class _SecurityCenterScreenState extends ConsumerState<SecurityCenterScreen> {
     }
   }
 
-  Future<void> _registerPasskey() async {
-    if (_passkeyBusy) return;
-    setState(() => _passkeyBusy = true);
-    try {
-      await WebPasskeyService.register();
+  Future<void> _openPasskeysScreen() async {
+    await Navigator.of(context, rootNavigator: true).push(
+      MaterialPageRoute<void>(
+        builder: (_) => const PasskeysScreen(),
+      ),
+    );
+    if (mounted) {
       await _load();
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(AppLocalizations.tr('Passkey registered successfully.'))),
-        );
-      }
-    } catch (_) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-              content: Text(
-                  AppLocalizations.tr('Passkey setup was cancelled or could not be completed. Check your device security settings and try again.'))),
-        );
-      }
-    } finally {
-      if (mounted) setState(() => _passkeyBusy = false);
-    }
-  }
-
-  Future<void> _managePasskeys() async {
-    if (_passkeyBusy) return;
-    try {
-      final keys = await SupabaseService().client.auth.passkey.list();
-      if (!mounted) return;
-      final action = await showDialog<String>(
-        context: context,
-        builder: (ctx) => AlertDialog(
-          title: Text(AppLocalizations.tr('Manage passkeys')),
-          content: SizedBox(
-            width: 380,
-            child: SingleChildScrollView(
-              child: Column(mainAxisSize: MainAxisSize.min, children: [
-                if (keys.isEmpty) Text(AppLocalizations.tr('No passkeys registered yet.')),
-                for (final key in keys)
-                  ListTile(
-                    leading: const Icon(Icons.key_rounded),
-                    title: Text(key.friendlyName ?? AppLocalizations.tr('Passkey')),
-                    subtitle: Text(
-                        '${AppLocalizations.tr('Added')} ${AppFormatters.dateOnly(key.createdAt.toIso8601String())}'),
-                    trailing: IconButton(
-                      tooltip: AppLocalizations.tr('Remove passkey'),
-                      icon: const Icon(Icons.delete_outline_rounded),
-                      onPressed: () => Navigator.pop(ctx, key.id),
-                    ),
-                  ),
-              ]),
-            ),
-          ),
-          actions: [
-            TextButton(
-                onPressed: () => Navigator.pop(ctx),
-                child: Text(AppLocalizations.tr('Close'))),
-            TextButton(
-                onPressed: () => Navigator.pop(ctx, 'add'),
-                child: Text(AppLocalizations.tr('Add passkey'))),
-          ],
-        ),
-      );
-      if (!mounted || action == null) return;
-      if (action == 'add') {
-        await _registerPasskey();
-        return;
-      }
-      final confirmed = await showDialog<bool>(
-        context: context,
-        builder: (ctx) => AlertDialog(
-          title: Text(AppLocalizations.tr('Remove passkey?')),
-          content: Text(
-              AppLocalizations.tr('This passkey will no longer unlock or sign in to SafiPay.')),
-          actions: [
-            TextButton(
-                onPressed: () => Navigator.pop(ctx, false),
-                child: Text(AppLocalizations.tr('Cancel'))),
-            TextButton(
-                onPressed: () => Navigator.pop(ctx, true),
-                child: Text(AppLocalizations.tr('Remove'))),
-          ],
-        ),
-      );
-      if (confirmed == true) {
-        await SupabaseService().client.auth.passkey.delete(passkeyId: action);
-        await _load();
-      }
-    } catch (_) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-              content: Text(AppLocalizations.tr('Unable to manage passkeys. Please try again.'))),
-        );
-      }
     }
   }
 
@@ -1884,24 +1798,12 @@ class _SecurityCenterScreenState extends ConsumerState<SecurityCenterScreen> {
                     _SettingsTile(
                       icon: Icons.key_rounded,
                       title: AppLocalizations.tr('Passkeys (WebAuthn)'),
-                      subtitle: kIsWeb
-                          ? (!WebPasskeyService.supported
-                              ? 'Unavailable in this browser'
-                              : _passkeyCount == null
-                                  ? 'Unable to load registered passkeys'
-                                  : '$_passkeyCount registered · Manage device passkeys')
-                          : 'Manage passkeys from the web app',
-                      onTap:
-                          kIsWeb && WebPasskeyService.supported && !_passkeyBusy
-                              ? _managePasskeys
-                              : () {
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    SnackBar(
-                                      content: Text(
-                                          AppLocalizations.tr('Use the web app in a supported browser to register a passkey.')),
-                                    ),
-                                  );
-                                },
+                      subtitle: !WebPasskeyService.supported
+                          ? AppLocalizations.tr('Unavailable on this device')
+                          : _passkeyCount == null
+                              ? AppLocalizations.tr('Tap to manage device passkeys (Max 3)')
+                              : '$_passkeyCount / ${WebPasskeyService.maxPasskeysPerAccount} ${AppLocalizations.tr('registered')} · ${AppLocalizations.tr('1 per device')}',
+                      onTap: _openPasskeysScreen,
                     ),
                   ],
                 ),
@@ -2019,28 +1921,59 @@ class _SecurityCenterScreenState extends ConsumerState<SecurityCenterScreen> {
                     children: [
                       Row(
                         children: [
-                          CircularCountryFlag(
-                              isoCode: dev.countryCode, size: 32),
+                          Container(
+                            width: 44,
+                            height: 44,
+                            decoration: BoxDecoration(
+                              color: AppColors.secondarySurface,
+                              borderRadius: BorderRadius.circular(14),
+                              border: Border.all(
+                                color: AppColors.primary.withValues(alpha: 0.25),
+                              ),
+                            ),
+                            child: Icon(
+                              dev.deviceCategory == 'desktop'
+                                  ? Icons.laptop_mac_rounded
+                                  : dev.deviceCategory == 'tablet'
+                                      ? Icons.tablet_mac_rounded
+                                      : Icons.smartphone_rounded,
+                              color: AppColors.primaryDark,
+                              size: 22,
+                            ),
+                          ),
                           const SizedBox(width: 12),
                           Expanded(
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
-                                  dev.displayDevice,
+                                  dev.friendlyDeviceName,
                                   style: const TextStyle(
                                     fontWeight: FontWeight.w800,
-                                    fontSize: 14.5,
+                                    fontSize: 15,
                                   ),
                                 ),
-                                const SizedBox(height: 2),
-                                Text(
-                                  dev.locationSummary,
-                                  style: TextStyle(
-                                    fontSize: 12.5,
-                                    fontWeight: FontWeight.w700,
-                                    color: AppColors.primary,
-                                  ),
+                                const SizedBox(height: 3),
+                                Row(
+                                  children: [
+                                    CircularCountryFlag(
+                                      isoCode: dev.countryCode,
+                                      size: 16,
+                                    ),
+                                    const SizedBox(width: 6),
+                                    Expanded(
+                                      child: Text(
+                                        dev.locationSummary,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                          fontSize: 12.5,
+                                          fontWeight: FontWeight.w700,
+                                          color: AppColors.primary,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
                                 ),
                               ],
                             ),
@@ -2058,6 +1991,22 @@ class _SecurityCenterScreenState extends ConsumerState<SecurityCenterScreen> {
                         label: AppLocalizations.tr('Public IP Address'),
                         value: dev.ipAddress,
                       ),
+                      if (dev.detectedAtIso.isNotEmpty) ...[
+                        const Divider(height: 16),
+                        _LockedInfoRow(
+                          icon: Icons.schedule_rounded,
+                          label: AppLocalizations.tr('Date & Time'),
+                          value: AppFormatters.shortDate(dev.detectedAtIso),
+                        ),
+                      ],
+                      if (dev.osVersion.isNotEmpty) ...[
+                        const Divider(height: 16),
+                        _LockedInfoRow(
+                          icon: Icons.memory_rounded,
+                          label: AppLocalizations.tr('Operating System'),
+                          value: dev.osVersion,
+                        ),
+                      ],
                       if (dev.isp.isNotEmpty) ...[
                         const Divider(height: 16),
                         _LockedInfoRow(
@@ -2170,6 +2119,354 @@ class _SecurityCenterScreenState extends ConsumerState<SecurityCenterScreen> {
               ),
             ],
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Dedicated Passkeys Management Screen (Web + Android + iOS, Max 3, 1 Per Device)
+class PasskeysScreen extends StatefulWidget {
+  const PasskeysScreen({super.key});
+
+  @override
+  State<PasskeysScreen> createState() => _PasskeysScreenState();
+}
+
+class _PasskeysScreenState extends State<PasskeysScreen> {
+  List<Passkey> _keys = const [];
+  String _deviceTag = '';
+  String _deviceLabel = '';
+  bool _loading = true;
+  bool _busy = false;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      _deviceTag = await WebPasskeyService.currentDeviceTag();
+      final fullLabel = await WebPasskeyService.currentDeviceFriendlyName();
+      _deviceLabel = _cleanFriendlyName(fullLabel);
+      final list = WebPasskeyService.supported
+          ? await WebPasskeyService.listPasskeys()
+          : const <Passkey>[];
+      if (mounted) {
+        setState(() {
+          _keys = list;
+          _loading = false;
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _loading = false;
+          _error = AppException.readable(e);
+        });
+      }
+    }
+  }
+
+  bool get _hasPasskeyOnThisDevice =>
+      _deviceTag.isNotEmpty &&
+      _keys.any((k) => (k.friendlyName ?? '').contains('[$_deviceTag]'));
+
+  bool get _canAddPasskey =>
+      WebPasskeyService.supported &&
+      !_busy &&
+      _keys.length < WebPasskeyService.maxPasskeysPerAccount &&
+      !_hasPasskeyOnThisDevice;
+
+  Future<void> _addPasskey() async {
+    if (_busy) return;
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      await WebPasskeyService.register();
+      await _load();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            backgroundColor: AppColors.success,
+            content: Text(AppLocalizations.tr('Passkey registered successfully.')),
+          ),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        String msg;
+        if (e is StateError) {
+          msg = e.message;
+        } else if (e is PlatformException) {
+          msg = e.message ?? e.code;
+        } else {
+          msg = AppException.readable(e);
+        }
+        setState(() => _error = msg);
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _deletePasskey(Passkey key) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: AppColors.surface,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+        title: Text(AppLocalizations.tr('Remove passkey?')),
+        content: Text(AppLocalizations.tr(
+            'This passkey will no longer unlock or sign in to SafiPay.')),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: Text(AppLocalizations.tr('Cancel')),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(backgroundColor: AppColors.error),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text(AppLocalizations.tr('Remove')),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      await WebPasskeyService.deletePasskey(key.id);
+      await _load();
+    } catch (e) {
+      if (mounted) setState(() => _error = AppException.readable(e));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  String _cleanFriendlyName(String? raw) {
+    final name = (raw ?? AppLocalizations.tr('Passkey')).trim();
+    return name.replaceAll(RegExp(r'\s*\[[A-Za-z0-9]+\]$'), '');
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: AppColors.background,
+      appBar: AppBar(title: Text(AppLocalizations.tr('Passkeys (WebAuthn)'))),
+      body: SafeArea(
+        bottom: false,
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(20, 14, 20, 100),
+          children: [
+            SafiClayContainer(
+              radius: 24,
+              padding: const EdgeInsets.all(20),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Container(
+                        width: 50,
+                        height: 50,
+                        decoration: BoxDecoration(
+                          gradient: AppColors.primaryGradient,
+                          borderRadius: BorderRadius.circular(16),
+                        ),
+                        child: Icon(Icons.key_rounded,
+                            color: AppColors.onPrimary, size: 24),
+                      ),
+                      const SizedBox(width: 14),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              AppLocalizations.tr('Passkey Security'),
+                              style: const TextStyle(
+                                fontSize: 17,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                            const SizedBox(height: 3),
+                            Text(
+                              '${_keys.length} / ${WebPasskeyService.maxPasskeysPerAccount} ${AppLocalizations.tr('Passkeys Active')}',
+                              style: TextStyle(
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w700,
+                                color: AppColors.primary,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 14),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      SafiStatusBadge(
+                        label: AppLocalizations.tr('Max 3 Passkeys'),
+                        textColor: AppColors.primaryDark,
+                        bgColor: AppColors.secondarySurface,
+                      ),
+                      SafiStatusBadge(
+                        label: AppLocalizations.tr('1 Active Per Device'),
+                        textColor: AppColors.primaryDark,
+                        bgColor: AppColors.secondarySurface,
+                      ),
+                      if (_deviceLabel.isNotEmpty)
+                        SafiStatusBadge(
+                          label: _deviceLabel,
+                          textColor: AppColors.textSecondary,
+                          bgColor: AppColors.background,
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 16),
+                  SafiClayButton(
+                    label: AppLocalizations.tr('Add passkey'),
+                    icon: Icons.add_circle_outline_rounded,
+                    isLoading: _busy,
+                    onPressed: _canAddPasskey ? _addPasskey : null,
+                  ),
+                  if (_hasPasskeyOnThisDevice) ...[
+                    const SizedBox(height: 10),
+                    Text(
+                      AppLocalizations.tr(
+                          'This device already has an active passkey. Only 1 passkey per device is allowed.'),
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                  ] else if (_keys.length >=
+                      WebPasskeyService.maxPasskeysPerAccount) ...[
+                    const SizedBox(height: 10),
+                    Text(
+                      AppLocalizations.tr(
+                          'Maximum 3 passkeys allowed per account. Remove an existing passkey first.'),
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.warning,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+            if (_error != null) ...[
+              const SizedBox(height: 14),
+              SafiErrorBanner(message: _error!),
+            ],
+            const SizedBox(height: 20),
+            const _SectionHeader('REGISTERED PASSKEYS'),
+            if (_loading)
+              SafiClayContainer(
+                radius: 22,
+                padding: const EdgeInsets.all(24),
+                child: Center(
+                  child: CircularProgressIndicator(color: AppColors.primary),
+                ),
+              )
+            else if (_keys.isEmpty)
+              SafiClayContainer(
+                radius: 22,
+                padding: const EdgeInsets.all(22),
+                child: Text(
+                  AppLocalizations.tr(
+                      'No passkeys registered yet. Add a passkey for instant, phishing-resistant sign-in.'),
+                  style: TextStyle(
+                    fontSize: 13,
+                    color: AppColors.textSecondary,
+                    height: 1.5,
+                  ),
+                ),
+              )
+            else
+              SafiClayContainer(
+                radius: 22,
+                padding: const EdgeInsets.symmetric(vertical: 6),
+                child: Column(
+                  children: [
+                    for (var i = 0; i < _keys.length; i++) ...[
+                      if (i > 0) const Divider(height: 1),
+                      Builder(builder: (context) {
+                        final key = _keys[i];
+                        final isThisDevice = _deviceTag.isNotEmpty &&
+                            (key.friendlyName ?? '').contains('[$_deviceTag]');
+                        return ListTile(
+                          leading: Container(
+                            width: 40,
+                            height: 40,
+                            decoration: BoxDecoration(
+                              color: AppColors.secondarySurface,
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: Icon(
+                              Icons.verified_user_rounded,
+                              color: AppColors.primaryDark,
+                              size: 20,
+                            ),
+                          ),
+                          title: Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  _cleanFriendlyName(key.friendlyName),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.w800,
+                                    fontSize: 14,
+                                  ),
+                                ),
+                              ),
+                              if (isThisDevice)
+                                SafiStatusBadge(
+                                  label: AppLocalizations.tr('THIS DEVICE'),
+                                  textColor: AppColors.success,
+                                  bgColor: AppColors.successSoft,
+                                ),
+                            ],
+                          ),
+                          subtitle: Text(
+                            '${AppLocalizations.tr('Added')} ${AppFormatters.dateOnly(key.createdAt.toIso8601String())}',
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: AppColors.textSecondary,
+                            ),
+                          ),
+                          trailing: IconButton(
+                            tooltip: AppLocalizations.tr('Remove passkey'),
+                            icon: Icon(Icons.delete_outline_rounded,
+                                color: AppColors.error),
+                            onPressed: _busy ? null : () => _deletePasskey(key),
+                          ),
+                        );
+                      }),
+                    ],
+                  ],
+                ),
+              ),
+          ],
         ),
       ),
     );
@@ -2820,7 +3117,10 @@ class LegalCenterScreen extends ConsumerWidget {
                       context,
                       title: AppLocalizations.tr('Terms & Conditions'),
                       body:
-                          'By using SafiPay (operated by SAFI INTERNATIONAL CAPITAL LTD), you agree to provide accurate legal identity details, safeguard your 6-digit PIN and passkeys, and use virtual Visa cards strictly for lawful global commerce. Accounts remain subject to KYC/AML screening and sanctions restrictions.',
+                          '1. Operator & Eligibility\nSafiPay is operated by SAFI INTERNATIONAL CAPITAL LTD. You must be at least 18 years old, complete identity verification (KYC), and reside in an eligible jurisdiction.\n\n'
+                          '2. Account & Security\nYou are responsible for safeguarding your password, 6-digit security PIN, and registered passkeys (maximum 3 passkeys, 1 active passkey per device). Never share OTP codes or 3DS approvals.\n\n'
+                          '3. Virtual Visa Cards & Wallets\nVirtual Visa cards are issued for lawful global commerce. You agree to maintain qualifying card activity (\$${settings.inactivityMinVolumeUsd.toStringAsFixed(0)} per ${settings.inactivityMaxDays} days) and avoid prohibited merchant categories or repeated declined attempts.\n\n'
+                          '4. Compliance & Suspension\nSafiPay reserves the right to restrict or review transactions that trigger AML, sanctions, fraud, or chargeback rules.',
                     ),
                   ),
                   const Divider(height: 1),
@@ -2832,7 +3132,9 @@ class LegalCenterScreen extends ConsumerWidget {
                       context,
                       title: AppLocalizations.tr('Privacy & Data Protection'),
                       body:
-                          'Identity documents, selfies, and address proofs are encrypted in transit via TLS and stored inside our access-controlled Cloudflare R2 Private Vault for regulatory review. Full card PAN and CVV numbers are never persisted inside SafiPay databases and are retrieved transiently only upon biometric or PIN verification.',
+                          '1. Encrypted Document Storage\nIdentity documents, live selfies, and residential address proofs are encrypted in transit via TLS 1.3 and stored in an access-controlled Cloudflare R2 Private Vault.\n\n'
+                          '2. Sensitive Card Data\nFull card PAN and CVV numbers are never persisted in SafiPay databases and are retrieved transiently only after biometric, passkey, or PIN authentication.\n\n'
+                          '3. Device & Fraud Telemetry\nWe record IP address, country, and device metadata solely to protect your account against unauthorized sign-ins and comply with financial regulations.',
                     ),
                   ),
                   const Divider(height: 1),
@@ -2845,7 +3147,9 @@ class LegalCenterScreen extends ConsumerWidget {
                       context,
                       title: AppLocalizations.tr('Virtual Visa Cardholder Terms'),
                       body:
-                          'Issued Virtual Visa Cards require at least \$${settings.inactivityMinVolumeUsd.toStringAsFixed(2)} in qualifying cumulative activity over ${settings.inactivityMaxDays} consecutive days. Automated warnings are sent on Day 45 and Day 55; cards below threshold on Day 60 are automatically closed after unloading remaining balance back to your SafiPay USD wallet. Repeated declined transactions above program thresholds may trigger temporary card protection.',
+                          '1. Minimum Activity Requirement\nIssued Virtual Visa Cards require at least \$${settings.inactivityMinVolumeUsd.toStringAsFixed(2)} in qualifying cumulative activity over ${settings.inactivityMaxDays} consecutive days.\n\n'
+                          '2. Automated Notifications & Closure\nAutomated reminders are sent on Day 45 and Day 55. Cards below threshold on Day 60 are automatically closed after unloading any remaining balance back to your SafiPay USD wallet.\n\n'
+                          '3. Card Funding & 3D Secure\nCard top-ups, direct on-chain deposits (Polygon, BNB Chain, Base, Solana, Tron, Stellar), and 3DS challenges are settled in USD.',
                     ),
                   ),
                   const Divider(height: 1),
@@ -2857,7 +3161,9 @@ class LegalCenterScreen extends ConsumerWidget {
                       context,
                       title: AppLocalizations.tr('Risk Disclosures'),
                       body:
-                          'On-chain USDT and USDC deposits must strictly match the selected network (TRC20, BEP20, or ERC20); transfers sent on unsupported networks cannot be recovered. Legal identity and residential address fields lock upon verification and require formal Admin review via an Address Change Appeal.',
+                          '1. On-Chain Transfers\nUSDT and USDC deposits must strictly match the selected blockchain network. Funds sent on unsupported networks or below minimum deposit thresholds cannot be recovered.\n\n'
+                          '2. Fees & Settlement\nCard/Wallet top-ups (Apple Pay, Google Pay, PayPal, Bank Card) carry a 6.00% combined fee (3% processing + 3% platform). Crypto deposits carry ${settings.cryptoTopupFeePercent.toStringAsFixed(2)}% and Visa Direct carries ${settings.visaDirectFeePercent.toStringAsFixed(2)}%.\n\n'
+                          '3. Locked Identity Fields\nVerified legal name and residential address are locked post-KYC and can only be updated via formal Admin review.',
                     ),
                   ),
                 ],
@@ -2921,7 +3227,20 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
 
   bool _reauthSent = false;
   bool _loading = false;
+  bool _obscureCurrent = true;
+  bool _obscureNew = true;
+  bool _obscureConfirm = true;
   String? _error;
+
+  int get _strengthScore {
+    final p = _newPassCtrl.text;
+    var score = 0;
+    if (p.length >= 8) score++;
+    if (RegExp(r'[A-Z]').hasMatch(p) && RegExp(r'[a-z]').hasMatch(p)) score++;
+    if (RegExp(r'[0-9]').hasMatch(p)) score++;
+    if (RegExp(r'[^A-Za-z0-9]').hasMatch(p)) score++;
+    return score;
+  }
 
   Future<void> _sendReauthCode() async {
     setState(() {
@@ -3009,58 +3328,172 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final p = _newPassCtrl.text;
+    final hasLen = p.length >= 8;
+    final hasCase = RegExp(r'[A-Z]').hasMatch(p) && RegExp(r'[a-z]').hasMatch(p);
+    final hasDigit = RegExp(r'[0-9]').hasMatch(p);
+    final hasSymbol = RegExp(r'[^A-Za-z0-9]').hasMatch(p);
+    final score = _strengthScore;
+    final strengthColor = score <= 1
+        ? AppColors.error
+        : (score <= 3 ? AppColors.warning : AppColors.success);
+
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(title: Text(AppLocalizations.tr('Change Password'))),
       body: SafeArea(
         bottom: false,
         child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(20, 20, 20, 120),
+          padding: const EdgeInsets.fromLTRB(20, 14, 20, 120),
           child: Form(
             key: _formKey,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                SafiClayContainer(
+                  radius: 24,
+                  padding: const EdgeInsets.all(18),
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 48,
+                        height: 48,
+                        decoration: BoxDecoration(
+                          gradient: AppColors.primaryGradient,
+                          borderRadius: BorderRadius.circular(15),
+                        ),
+                        child: Icon(Icons.shield_rounded,
+                            color: AppColors.onPrimary, size: 24),
+                      ),
+                      const SizedBox(width: 14),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              AppLocalizations.tr('Account Password Protection'),
+                              style: const TextStyle(
+                                fontSize: 15.5,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                            const SizedBox(height: 3),
+                            Text(
+                              AppLocalizations.tr(
+                                  'Requires current password & 6-digit OTP'),
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: AppColors.textSecondary,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 16),
                 if (_error != null) ...[
                   SafiErrorBanner(message: _error!),
                   const SizedBox(height: 16),
                 ],
                 SafiClayContainer(
+                  radius: 24,
+                  padding: const EdgeInsets.all(18),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       TextFormField(
                         controller: _currentPassCtrl,
-                        obscureText: true,
+                        obscureText: _obscureCurrent,
                         validator: (v) => AppValidators.requiredField(v,
                             label: AppLocalizations.tr('Current password')),
                         decoration: InputDecoration(
                           labelText: AppLocalizations.tr('Current Password'),
                           prefixIcon:
-                              Icon(Icons.lock_outline_rounded, size: 20),
+                              const Icon(Icons.lock_outline_rounded, size: 20),
+                          suffixIcon: IconButton(
+                            icon: Icon(
+                              _obscureCurrent
+                                  ? Icons.visibility_outlined
+                                  : Icons.visibility_off_outlined,
+                              size: 19,
+                            ),
+                            onPressed: () => setState(
+                                () => _obscureCurrent = !_obscureCurrent),
+                          ),
                         ),
                       ),
                       const SizedBox(height: 14),
                       TextFormField(
                         controller: _newPassCtrl,
-                        obscureText: true,
+                        obscureText: _obscureNew,
+                        onChanged: (_) => setState(() {}),
                         validator: AppValidators.password,
                         decoration: InputDecoration(
                           labelText: AppLocalizations.tr('New Password'),
-                          prefixIcon: Icon(Icons.lock_reset_rounded, size: 20),
+                          prefixIcon:
+                              const Icon(Icons.lock_reset_rounded, size: 20),
+                          suffixIcon: IconButton(
+                            icon: Icon(
+                              _obscureNew
+                                  ? Icons.visibility_outlined
+                                  : Icons.visibility_off_outlined,
+                              size: 19,
+                            ),
+                            onPressed: () =>
+                                setState(() => _obscureNew = !_obscureNew),
+                          ),
                         ),
                       ),
+                      if (p.isNotEmpty) ...[
+                        const SizedBox(height: 10),
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(99),
+                          child: LinearProgressIndicator(
+                            value: (score / 4).clamp(0.15, 1.0),
+                            minHeight: 6,
+                            backgroundColor: AppColors.border.withValues(alpha: 0.4),
+                            color: strengthColor,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 6,
+                          children: [
+                            _PasswordRulePill(
+                                label: '8+ chars', met: hasLen),
+                            _PasswordRulePill(
+                                label: 'A-Z & a-z', met: hasCase),
+                            _PasswordRulePill(
+                                label: '0-9', met: hasDigit),
+                            _PasswordRulePill(
+                                label: '@#\$!', met: hasSymbol),
+                          ],
+                        ),
+                      ],
                       const SizedBox(height: 14),
                       TextFormField(
                         controller: _confirmPassCtrl,
-                        obscureText: true,
+                        obscureText: _obscureConfirm,
                         decoration: InputDecoration(
                           labelText: AppLocalizations.tr('Confirm New Password'),
                           prefixIcon:
-                              Icon(Icons.lock_outline_rounded, size: 20),
+                              const Icon(Icons.lock_outline_rounded, size: 20),
+                          suffixIcon: IconButton(
+                            icon: Icon(
+                              _obscureConfirm
+                                  ? Icons.visibility_outlined
+                                  : Icons.visibility_off_outlined,
+                              size: 19,
+                            ),
+                            onPressed: () => setState(
+                                () => _obscureConfirm = !_obscureConfirm),
+                          ),
                         ),
                       ),
-                      const SizedBox(height: 14),
+                      const SizedBox(height: 16),
                       Row(
                         children: [
                           Expanded(
@@ -3069,7 +3502,8 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                               keyboardType: TextInputType.number,
                               maxLength: 6,
                               decoration: InputDecoration(
-                                labelText: AppLocalizations.tr('6-Digit Reauth Code (if required)'),
+                                labelText: AppLocalizations.tr(
+                                    '6-Digit Reauth Code (if required)'),
                                 counterText: '',
                               ),
                             ),
@@ -3100,6 +3534,45 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _PasswordRulePill extends StatelessWidget {
+  final String label;
+  final bool met;
+  const _PasswordRulePill({required this.label, required this.met});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+      decoration: BoxDecoration(
+        color: met ? AppColors.successSoft : AppColors.background,
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(
+          color: met ? AppColors.success.withValues(alpha: 0.4) : AppColors.border,
+        ),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            met ? Icons.check_circle_rounded : Icons.circle_outlined,
+            size: 13,
+            color: met ? AppColors.success : AppColors.textMuted,
+          ),
+          const SizedBox(width: 4),
+          Text(
+            label,
+            style: TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w700,
+              color: met ? AppColors.success : AppColors.textSecondary,
+            ),
+          ),
+        ],
       ),
     );
   }

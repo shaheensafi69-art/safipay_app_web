@@ -7,7 +7,9 @@
 // ==============================================================================
 
 import { serve } from "https://deno.land/std@0.177.0/http/server.ts";
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2.39.0";
+import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2.39.0";
+
+type EdgeSupabaseClient = SupabaseClient<any, "public", any>;
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -116,7 +118,7 @@ function redactSecrets(text: string): string {
 }
 
 function getEnv(): SafiEnv {
-  return (Deno.env.get("TATUM_ENVIRONMENT") || "testnet").trim().toLowerCase() === "mainnet"
+  return (Deno.env.get("TATUM_ENVIRONMENT") || "mainnet").trim().toLowerCase() === "mainnet"
     ? "mainnet"
     : "testnet";
 }
@@ -260,7 +262,7 @@ async function ensureSubscription(
 }
 
 async function ensureAssetRow(
-  supabase: ReturnType<typeof createClient>,
+  supabase: EdgeSupabaseClient,
   userId: string,
   assetSymbol: AssetSymbol,
   env: SafiEnv
@@ -286,7 +288,7 @@ async function ensureAssetRow(
 }
 
 async function provisionPermanentWallets(
-  supabase: ReturnType<typeof createClient>,
+  supabase: EdgeSupabaseClient,
   userId: string,
   env: SafiEnv,
   apiKey: string

@@ -1,0 +1,17 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>SafiPay | Receipt viewer</title>
+<style>body{margin:0;background:#f7f9f8;color:#173c37;font:16px system-ui}main{padding:20px}iframe{width:100%;height:75vh;border:0;border-radius:12px}a{color:#187765}</style>
+<main><a href="/">← SafiPay</a><h1>Receipt viewer</h1><p id="status">Open a PDF receipt from your device. Files stay on this device.</p><input id="file" type="file" accept="application/pdf,.pdf"><iframe id="preview" title="Receipt preview" hidden></iframe></main>
+<script>
+let current;
+async function show(file) {
+ if (!file || (file.type !== 'application/pdf' && !file.name.toLowerCase().endsWith('.pdf'))) return;
+ if (current) URL.revokeObjectURL(current);
+ current = URL.createObjectURL(file);
+ const frame = document.getElementById('preview'); frame.src = current; frame.hidden = false;
+ document.getElementById('status').textContent = file.name;
+}
+document.getElementById('file').onchange = e => show(e.target.files[0]);
+if ('launchQueue' in window) launchQueue.setConsumer(async params => {
+ for (const handle of params.files || []) { try { await show(await handle.getFile()); } catch (_) {} }
+});
+</script></html>

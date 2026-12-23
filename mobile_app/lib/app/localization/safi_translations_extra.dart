@@ -980,4 +980,60 @@ const Map<String, SafiLangEntry> safiExtendedTranslations = {
     fa: 'مشخصات کارت با موفقیت اسکن شد — فقط CVC را وارد کنید.',
     ps: 'د کارت معلومات په بریالیتوب سره سکین شول — یوازې CVC دننه کړئ.',
   ),
+  'Passkey Security': SafiLangEntry(
+    fa: 'امنیت کلید عبور (Passkey)',
+    ps: 'د پاس‌کي امنیت (Passkey)',
+  ),
+  'Passkeys Active': SafiLangEntry(
+    fa: 'کلید عبور فعال',
+    ps: 'فعال پاس‌کي',
+  ),
+  'Max 3 Passkeys': SafiLangEntry(
+    fa: 'حداکثر ۳ کلید عبور',
+    ps: 'تر ۳ پاس‌کي پورې',
+  ),
+  '1 Active Per Device': SafiLangEntry(
+    fa: '۱ کلید فعال در هر دستگاه',
+    ps: 'په هر وسیله کې ۱ فعال',
+  ),
+  '1 per device': SafiLangEntry(
+    fa: '۱ در هر دستگاه',
+    ps: 'په هر وسیله کې ۱',
+  ),
+  'registered': SafiLangEntry(
+    fa: 'ثبت‌شده',
+    ps: 'ثبت شوی',
+  ),
+  'Tap to manage device passkeys (Max 3)': SafiLangEntry(
+    fa: 'برای مدیریت کلیدهای عبور بزنید (حداکثر ۳)',
+    ps: 'د پاس‌کي مدیریت لپاره کلیک وکړئ (تر ۳)',
+  ),
+  'Unavailable on this device': SafiLangEntry(
+    fa: 'در این دستگاه در دسترس نیست',
+    ps: 'په دې وسیله کې شتون نلري',
+  ),
+  'This device already has an active passkey. Only 1 passkey per device is allowed.': SafiLangEntry(
+    fa: 'این دستگاه از قبل یک کلید عبور فعال دارد. در هر دستگاه فقط ۱ کلید عبور مجاز است.',
+    ps: 'دا وسیله له مخکې یو فعال پاس‌کي لري. په هر وسیله کې یوازې ۱ پاس‌کي اجازه لري.',
+  ),
+  'Maximum 3 passkeys allowed per account. Remove an existing passkey first.': SafiLangEntry(
+    fa: 'حداکثر ۳ کلید عبور برای هر حساب مجاز است. ابتدا یکی را حذف کنید.',
+    ps: 'د هر حساب لپاره تر ۳ پاس‌کي پورې اجازه ده. لومړی یو حذف کړئ.',
+  ),
+  'No passkeys registered yet. Add a passkey for instant, phishing-resistant sign-in.': SafiLangEntry(
+    fa: 'هنوز هیچ کلید عبوری ثبت نشده است. برای ورود فوری و امن یک کلید عبور اضافه کنید.',
+    ps: 'تر اوسه هیڅ پاس‌کي نه دی ثبت شوی. د چټک او خوندي ننوتلو لپاره پاس‌کي اضافه کړئ.',
+  ),
+  'Date & Time': SafiLangEntry(
+    fa: 'تاریخ و ساعت',
+    ps: 'نیټه او وخت',
+  ),
+  'Operating System': SafiLangEntry(
+    fa: 'سیستم عامل',
+    ps: 'عملیاتي سیستم',
+  ),
+  'Account Password Protection': SafiLangEntry(
+    fa: 'حفاظت از رمز عبور حساب',
+    ps: 'د حساب د پټنوم ساتنه',
+  ),
 };

@@ -560,6 +560,31 @@ class _LiveSupportChatScreenState extends ConsumerState<LiveSupportChatScreen> {
   bool _loadingThread = true;
   bool _sending = false;
   String? _loadError;
+  int _lastMessageCount = 0;
+  bool _didInitialScroll = false;
+  bool _forceScrollOnNextBuild = false;
+
+  bool get _isNearBottom {
+    if (!_scrollCtrl.hasClients) return true;
+    final pos = _scrollCtrl.position;
+    return (pos.maxScrollExtent - pos.pixels) <= 140;
+  }
+
+  void _scrollToBottom({bool jump = false}) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_scrollCtrl.hasClients) return;
+      final target = _scrollCtrl.position.maxScrollExtent;
+      if (jump) {
+        _scrollCtrl.jumpTo(target);
+      } else {
+        _scrollCtrl.animateTo(
+          target,
+          duration: const Duration(milliseconds: 240),
+          curve: Curves.easeOutCubic,
+        );
+      }
+    });
+  }
 
   @override
   void initState() {
@@ -798,7 +823,10 @@ class _LiveSupportChatScreenState extends ConsumerState<LiveSupportChatScreen> {
         ? profile!.fullName.trim()
         : (profile?.email ?? 'SafiPay User');
 
-    setState(() => _sending = true);
+    setState(() {
+      _sending = true;
+      _forceScrollOnNextBuild = true;
+    });
     _msgCtrl.clear();
     _pendingAttachment = null;
 
@@ -810,17 +838,7 @@ class _LiveSupportChatScreenState extends ConsumerState<LiveSupportChatScreen> {
         subject: thread.subject,
         attachmentFile: attachment,
       );
-      if (_scrollCtrl.hasClients) {
-        Future.delayed(const Duration(milliseconds: 120), () {
-          if (_scrollCtrl.hasClients) {
-            _scrollCtrl.animateTo(
-              _scrollCtrl.position.maxScrollExtent,
-              duration: const Duration(milliseconds: 220),
-              curve: Curves.easeOut,
-            );
-          }
-        });
-      }
+      _scrollToBottom();
     } catch (e) {
       _msgCtrl.text = text;
       if (mounted) {
@@ -953,10 +971,28 @@ class _LiveSupportChatScreenState extends ConsumerState<LiveSupportChatScreen> {
                                     );
                                   }
                                   if (msgs.isEmpty) {
+                                    _lastMessageCount = 0;
                                     return const _EmptyChatWelcome();
+                                  }
+                                  if (!_didInitialScroll) {
+                                    _didInitialScroll = true;
+                                    _lastMessageCount = msgs.length;
+                                    _scrollToBottom(jump: true);
+                                  } else if (msgs.length > _lastMessageCount) {
+                                    final shouldScroll =
+                                        _forceScrollOnNextBuild || _isNearBottom;
+                                    _lastMessageCount = msgs.length;
+                                    if (shouldScroll) {
+                                      _forceScrollOnNextBuild = false;
+                                      _scrollToBottom();
+                                    }
+                                  } else {
+                                    _lastMessageCount = msgs.length;
                                   }
                                   return ListView.builder(
                                     controller: _scrollCtrl,
+                                    keyboardDismissBehavior:
+                                        ScrollViewKeyboardDismissBehavior.onDrag,
                                     padding: const EdgeInsets.fromLTRB(
                                         16, 8, 16, 16),
                                     itemCount: msgs.length,

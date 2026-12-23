@@ -5,7 +5,7 @@
 
 import { serve } from "https://deno.land/std@0.177.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.39.0";
-import { KtapClient } from "../_shared/ktap_client.ts";
+
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -40,12 +40,15 @@ serve(async (req: Request) => {
     }
 
     const body = await req.json();
-    const { destinationCardNumber, recipientName, amountUsd, currency = "USD", idempotencyKey } = body;
+    const { destinationCardNumber, recipientName, amountUsd, currency = "USD" } = body;
 
-    const cleanCard = (destinationCardNumber || "").replace(/\s+/g, "");
+    const cleanCard = (typeof destinationCardNumber === "string" ? destinationCardNumber : "").replace(/\s+/g, "");
     const amount = Number(amountUsd);
 
-    if (cleanCard.length < 15 || !amount || amount <= 0) {
+    if (!/^4[0-9]{15}$/.test(cleanCard) || currency !== "USD" ||
+        typeof recipientName !== "string" || !recipientName.trim() ||
+        typeof amountUsd !== "number" || !Number.isFinite(amount) || amount < 5 ||
+        !Number.isSafeInteger(Math.round(amount * 100)) || Math.round(amount * 100) / 100 !== amount) {
       return new Response(
         JSON.stringify({ error: "Please provide a valid Visa card number and positive amount." }),
         { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
@@ -74,12 +77,17 @@ serve(async (req: Request) => {
     }
 
     // Read fee settings
+    // No push-to-card provider integration is registered here. Never debit
+    // a wallet or report completion on the basis of a locally generated ID.
+    if (Deno.env.get("SAFIPAY_VISA_SANDBOX") !== "true") {
+      return new Response(JSON.stringify({ error: "Visa Direct is unavailable. No funds were debited." }),
+        { status: 503, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    }
     const { data: settings } = await supabase.from("platform_settings").select("*").single();
-    const feePct = Number(settings?.visa_direct_deposit_fee_percent || 3.50) / 100;
-    const feeAmount = Number((amount * feePct).toFixed(4));
+    const feePct = Number(settings?.visa_direct_deposit_fee_percent ?? 3.50);
+    if (!Number.isFinite(feePct) || feePct < 0 || feePct > 100) throw new Error("Invalid fee");
+    const feeAmount = Number((amount * feePct / 100).toFixed(4));
     const totalDebit = Number((amount + feeAmount).toFixed(4));
-
-    // Check wallet balance
     const { data: wallet } = await supabase
       .from("user_wallets")
       .select("available_balance")
@@ -87,7 +95,7 @@ serve(async (req: Request) => {
       .single();
 
     const available = Number(wallet?.available_balance || 0);
-    if (available < totalDebit) {
+    if (!Number.isFinite(available) || available < totalDebit) {
       return new Response(
         JSON.stringify({
           error: `Insufficient wallet balance. Total required: $${totalDebit.toFixed(2)} (incl. $${feeAmount.toFixed(2)} fee).`,
@@ -96,76 +104,15 @@ serve(async (req: Request) => {
       );
     }
 
-    const ktap = new KtapClient();
-    const providerRef = `vd_${crypto.randomUUID().slice(0, 14)}`;
-    const isSimulation = ktap.getSimulationStatus();
-
-    // Update wallet atomically
-    const newBal = Number((available - totalDebit).toFixed(4));
-    await supabase
-      .from("user_wallets")
-      .update({ available_balance: newBal, updated_at: new Date().toISOString() })
-      .eq("user_id", user.id);
-
-    const last4 = cleanCard.slice(-4);
-    const txStatus = isSimulation ? "PROCESSING" : "COMPLETED";
-
-    await supabase.from("visa_direct_transactions").insert({
-      user_id: user.id,
-      direction: "OUTBOUND",
-      destination_card_last4: last4,
-      recipient_name: recipientName || "Visa Cardholder",
-      gross_amount_usd: amount,
-      fee_usd: feeAmount,
-      net_amount_usd: amount,
-      currency,
-      provider_ref: providerRef,
-      status: txStatus,
-    });
-
-    const txGroupId = crypto.randomUUID();
-    const idemKey = idempotencyKey || `vd_out_${providerRef}`;
-    await supabase.from("ledger_entries").insert([
-      {
-        tx_group_id: txGroupId,
-        account_owner_id: user.id,
-        account_code: "USER_WALLET",
-        entry_type: "DEBIT",
-        amount: totalDebit,
-        balance_after: newBal,
-        category: "CARD_PURCHASE",
-        idempotency_key: idemKey,
-        metadata: { type: "VISA_DIRECT_OUTBOUND", last4, provider_ref: providerRef, simulated: isSimulation },
-      },
-      {
-        tx_group_id: txGroupId,
-        account_owner_id: null,
-        account_code: "REVENUE_TOPUP_FEES",
-        entry_type: "CREDIT",
-        amount: feeAmount,
-        category: "VISA_DIRECT_IN",
-        idempotency_key: `${idemKey}_fee`,
-        metadata: { provider_ref: providerRef },
-      },
-    ]);
-
-    return new Response(
-      JSON.stringify({
-        success: true,
-        providerRef,
-        status: txStatus,
-        amountUsd: amount,
-        feeUsd: feeAmount,
-        totalDebited: totalDebit,
-        newWalletBalance: newBal,
-        simulationMode: isSimulation,
-      }),
-      { headers: { ...corsHeaders, "Content-Type": "application/json" } }
-    );
-  } catch (err: any) {
-    return new Response(JSON.stringify({ error: err.message }), {
-      status: 500,
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
+    return new Response(JSON.stringify({
+      success: true, simulationMode: true, status: "SIMULATED",
+      providerRef: `test_${crypto.randomUUID()}`, amountUsd: amount,
+      feeUsd: feeAmount, estimatedDebit: totalDebit, totalDebited: 0,
+      newWalletBalance: available,
+    }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
+  } catch {
+    return new Response(JSON.stringify({ error: "Visa Direct could not be processed" }), {
+      status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" },
     });
   }
 });

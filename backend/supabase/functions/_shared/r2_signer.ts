@@ -16,15 +16,17 @@ export class R2Signer {
   constructor() {
     this.config = {
       accountId: Deno.env.get("R2_ACCOUNT_ID") || "",
-      accessKeyId: Deno.env.get("R2_ACCESS_KEY_ID") || "",
-      secretAccessKey: Deno.env.get("R2_SECRET_ACCESS_KEY") || "",
-      bucketName: Deno.env.get("R2_BUCKET_NAME") || "safipay-kyc-vault",
+      // Supabase's existing production secrets use the shorter aliases.
+      // Keep the *_ID/*_ACCESS_KEY aliases working for local/staging setups.
+      accessKeyId: Deno.env.get("R2_ACCESS_KEY_ID") || Deno.env.get("R2_ACCESS_KEY") || "",
+      secretAccessKey: Deno.env.get("R2_SECRET_ACCESS_KEY") || Deno.env.get("R2_SECRET") || "",
+      bucketName: Deno.env.get("R2_BUCKET_NAME") || "safipay-kyc-private",
     };
   }
 
   private async hmacSha256(key: Uint8Array | string, data: string): Promise<Uint8Array> {
     const encoder = new TextEncoder();
-    const keyData = typeof key === "string" ? encoder.encode(key) : key;
+    const keyData = typeof key === "string" ? encoder.encode(key) : new Uint8Array(key);
     const cryptoKey = await crypto.subtle.importKey(
       "raw",
       keyData,
@@ -47,6 +49,15 @@ export class R2Signer {
    */
   async getPresignedPutUrl(objectKey: string, contentType: string, expiresInSeconds = 900): Promise<string> {
     const { accountId, accessKeyId, secretAccessKey, bucketName } = this.config;
+    const missing = [
+      !accountId && "R2_ACCOUNT_ID",
+      !accessKeyId && "R2_ACCESS_KEY_ID (or R2_ACCESS_KEY)",
+      !secretAccessKey && "R2_SECRET_ACCESS_KEY (or R2_SECRET)",
+      !bucketName && "R2_BUCKET_NAME",
+    ].filter(Boolean);
+    if (missing.length > 0) {
+      throw new Error(`R2 configuration is incomplete: ${missing.join(", ")}`);
+    }
     const host = `${accountId}.r2.cloudflarestorage.com`;
     const region = "auto";
     const service = "s3";

@@ -35,3 +35,4 @@ mobile_app/coverage/
 
 # Supabase CLI cache
 backend/**/.temp/
+.hostinger/

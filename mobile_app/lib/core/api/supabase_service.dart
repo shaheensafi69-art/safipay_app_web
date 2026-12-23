@@ -687,6 +687,45 @@ class SupabaseService {
       }
     } catch (_) {}
 
+    // 4b. Reconcile active virtual cards that have a positive balance but no recorded deposit/topup yet
+    try {
+      final hasCardCredit = byId.values.any((tx) =>
+          tx.isCredit &&
+          (tx.category == 'CARD_DEPOSIT' ||
+              tx.category == 'CARD_TOPUP' ||
+              tx.source == 'card_transactions' ||
+              tx.source == 'ktap_ledger_entries'));
+      if (!hasCardCredit) {
+        final vcRows = await client
+            .from('virtual_cards')
+            .select('id,ktap_card_id,card_last4,card_balance_usd,last_activity_at,issued_at,status')
+            .eq('user_id', user.id);
+        for (final row in (vcRows as List)) {
+          final card = VirtualCardModel.fromJson(Map<String, dynamic>.from(row));
+          if (card.isClosed) continue;
+          final effectiveBal = _cachedCardBalanceById[card.id] ?? card.cardBalanceUsd;
+          if (effectiveBal > 0) {
+            final ts = card.lastActivityAt.isNotEmpty
+                ? card.lastActivityAt
+                : (card.issuedAt.isNotEmpty
+                    ? card.issuedAt
+                    : DateTime.now().toUtc().toIso8601String());
+            byId['card_bal_${card.id}'] = TransactionModel(
+              id: 'card_bal_${card.id}',
+              referenceId: 'CARD_DEP_${card.last4}',
+              title: 'Direct Crypto Deposit to Card',
+              category: 'CARD_DEPOSIT',
+              amountUsd: effectiveBal,
+              isCredit: true,
+              status: 'COMPLETED',
+              source: 'card_transactions',
+              createdAt: ts,
+            );
+          }
+        }
+      }
+    } catch (_) {}
+
     final results = byId.values.toList()
       ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
     return results.take(limit).toList();

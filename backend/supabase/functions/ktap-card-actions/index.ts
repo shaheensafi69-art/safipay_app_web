@@ -38,6 +38,8 @@ serve(async (req: Request) => {
     const { data: authData, error: authErr } = await supabase.auth.getUser(token);
     if (authErr || !authData.user) return jsonRes({ error: "Invalid user session" }, 401);
     const user = authData.user;
+    const { data: restricted, error: restrictionError } = await supabase.rpc("account_is_restricted", { p_user: user.id });
+    if (restrictionError || restricted) return jsonRes({ error: "Account is restricted." }, 403);
 
     const action = new URL(req.url).pathname.split("/").pop();
     const body = await req.json().catch(() => ({}));

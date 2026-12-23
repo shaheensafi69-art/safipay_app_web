@@ -3,12 +3,15 @@
 // File: lib/features/home/presentation/home_screen.dart
 // ==============================================================================
 
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../app/localization/app_localizations.dart';
 import '../../../app/theme/app_theme.dart';
 import '../../account_notices/account_notices.dart' show HomeAccountNotice;
+import '../../../core/notifications/push_notification_service.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../shared/models/models.dart';
 import '../../../shared/services/app_providers.dart';
@@ -26,6 +29,14 @@ class HomeScreen extends ConsumerStatefulWidget {
 
 class _HomeScreenState extends ConsumerState<HomeScreen> {
   bool _showCryptoBalance = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      unawaited(PushNotificationService.instance.ensureRegistered());
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -773,6 +784,13 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                   quickActionsRow,
                   const SizedBox(height: 24),
                   cardShowcase,
+                  const SizedBox(height: 22),
+                  _DigitalServicesPosterBanner(
+                    isDark: c.isDark,
+                    onOpenTopUp: () => context.push('/topup'),
+                    onOpenEsim: () => context.push('/esim'),
+                    onOpenGiftCards: () => context.push('/gift-cards'),
+                  ),
                   const SizedBox(height: 24),
                   activityFeed,
                 ],
@@ -781,6 +799,217 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _DigitalServicesPosterBanner extends StatefulWidget {
+  final bool isDark;
+  final VoidCallback onOpenTopUp;
+  final VoidCallback onOpenEsim;
+  final VoidCallback onOpenGiftCards;
+
+  const _DigitalServicesPosterBanner({
+    required this.isDark,
+    required this.onOpenTopUp,
+    required this.onOpenEsim,
+    required this.onOpenGiftCards,
+  });
+
+  @override
+  State<_DigitalServicesPosterBanner> createState() =>
+      _DigitalServicesPosterBannerState();
+}
+
+class _DigitalServicesPosterBannerState
+    extends State<_DigitalServicesPosterBanner> {
+  static const _slides = <String>[
+    'assets/images/1.webp',
+    'assets/images/2.webp',
+    'assets/images/3.webp',
+    'assets/images/4.webp',
+  ];
+
+  late final PageController _pageController;
+  Timer? _autoPlayTimer;
+  int _currentIndex = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _pageController = PageController();
+    _autoPlayTimer = Timer.periodic(const Duration(seconds: 5), (_) {
+      if (!mounted || !_pageController.hasClients) return;
+      final next = (_currentIndex + 1) % _slides.length;
+      _pageController.animateToPage(
+        next,
+        duration: const Duration(milliseconds: 550),
+        curve: Curves.easeInOutCubic,
+      );
+    });
+  }
+
+  @override
+  void dispose() {
+    _autoPlayTimer?.cancel();
+    _pageController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.safiColors;
+    final isDark = widget.isDark;
+    final accent = isDark ? const Color(0xFFE8C168) : c.primary;
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        // Box 1: Standalone 3:1 Image Carousel Box (1.webp -> 4.webp every 5s, zero text/buttons over image)
+        Container(
+          decoration: BoxDecoration(
+            color: c.surface,
+            borderRadius: BorderRadius.circular(22),
+            border: Border.all(
+              color: isDark
+                  ? const Color(0xFFE8C168).withValues(alpha: 0.28)
+                  : c.border.withValues(alpha: 0.75),
+              width: 1.1,
+            ),
+            boxShadow: [
+              BoxShadow(
+                color:
+                    (isDark ? const Color(0xFFE8C168) : const Color(0xFF173C37))
+                        .withValues(alpha: 0.14),
+                blurRadius: 20,
+                offset: const Offset(0, 8),
+              ),
+            ],
+          ),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(22),
+            child: AspectRatio(
+              aspectRatio: 3 / 1,
+              child: PageView.builder(
+                controller: _pageController,
+                itemCount: _slides.length,
+                onPageChanged: (idx) {
+                  if (mounted) setState(() => _currentIndex = idx);
+                },
+                itemBuilder: (_, idx) => Image.asset(
+                  _slides[idx],
+                  fit: BoxFit.cover,
+                  width: double.infinity,
+                  errorBuilder: (_, __, ___) => Container(
+                    color: c.secondarySurface,
+                    alignment: Alignment.center,
+                    child: Icon(Icons.image_outlined, color: c.textMuted),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(height: 8),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: List.generate(_slides.length, (idx) {
+            final active = idx == _currentIndex;
+            return AnimatedContainer(
+              duration: const Duration(milliseconds: 250),
+              margin: const EdgeInsets.symmetric(horizontal: 3),
+              width: active ? 18 : 6,
+              height: 5,
+              decoration: BoxDecoration(
+                color: active ? accent : c.textMuted.withValues(alpha: 0.3),
+                borderRadius: BorderRadius.circular(999),
+              ),
+            );
+          }),
+        ),
+        const SizedBox(height: 10),
+        // Box 2: Separate Standalone Service Buttons (Top-Up, eSIM, Gift Cards)
+        Row(
+          children: [
+            Expanded(
+              child: _PosterServiceTile(
+                icon: Icons.phone_android_rounded,
+                label: context.tr('Top-Up'),
+                accent: accent,
+                onTap: widget.onOpenTopUp,
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: _PosterServiceTile(
+                icon: Icons.sim_card_rounded,
+                label: context.tr('eSIM'),
+                accent: accent,
+                onTap: widget.onOpenEsim,
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: _PosterServiceTile(
+                icon: Icons.card_giftcard_rounded,
+                label: context.tr('Gift Cards'),
+                accent: accent,
+                onTap: widget.onOpenGiftCards,
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+class _PosterServiceTile extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final Color accent;
+  final VoidCallback onTap;
+
+  const _PosterServiceTile({
+    required this.icon,
+    required this.label,
+    required this.accent,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.safiColors;
+    return SafiClayContainer(
+      radius: 18,
+      padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
+      onTap: onTap,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 36,
+            height: 36,
+            decoration: BoxDecoration(
+              color: accent.withValues(alpha: c.isDark ? 0.16 : 0.10),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Icon(icon, color: accent, size: 20),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              color: c.textPrimary,
+              fontSize: 11.5,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+        ],
       ),
     );
   }

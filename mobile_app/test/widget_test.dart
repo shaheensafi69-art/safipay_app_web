@@ -734,11 +734,12 @@ R2_ACCOUNT_ID=test-account
     await tester.pump(const Duration(milliseconds: 100));
 
     await tester.scrollUntilVisible(
-      find.text('iPhone 15 Pro • iOS 18.2'),
+      find.text('iPhone 15 Pro'),
       200,
       scrollable: find.byType(Scrollable).first,
     );
-    expect(find.text('iPhone 15 Pro • iOS 18.2'), findsOneWidget);
+    expect(find.text('iPhone 15 Pro'), findsOneWidget);
+    expect(find.text('iOS 18.2'), findsOneWidget);
     expect(find.text('Istanbul, Turkey'), findsOneWidget);
     expect(find.text('185.44.10.22'), findsOneWidget);
 

@@ -36,6 +36,13 @@ import '../../features/funding/presentation/funding_screens.dart';
 import '../../features/cards/presentation/cards_overview_screen.dart';
 import '../../features/cards/presentation/card_order_flow_screens.dart';
 import '../../features/cards/presentation/card_transactions_screen.dart';
+import '../../features/digital_commerce/data/digital_catalog_service.dart';
+import '../../features/digital_commerce/presentation/digital_cards_screen.dart';
+import '../../features/digital_commerce/presentation/digital_checkout_screen.dart';
+import '../../features/digital_commerce/presentation/digital_product_detail_screen.dart';
+import '../../features/digital_commerce/presentation/gift_cards_store_screen.dart';
+import '../../features/digital_commerce/presentation/mobile_topup_screen.dart';
+import '../../features/digital_commerce/presentation/travel_esim_screen.dart';
 import '../../features/visa_direct/presentation/visa_direct_screens.dart';
 import '../../features/transfers/presentation/transfer_screens.dart';
 import '../../features/transfers/presentation/receive_screen.dart';
@@ -320,7 +327,57 @@ class AppRouter {
             navigatorKey: _bankingSubShellKey,
             builder: (_, __, child) => AppBackNavigationScope(child: child),
             routes: [
-              // Wallet & Funding
+              // Digital Commerce Dedicated Storefronts (Top-Up, eSIM, Gift Cards, Detail, Checkout)
+              GoRoute(
+                  path: '/topup',
+                  builder: (_, __) => const KycAccessGate(
+                      productName: 'Mobile Top-Up',
+                      child: MobileTopUpScreen())),
+              GoRoute(
+                  path: '/esim',
+                  builder: (_, __) => const KycAccessGate(
+                      productName: 'Travel eSIM',
+                      child: TravelEsimScreen())),
+              GoRoute(
+                  path: '/gift-cards',
+                  builder: (_, __) => const KycAccessGate(
+                      productName: 'Gift Cards & Gaming',
+                      child: GiftCardsStoreScreen())),
+              GoRoute(
+                path: '/digital-product',
+                builder: (_, state) {
+                  final extra =
+                      (state.extra as Map<String, dynamic>?) ?? const {};
+                  final product = extra['product'] as DigitalProductItem;
+                  return DigitalProductDetailScreen(
+                    product: product,
+                    salesEnabled: extra['salesEnabled'] == true,
+                    initialPhone: extra['initialPhone']?.toString(),
+                  );
+                },
+              ),
+              GoRoute(
+                path: '/digital-checkout',
+                builder: (_, state) {
+                  final extra =
+                      (state.extra as Map<String, dynamic>?) ?? const {};
+                  final product = extra['product'] as DigitalProductItem;
+                  return DigitalCheckoutScreen(
+                    product: product,
+                    salesEnabled: extra['salesEnabled'] == true,
+                    selectedPackage: extra['package'] as DigitalPackageOption?,
+                    quantity: (extra['quantity'] as int?) ?? 1,
+                    phoneNumber: extra['phoneNumber']?.toString() ?? '',
+                  );
+                },
+              ),
+              GoRoute(
+                  path: '/digital-cards',
+                  builder: (_, state) => KycAccessGate(
+                      productName: 'Gift Cards & Gaming',
+                      child: DigitalCardsScreen(
+                        initialTab: state.uri.queryParameters['tab'] ?? 'gift_cards',
+                      ))),
               GoRoute(
                   path: '/wallet',
                   builder: (_, __) => const KycAccessGate(

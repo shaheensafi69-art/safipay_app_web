@@ -3,10 +3,13 @@
 // File: lib/features/authentication/presentation/enable_biometrics_screen.dart
 // ==============================================================================
 
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../app/theme/app_theme.dart';
+import '../../../core/notifications/push_notification_service.dart';
 import '../../../core/security/app_security.dart';
 import '../../../shared/services/app_providers.dart';
 import '../../../shared/widgets/safipay_components.dart';
@@ -38,6 +41,8 @@ class _EnableBiometricsScreenState extends ConsumerState<EnableBiometricsScreen>
     if (!mounted) return;
     setState(() => _isLoading = false);
     AppSecurity.markSessionUnlocked();
+    unawaited(
+        PushNotificationService.instance.ensureRegistered(forceRefresh: true));
     refreshAllFinancialData(ref);
     context.go(AppSecurity.consumePendingDeepLink() ?? '/home');
   }
@@ -46,6 +51,8 @@ class _EnableBiometricsScreenState extends ConsumerState<EnableBiometricsScreen>
     await AppSecurity.setBiometricsEnabled(false);
     if (!mounted) return;
     AppSecurity.markSessionUnlocked();
+    unawaited(
+        PushNotificationService.instance.ensureRegistered(forceRefresh: true));
     refreshAllFinancialData(ref);
     context.go(AppSecurity.consumePendingDeepLink() ?? '/home');
   }

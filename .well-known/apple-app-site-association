@@ -3,7 +3,7 @@
     "apps": [],
     "details": [
       {
-        "appID": "RKBABK5Y7R.net.safipay.safipayApp",
+        "appID": "9W5RXU2L57.net.safipay.mobileapp",
         "paths": [
           "/pay",
           "/pay/*",
@@ -22,6 +22,11 @@
           "/support/*"
         ]
       }
+    ]
+  },
+  "webcredentials": {
+    "apps": [
+      "9W5RXU2L57.net.safipay.mobileapp"
     ]
   }
 }

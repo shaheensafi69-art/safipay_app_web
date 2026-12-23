@@ -10,7 +10,10 @@ import { KtapClient } from "../_shared/ktap_client.ts";
 serve(async (req: Request) => {
   try {
     const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
-    const supabaseServiceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+    const supabaseServiceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+    if (!supabaseServiceKey || req.headers.get("authorization") !== `Bearer ${supabaseServiceKey}`) {
+      return new Response(JSON.stringify({ error: "Unauthorized" }), { status: 401 });
+    }
     const supabase = createClient(supabaseUrl, supabaseServiceKey);
     const ktap = new KtapClient();
 
@@ -55,9 +58,10 @@ serve(async (req: Request) => {
         }
 
         // Day 60 Auto-Closure
-        if (daysInactive >= maxDays) {
+        // Closing real cards requires explicit operational approval.
+        if (daysInactive >= maxDays && Deno.env.get("ENABLE_AUTOMATIC_CARD_CLOSURE") === "true") {
           console.log(`[Lifecycle Guard] Auto-closing dormant card ${card.id} (Volume: $${volume}, Inactive: ${daysInactive} days)`);
-          await ktap.updateCardState(card.ktap_card_id, "CLOSED");
+          await ktap.closeCard(card.ktap_card_id);
           await supabase
             .from("virtual_cards")
             .update({ status: "CLOSED", closed_at: now.toISOString() })

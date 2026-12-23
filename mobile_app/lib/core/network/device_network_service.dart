@@ -25,6 +25,7 @@ class DeviceNetworkInfo {
   final String deviceBrand;
   final String osVersion;
   final String deviceId;
+  final String detectedAtIso;
   final bool isDetectedFromNetwork;
 
   const DeviceNetworkInfo({
@@ -39,17 +40,44 @@ class DeviceNetworkInfo {
     this.deviceBrand = '',
     this.osVersion = '',
     this.deviceId = '',
+    this.detectedAtIso = '',
     this.isDetectedFromNetwork = false,
   });
 
+  String get friendlyDeviceName {
+    final model = deviceModel.trim();
+    if (model.isNotEmpty && model != 'Mobile Device') return model;
+    if (deviceName.isNotEmpty) return deviceName;
+    return 'SafiPay Device';
+  }
+
+  /// 'phone', 'tablet', or 'desktop'
+  String get deviceCategory {
+    final lower = '$deviceModel $deviceName $osVersion'.toLowerCase();
+    if (kIsWeb ||
+        lower.contains('macos') ||
+        lower.contains('windows') ||
+        lower.contains('linux') ||
+        lower.contains('macbook') ||
+        lower.contains('imac')) {
+      return 'desktop';
+    }
+    if (lower.contains('ipad') ||
+        lower.contains('tablet') ||
+        lower.contains('tab ') ||
+        lower.contains('sm-x') ||
+        lower.contains('sm-t')) {
+      return 'tablet';
+    }
+    return 'phone';
+  }
+
   String get displayDevice {
-    if (deviceModel.isNotEmpty && osVersion.isNotEmpty) {
-      return '$deviceModel • $osVersion';
+    final name = friendlyDeviceName;
+    if (osVersion.isNotEmpty) {
+      return '$name • $osVersion';
     }
-    if (deviceName.isNotEmpty && osVersion.isNotEmpty) {
-      return '$deviceName • $osVersion';
-    }
-    return deviceName;
+    return name;
   }
 
   String get locationSummary {
@@ -102,6 +130,7 @@ class DeviceNetworkService {
       deviceBrand: hw['device_brand'] ?? '',
       osVersion: hw['os_version'] ?? '',
       deviceId: hw['device_id'] ?? '',
+      detectedAtIso: DateTime.now().toIso8601String(),
       isDetectedFromNetwork: geo['detected'] == 'true',
     );
     _cached = info;
@@ -118,13 +147,10 @@ class DeviceNetworkService {
       if (!kIsWeb && Platform.isAndroid) {
         final android = await plugin.androidInfo;
         final brand = _capitalize(android.brand);
-        final model = android.model;
-        final label = model.toLowerCase().startsWith(brand.toLowerCase())
-            ? model
-            : '$brand $model'.trim();
+        final model = _friendlyAndroidModel(brand, android.model);
         return {
           'device_name': android.device,
-          'device_model': label.isNotEmpty ? label : 'Android Device',
+          'device_model': model.isNotEmpty ? model : 'Android Device',
           'device_brand': brand,
           'os_version': 'Android ${android.version.release}',
           'device_id': android.id,
@@ -221,6 +247,40 @@ class DeviceNetworkService {
   String _capitalize(String s) {
     if (s.isEmpty) return s;
     return s[0].toUpperCase() + s.substring(1);
+  }
+
+  String _friendlyAndroidModel(String brand, String rawModel) {
+    final m = rawModel.trim().toUpperCase();
+    const prefixes = <String, String>{
+      'SM-S938': 'Samsung Galaxy S25 Ultra',
+      'SM-S936': 'Samsung Galaxy S25+',
+      'SM-S931': 'Samsung Galaxy S25',
+      'SM-S928': 'Samsung Galaxy S24 Ultra',
+      'SM-S926': 'Samsung Galaxy S24+',
+      'SM-S921': 'Samsung Galaxy S24',
+      'SM-S918': 'Samsung Galaxy S23 Ultra',
+      'SM-S916': 'Samsung Galaxy S23+',
+      'SM-S911': 'Samsung Galaxy S23',
+      'SM-S908': 'Samsung Galaxy S22 Ultra',
+      'SM-S906': 'Samsung Galaxy S22+',
+      'SM-S901': 'Samsung Galaxy S22',
+      'SM-F956': 'Samsung Galaxy Z Fold6',
+      'SM-F946': 'Samsung Galaxy Z Fold5',
+      'SM-F741': 'Samsung Galaxy Z Flip6',
+      'SM-F731': 'Samsung Galaxy Z Flip5',
+      'SM-A556': 'Samsung Galaxy A55 5G',
+      'SM-A546': 'Samsung Galaxy A54 5G',
+      'SM-A356': 'Samsung Galaxy A35 5G',
+      'SM-X910': 'Samsung Galaxy Tab S9 Ultra',
+      'SM-X810': 'Samsung Galaxy Tab S9+',
+      'SM-X710': 'Samsung Galaxy Tab S9',
+    };
+    for (final entry in prefixes.entries) {
+      if (m.startsWith(entry.key)) return entry.value;
+    }
+    return rawModel.toLowerCase().startsWith(brand.toLowerCase())
+        ? rawModel
+        : '$brand $rawModel'.trim();
   }
 
   String _friendlyAppleModel(String machine, String fallbackModel) {

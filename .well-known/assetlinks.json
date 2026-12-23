@@ -1,13 +1,15 @@
 [
   {
     "relation": [
-      "delegate_permission/common.handle_all_urls"
+      "delegate_permission/common.handle_all_urls",
+      "delegate_permission/common.get_login_creds"
     ],
     "target": {
       "namespace": "android_app",
       "package_name": "net.safipay.app",
       "sha256_cert_fingerprints": [
-        "REPLACE_WITH_PLAY_APP_SIGNING_OR_RELEASE_KEYSTORE_SHA256_FINGERPRINT"
+        "EB:C6:F7:67:65:05:F7:9B:80:82:AB:33:6E:EA:94:58:56:D4:19:0F:B8:60:15:12:84:35:B1:E4:41:B7:C8:47",
+        "7F:7F:47:75:EF:CF:F7:29:60:3B:22:5A:FE:10:08:25:AF:C0:FD:83:A4:8F:98:5C:08:20:10:0C:5D:9D:0F:F3"
       ]
     }
   }

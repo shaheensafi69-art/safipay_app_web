@@ -39,119 +39,49 @@ serve(async (req: Request) => {
     }
 
     const body = await req.json();
-    const { recipientIdentifier, amountUsd, note } = body;
-
-    const amount = Number(amountUsd);
-    if (!amount || amount <= 0) {
-      return new Response(JSON.stringify({ error: "Transfer amount must be greater than zero." }), {
-        status: 400,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
+    const { recipientIdentifier, amountUsd, note, recipientId, requestId } = body;
+    // Older clients have no retry key. New clients keep one UUID per draft.
+    const key = body.idempotencyKey ?? crypto.randomUUID();
+    const uuid = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
+    const respond = (payload: unknown, status: number) =>
+      new Response(JSON.stringify(payload), {
+        status, headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
+    if (typeof recipientIdentifier !== "string" || !recipientIdentifier.trim() ||
+        typeof amountUsd !== "number" || !Number.isFinite(amountUsd) ||
+        amountUsd <= 0 || !Number.isSafeInteger(Math.round(amountUsd * 100)) ||
+        Math.round(amountUsd * 100) / 100 !== amountUsd ||
+        (note != null && typeof note !== "string") ||
+        typeof key !== "string" || !uuid.test(key) ||
+        [recipientId, requestId].some(id => id != null &&
+          (typeof id !== "string" || !uuid.test(id)))) {
+      return respond({ error: "Invalid transfer details" }, 400);
     }
-
-    // Clean tag or search term
-    const cleanId = (recipientIdentifier || "").trim().replace(/^@/, "");
-
-    // Lookup recipient profile
-    const { data: recipient, error: recErr } = await supabase
-      .from("users_profile")
-      .select("id, safipay_tag, full_name, email, is_account_frozen")
-      .or(`safipay_tag.ilike.${cleanId},email.ilike.${cleanId},phone.eq.${cleanId}`)
-      .maybeSingle();
-
-    if (recErr || !recipient) {
-      return new Response(JSON.stringify({ error: "Recipient user not found." }), {
-        status: 404,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
+    const { data, error } = await supabase.rpc("safipay_transfer_usd", {
+      p_sender: user.id,
+      p_identifier: recipientIdentifier.trim(),
+      p_amount: amountUsd,
+      p_note: note ?? null,
+      p_key: key,
+      p_expected: recipientId ?? null,
+      p_request: requestId ?? null,
+    });
+    if (error || data?.success !== true) {
+      const known = new Set([
+        "Invalid transfer details", "Verify the recipient again",
+        "Transfer details changed", "Account is restricted",
+        "Payment request is no longer pending", "Recipient wallet unavailable",
+        "Insufficient balance or unavailable wallet",
+      ]);
+      if (error?.code === "P0001" && known.has(error.message)) {
+        return respond({ error: error.message }, error.message === "Account is restricted" ? 403 : 400);
+      }
+      return respond({ error: "Transfer could not be confirmed. Check activity before retrying." }, 500);
     }
-
-    if (recipient.id === user.id) {
-      return new Response(JSON.stringify({ error: "You cannot send funds to yourself." }), {
-        status: 400,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
-    }
-
-    if (recipient.is_account_frozen) {
-      return new Response(JSON.stringify({ error: "Recipient account is currently inactive." }), {
-        status: 400,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
-    }
-
-    // Check sender wallet
-    const { data: senderWallet } = await supabase
-      .from("user_wallets")
-      .select("available_balance")
-      .eq("user_id", user.id)
-      .single();
-
-    const senderBal = Number(senderWallet?.available_balance || 0);
-    if (senderBal < amount) {
-      return new Response(
-        JSON.stringify({ error: `Insufficient balance. Available: $${senderBal.toFixed(2)}` }),
-        { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-      );
-    }
-
-    // Check recipient wallet
-    const { data: recipientWallet } = await supabase
-      .from("user_wallets")
-      .select("available_balance")
-      .eq("user_id", recipient.id)
-      .single();
-
-    const recBal = Number(recipientWallet?.available_balance || 0);
-
-    const newSenderBal = senderBal - amount;
-    const newRecBal = recBal + amount;
-
-    // Execute atomic wallet updates
-    await supabase.from("user_wallets").update({ available_balance: newSenderBal }).eq("user_id", user.id);
-    await supabase.from("user_wallets").update({ available_balance: newRecBal }).eq("user_id", recipient.id);
-
-    // Record double-entry ledger records
-    const txGroupId = crypto.randomUUID();
-    await supabase.from("ledger_entries").insert([
-      {
-        tx_group_id: txGroupId,
-        account_owner_id: user.id,
-        account_code: "USER_WALLET",
-        entry_type: "DEBIT",
-        amount,
-        balance_after: newSenderBal,
-        category: "P2P_SEND",
-        idempotency_key: `p2p_send_${txGroupId}`,
-        metadata: { recipient_tag: recipient.safipay_tag, recipient_name: recipient.full_name, note },
-      },
-      {
-        tx_group_id: txGroupId,
-        account_owner_id: recipient.id,
-        account_code: "USER_WALLET",
-        entry_type: "CREDIT",
-        amount,
-        balance_after: newRecBal,
-        category: "P2P_RECEIVE",
-        idempotency_key: `p2p_rec_${txGroupId}`,
-        metadata: { sender_id: user.id, note },
-      },
-    ]);
-
-    return new Response(
-      JSON.stringify({
-        success: true,
-        message: `Successfully sent $${amount.toFixed(2)} to @${recipient.safipay_tag}`,
-        senderNewBalance: newSenderBal,
-        recipientTag: recipient.safipay_tag,
-        recipientName: recipient.full_name,
-      }),
-      { headers: { ...corsHeaders, "Content-Type": "application/json" } }
-    );
-  } catch (err: any) {
-    return new Response(JSON.stringify({ error: err.message }), {
-      status: 500,
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
+    return respond(data, 200);
+  } catch {
+    return new Response(JSON.stringify({ error: "Unable to confirm transfer. Check activity." }), {
+      status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" },
     });
   }
 });

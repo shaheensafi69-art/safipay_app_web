@@ -36,6 +36,7 @@ class PushNotificationService {
   String? _registeredUserId;
   String? _registeredToken;
   bool _ready = false;
+  Future<void>? _registerInFlight;
 
   Future<void> initialize() async {
     if (_ready || Firebase.apps.isEmpty) return;
@@ -104,22 +105,64 @@ class PushNotificationService {
     _ready = true;
   }
 
-  Future<void> ensureRegistered() async {
-    if (!_ready || Firebase.apps.isEmpty) return;
+  Future<void> ensureRegistered({bool forceRefresh = false}) async {
+    if (!(kIsWeb ||
+        defaultTargetPlatform == TargetPlatform.android ||
+        defaultTargetPlatform == TargetPlatform.iOS)) {
+      return;
+    }
+    try {
+      if (Firebase.apps.isEmpty) {
+        await Firebase.initializeApp(
+          options: DefaultFirebaseOptions.currentPlatform,
+        );
+      }
+      if (!_ready) {
+        await initialize();
+      }
+    } catch (error) {
+      debugPrint('Push initialization on ensureRegistered failed: $error');
+      return;
+    }
     final userId = Supabase.instance.client.auth.currentUser?.id;
     if (userId == null) return;
-    if (_registeredUserId == userId && _registeredToken != null) return;
-    await _registerForUser(userId);
+    if (!forceRefresh && _registeredUserId == userId && _registeredToken != null) {
+      return;
+    }
+    await _registerForUser(userId, forceRefresh: forceRefresh);
   }
 
-  Future<void> _registerForUser(String userId) async {
-    if (_registeredUserId == userId && _registeredToken != null) return;
+  Future<void> _registerForUser(String userId, {bool forceRefresh = false}) async {
+    if (!forceRefresh && _registeredUserId == userId && _registeredToken != null) {
+      return;
+    }
+    if (_registerInFlight != null) {
+      await _registerInFlight;
+      if (!forceRefresh && _registeredUserId == userId && _registeredToken != null) {
+        return;
+      }
+    }
+    final future = _performRegisterForUser(userId);
+    _registerInFlight = future;
+    try {
+      await future;
+    } finally {
+      if (identical(_registerInFlight, future)) {
+        _registerInFlight = null;
+      }
+    }
+  }
+
+  Future<void> _performRegisterForUser(String userId) async {
     final permission = await _messaging.requestPermission(
       alert: true,
       badge: true,
       sound: true,
     );
-    if (permission.authorizationStatus == AuthorizationStatus.denied) return;
+    if (permission.authorizationStatus == AuthorizationStatus.denied) {
+      debugPrint('Push notification permission denied by user.');
+      return;
+    }
     if (!kIsWeb && defaultTargetPlatform == TargetPlatform.iOS) {
       String? apnsToken;
       for (var attempt = 0; attempt < 10 && apnsToken == null; attempt++) {
@@ -141,7 +184,12 @@ class PushNotificationService {
       if (token == null || token.isEmpty) {
         throw StateError('The FCM registration token is not available.');
       }
-      if (!await _saveToken(userId, token)) {
+      var saved = await _saveToken(userId, token);
+      if (!saved) {
+        await Future<void>.delayed(const Duration(milliseconds: 800));
+        saved = await _saveToken(userId, token);
+      }
+      if (!saved) {
         throw StateError('The FCM registration token could not be saved.');
       }
       _registeredToken = token;

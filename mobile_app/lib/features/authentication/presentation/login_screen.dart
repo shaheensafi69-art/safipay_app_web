@@ -6,12 +6,14 @@
 import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../app/theme/app_theme.dart';
 import '../../../core/api/supabase_service.dart';
 import '../../../core/errors/app_exception.dart';
+import '../../../core/notifications/push_notification_service.dart';
 import '../../../core/routing/deep_link_parser.dart';
 import '../../../core/security/app_security.dart';
 import '../../../core/security/web_passkey_service.dart';
@@ -90,6 +92,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     );
     if (ok && mounted) {
       AppSecurity.markSessionUnlocked();
+      unawaited(PushNotificationService.instance.ensureRegistered(forceRefresh: true));
       unawaited(
           SupabaseService().recordSecurityEvent(eventType: 'BIOMETRIC_UNLOCK'));
       refreshAllFinancialData(ref);
@@ -111,6 +114,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       await WebPasskeyService.signIn(expectedUserId: expectedUser);
       await AppSecurity.syncFromDatabase();
       AppSecurity.markSessionUnlocked();
+      unawaited(PushNotificationService.instance.ensureRegistered(forceRefresh: true));
       unawaited(
           SupabaseService().recordSecurityEvent(eventType: 'PASSKEY_UNLOCK'));
       if (!mounted) return;
@@ -141,9 +145,11 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
             email: _emailCtrl.text.trim(),
             password: _passwordCtrl.text,
           );
+      TextInput.finishAutofillContext();
 
       await AppSecurity.setRememberDevice(_rememberDevice);
       await AppSecurity.syncFromDatabase();
+      unawaited(PushNotificationService.instance.ensureRegistered(forceRefresh: true));
       unawaited(
           SupabaseService().recordSecurityEvent(eventType: 'PASSWORD_LOGIN'));
       final hasPin = await AppSecurity.isPinSet();
@@ -255,6 +261,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     final ok = await AppSecurity.verifyPin(_pin);
     if (ok && mounted) {
       AppSecurity.markSessionUnlocked();
+      unawaited(PushNotificationService.instance.ensureRegistered(forceRefresh: true));
       unawaited(SupabaseService().recordSecurityEvent(eventType: 'PIN_UNLOCK'));
       refreshAllFinancialData(ref);
       final target = SafiDeepLink.sanitizeInternalRedirect(widget.redirectTo) ??
@@ -337,10 +344,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   kIsWeb ? 'Unlock with device passkey' : 'Biometric unlock',
               highlightBiometric: kIsWeb,
             ),
-            if (kIsWeb && WebPasskeyService.supported)
+            if (WebPasskeyService.supported)
               TextButton.icon(
                 onPressed: _isLoading ? null : _signInWithPasskey,
-                icon: const Icon(Icons.fingerprint_rounded),
+                icon: const Icon(Icons.key_rounded, size: 18),
                 label: Text(AppLocalizations.tr('Unlock with Passkey')),
               ),
             TextButton(
@@ -514,42 +521,53 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
             SafiClayContainer(
               padding: const EdgeInsets.all(20),
               radius: 24,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  TextFormField(
-                    controller: _emailCtrl,
-                    keyboardType: TextInputType.emailAddress,
-                    validator: AppValidators.email,
-                    decoration: InputDecoration(
-                      labelText: AppLocalizations.tr('Email Address'),
-                      hintText: 'you@safipay.net',
-                      prefixIcon: Icon(Icons.mail_outline_rounded, size: 20),
-                    ),
-                  ),
-                  if (!_useEmailOtpMode) ...[
-                    const SizedBox(height: 16),
+              child: AutofillGroup(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
                     TextFormField(
-                      controller: _passwordCtrl,
-                      obscureText: _obscurePass,
-                      validator: (v) =>
-                          AppValidators.requiredField(v, label: AppLocalizations.tr('Password')),
+                      controller: _emailCtrl,
+                      keyboardType: TextInputType.emailAddress,
+                      textInputAction: _useEmailOtpMode
+                          ? TextInputAction.done
+                          : TextInputAction.next,
+                      autofillHints: const [
+                        AutofillHints.username,
+                        AutofillHints.email,
+                      ],
+                      validator: AppValidators.email,
                       decoration: InputDecoration(
-                        labelText: AppLocalizations.tr('Password'),
-                        prefixIcon:
-                            const Icon(Icons.lock_outline_rounded, size: 20),
-                        suffixIcon: IconButton(
-                          icon: Icon(
-                            _obscurePass
-                                ? Icons.visibility_outlined
-                                : Icons.visibility_off_outlined,
-                            size: 20,
-                          ),
-                          onPressed: () =>
-                              setState(() => _obscurePass = !_obscurePass),
-                        ),
+                        labelText: AppLocalizations.tr('Email Address'),
+                        hintText: 'you@safipay.net',
+                        prefixIcon: Icon(Icons.mail_outline_rounded, size: 20),
                       ),
                     ),
+                    if (!_useEmailOtpMode) ...[
+                      const SizedBox(height: 16),
+                      TextFormField(
+                        controller: _passwordCtrl,
+                        obscureText: _obscurePass,
+                        textInputAction: TextInputAction.done,
+                        autofillHints: const [AutofillHints.password],
+                        onFieldSubmitted: (_) => _handleEmailPasswordLogin(),
+                        validator: (v) =>
+                            AppValidators.requiredField(v, label: AppLocalizations.tr('Password')),
+                        decoration: InputDecoration(
+                          labelText: AppLocalizations.tr('Password'),
+                          prefixIcon:
+                              const Icon(Icons.lock_outline_rounded, size: 20),
+                          suffixIcon: IconButton(
+                            icon: Icon(
+                              _obscurePass
+                                  ? Icons.visibility_outlined
+                                  : Icons.visibility_off_outlined,
+                              size: 20,
+                            ),
+                            onPressed: () =>
+                                setState(() => _obscurePass = !_obscurePass),
+                          ),
+                        ),
+                      ),
                     const SizedBox(height: 10),
                     Wrap(
                       alignment: WrapAlignment.spaceBetween,
@@ -647,6 +665,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     ),
                   ],
                 ],
+                ),
               ),
             ),
             const SizedBox(height: 22),
@@ -664,7 +683,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   : (_otpSent ? _verifyEmailOtp : _sendEmailOtp),
             ),
 
-            if (kIsWeb && WebPasskeyService.supported) ...[
+            if (WebPasskeyService.supported) ...[
               const SizedBox(height: 12),
               SafiClayButton(
                 label: AppLocalizations.tr('Sign In with Passkey'),
