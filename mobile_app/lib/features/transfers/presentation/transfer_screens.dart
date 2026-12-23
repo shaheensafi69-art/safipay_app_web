@@ -25,6 +25,8 @@ import '../../../shared/widgets/safipay_components.dart';
 import '../../../shared/widgets/safipay_illustrations.dart';
 
 import '../../../app/localization/app_localizations.dart';
+import '../../../shared/widgets/app_back_navigation_scope.dart';
+
 /// Screens 54, 55 & 56: Send to SafiPay User + Deep Link `/pay` Checkout + In-Place Visa Card Tab
 class SendToSafiUserScreen extends ConsumerStatefulWidget {
   final String? initialTag;
@@ -400,7 +402,7 @@ class _SendToSafiUserScreenState extends ConsumerState<SendToSafiUserScreen> {
       backgroundColor: AppColors.background,
       appBar: isDesktopAppViewport(context)
           ? null
-          : AppBar(
+          : AppBar(leading: const SafiBackButton(), 
               title: Text(
                   widget.openedFromPayLink ? 'Quick Pay Link' : 'Send Money'),
               actions: [
@@ -2322,7 +2324,7 @@ class _TransferReviewScreenState extends ConsumerState<TransferReviewScreen> {
 
     return Scaffold(
       backgroundColor: AppColors.background,
-      appBar: AppBar(title: Text(AppLocalizations.tr('Review Transfer'))),
+      appBar: AppBar(leading: const SafiBackButton(), title: Text(AppLocalizations.tr('Review Transfer'))),
       body: SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(20),
@@ -2421,7 +2423,7 @@ class TransferHistoryScreen extends ConsumerWidget {
 
     return Scaffold(
       backgroundColor: AppColors.background,
-      appBar: AppBar(title: Text(AppLocalizations.tr('Transfer History'))),
+      appBar: AppBar(leading: const SafiBackButton(), title: Text(AppLocalizations.tr('Transfer History'))),
       body: SafeArea(
         child: txAsync.isLoading
             ? Center(

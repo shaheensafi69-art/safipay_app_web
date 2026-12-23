@@ -17,6 +17,8 @@ import '../../../shared/widgets/safipay_components.dart';
 import '../../../shared/widgets/safipay_illustrations.dart';
 
 import '../../../app/localization/app_localizations.dart';
+import '../../../shared/widgets/app_back_navigation_scope.dart';
+
 /// Screen 38: Get Your Virtual Card
 class GetVirtualCardScreen extends ConsumerWidget {
   const GetVirtualCardScreen({super.key});
@@ -30,7 +32,7 @@ class GetVirtualCardScreen extends ConsumerWidget {
 
     return Scaffold(
       backgroundColor: AppColors.background,
-      appBar: AppBar(title: Text(AppLocalizations.tr('Get Your Virtual Card'))),
+      appBar: AppBar(leading: const SafiBackButton(), title: Text(AppLocalizations.tr('Get Your Virtual Card'))),
       body: SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(20),
@@ -157,7 +159,7 @@ class CardActivityNoticeScreen extends ConsumerWidget {
 
     return Scaffold(
       backgroundColor: AppColors.background,
-      appBar: AppBar(title: Text(AppLocalizations.tr('Card Activity Policy'))),
+      appBar: AppBar(leading: const SafiBackButton(), title: Text(AppLocalizations.tr('Card Activity Policy'))),
       body: SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(20),
@@ -442,7 +444,7 @@ class _CardOrderSummaryScreenState
     // Screen 40: Order Summary
     return Scaffold(
       backgroundColor: AppColors.background,
-      appBar: AppBar(title: Text(AppLocalizations.tr('Card Order Summary'))),
+      appBar: AppBar(leading: const SafiBackButton(), title: Text(AppLocalizations.tr('Card Order Summary'))),
       body: SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(20),

@@ -21,6 +21,8 @@ import '../../../shared/widgets/desktop_app_shell.dart';
 import '../../../shared/widgets/safipay_components.dart';
 
 import '../../../app/localization/app_localizations.dart';
+import '../../../shared/widgets/app_back_navigation_scope.dart';
+
 class ReceiveMoneyScreen extends ConsumerStatefulWidget {
   final String? initialTag;
   final String? initialAmount;
@@ -234,7 +236,7 @@ class _ReceiveMoneyScreenState extends ConsumerState<ReceiveMoneyScreen> {
       backgroundColor: AppColors.background,
       appBar: isDesktopAppViewport(context)
           ? null
-          : AppBar(title: Text(AppLocalizations.tr('Receive & Request Money'))),
+          : AppBar(leading: const SafiBackButton(), title: Text(AppLocalizations.tr('Receive & Request Money'))),
       body: RefreshIndicator(
         color: AppColors.primary,
         onRefresh: () async {

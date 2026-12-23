@@ -127,7 +127,7 @@ void main() {
   testWidgets(
       kIsWeb
           ? 'All five browser tabs avoid native exit'
-          : 'all five main tabs require three Android back presses',
+          : 'non-home tabs navigate back to home and never exit app',
       (tester) async {
     debugDefaultTargetPlatformOverride = TargetPlatform.android;
     final calls = <MethodCall>[];
@@ -136,7 +136,7 @@ void main() {
       calls.add(call);
       return null;
     });
-    const paths = ['/home', '/cards', '/contacts', '/activity', '/profile'];
+    const nonHomeTabs = ['/cards', '/contacts', '/activity', '/profile'];
     final router = GoRouter(initialLocation: '/home', routes: [
       ShellRoute(
         builder: (_, __, child) => child,
@@ -145,7 +145,7 @@ void main() {
             builder: (_, __, shell) =>
                 AppBackNavigationScope(child: Scaffold(body: shell)),
             branches: [
-              for (final path in paths)
+              for (final path in ['/home', ...nonHomeTabs])
                 StatefulShellBranch(routes: [
                   GoRoute(path: path, builder: (_, __) => Text(path)),
                 ]),
@@ -164,20 +164,17 @@ void main() {
       backButtonDispatcher: dispatcher,
     ));
     await tester.pumpAndSettle();
-    for (final path in paths) {
+    for (final path in nonHomeTabs) {
       router.go(path);
       await tester.pumpAndSettle();
-      final before =
-          calls.where((c) => c.method == 'SystemNavigator.pop').length;
-      for (var i = 0; i < 3; i++) {
-        await (kIsWeb
-            ? dispatcher.didPopRoute()
-            : tester.binding.handlePopRoute());
-        await tester.pump();
-        expect(calls.where((c) => c.method == 'SystemNavigator.pop'),
-            hasLength(before + (!kIsWeb && i == 2 ? 1 : 0)),
-            reason: path);
-      }
+      await (kIsWeb
+          ? dispatcher.didPopRoute()
+          : tester.binding.handlePopRoute());
+      await tester.pumpAndSettle();
+      expect(router.routeInformationProvider.value.uri.path, '/home',
+          reason: '$path should navigate back to /home');
+      expect(calls.where((c) => c.method == 'SystemNavigator.pop'), isEmpty,
+          reason: '$path should never exit the app');
     }
     await tester.pumpWidget(const SizedBox.shrink());
     dispatcher.dispose();

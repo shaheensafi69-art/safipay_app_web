@@ -19,6 +19,8 @@ import '../../../shared/widgets/brand_logos.dart';
 import '../../transfers/presentation/transfer_screens.dart'
     show createTransferKey;
 
+import '../../../shared/widgets/app_back_navigation_scope.dart';
+
 enum PaymentRail { card, applePay, googlePay, paypal }
 
 void openPaymentDrawer(
@@ -2569,7 +2571,7 @@ class _PaymentResultScreen extends StatelessWidget {
 
     return Scaffold(
       backgroundColor: AppColors.background,
-      appBar: AppBar(
+      appBar: AppBar(leading: const SafiBackButton(), 
         backgroundColor: AppColors.background,
         surfaceTintColor: Colors.transparent,
         elevation: 0,

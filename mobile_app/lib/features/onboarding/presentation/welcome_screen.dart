@@ -892,12 +892,20 @@ class _WelcomeQuickControls extends StatelessWidget {
         ),
         PopupMenuButton<String>(
           tooltip: context.tr('Language'),
-          onSelected: (code) =>
-              ref.read(localeProvider.notifier).setLocale(code),
+          onSelected: (code) {
+            if (code == 'en') {
+              ref.read(localeProvider.notifier).setLocale('en');
+            }
+          },
           itemBuilder: (_) => const [
-            PopupMenuItem(value: 'en', child: Text('English (US)')),
-            PopupMenuItem(value: 'fa_af', child: Text('دری (افغانستان)')),
-            PopupMenuItem(value: 'ps', child: Text('پښتو (افغانستان)')),
+            PopupMenuItem(value: 'en', child: Text('English (Active)')),
+            PopupMenuItem(enabled: false, value: 'fa', child: Text('دری / فارسی — Soon')),
+            PopupMenuItem(enabled: false, value: 'ps', child: Text('پښتو — Soon')),
+            PopupMenuItem(enabled: false, value: 'ar', child: Text('العربية — Soon')),
+            PopupMenuItem(enabled: false, value: 'de', child: Text('Deutsch — Soon')),
+            PopupMenuItem(enabled: false, value: 'fr', child: Text('Français — Soon')),
+            PopupMenuItem(enabled: false, value: 'tr', child: Text('Türkçe — Soon')),
+            PopupMenuItem(enabled: false, value: 'ru', child: Text('Русский — Soon')),
           ],
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),

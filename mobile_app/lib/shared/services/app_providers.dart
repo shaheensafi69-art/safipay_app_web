@@ -457,21 +457,22 @@ class LocaleNotifier extends StateNotifier<String> {
   }
 
   Future<void> _load() async {
+    // Only English is currently active; ignore any non-English saved preference.
     try {
       final saved = await _prefsStorage.read(key: _localeStorageKey);
-      if (saved != null && AppLocalizations.isSupportedCode(saved)) {
-        AppLocalizations.setLocale(saved);
-        state = AppLocalizations.currentLocale;
+      if (saved != null && saved != 'en') {
+        AppLocalizations.setLocale('en');
+        state = 'en';
       }
     } catch (_) {}
   }
 
   Future<void> setLocale(String code) async {
-    final normalized = AppLocalizations.normalizeCode(code);
-    AppLocalizations.setLocale(normalized);
-    state = normalized;
+    // Keep English active until additional safipay.net languages are enabled.
+    AppLocalizations.setLocale('en');
+    state = 'en';
     try {
-      await _prefsStorage.write(key: _localeStorageKey, value: normalized);
+      await _prefsStorage.write(key: _localeStorageKey, value: 'en');
     } catch (_) {}
   }
 }

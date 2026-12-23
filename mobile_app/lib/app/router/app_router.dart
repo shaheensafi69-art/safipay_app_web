@@ -40,8 +40,12 @@ import '../../features/digital_commerce/data/digital_catalog_service.dart';
 import '../../features/digital_commerce/presentation/digital_cards_screen.dart';
 import '../../features/digital_commerce/presentation/digital_checkout_screen.dart';
 import '../../features/digital_commerce/presentation/digital_product_detail_screen.dart';
+import '../../features/digital_commerce/presentation/digital_orders_history_screen.dart';
+import '../../features/digital_commerce/presentation/esim_plans_screen.dart';
 import '../../features/digital_commerce/presentation/gift_cards_store_screen.dart';
 import '../../features/digital_commerce/presentation/mobile_topup_screen.dart';
+import '../../features/digital_commerce/presentation/operator_packages_screen.dart';
+import '../../features/digital_commerce/presentation/topup_package_detail_screen.dart';
 import '../../features/digital_commerce/presentation/travel_esim_screen.dart';
 import '../../features/visa_direct/presentation/visa_direct_screens.dart';
 import '../../features/transfers/presentation/transfer_screens.dart';
@@ -68,6 +72,12 @@ class AppRouter {
   AppRouter._();
 
   static GlobalKey<NavigatorState> get rootNavigatorKey => _rootNavigatorKey;
+
+  static final List<GlobalKey<NavigatorState>> nestedNavigatorKeys =
+      AppBackNavigationScope.nestedNavigatorKeys = [
+    _bankingSubShellKey,
+    _subShellNavigatorKey,
+  ];
 
   static const _publicRoutes = {
     '/splash',
@@ -334,15 +344,63 @@ class AppRouter {
                       productName: 'Mobile Top-Up',
                       child: MobileTopUpScreen())),
               GoRoute(
+                path: '/topup-operator',
+                builder: (_, state) {
+                  final extra =
+                      (state.extra as Map<String, dynamic>?) ?? const {};
+                  return OperatorPackagesScreen(
+                    operatorProduct: extra['product'] as DigitalProductItem,
+                    packages: (extra['packages'] as List<DigitalPackageOption>?) ??
+                        const [],
+                    phoneNumber: extra['phoneNumber']?.toString() ?? '',
+                    salesEnabled: extra['salesEnabled'] == true,
+                  );
+                },
+              ),
+              GoRoute(
+                path: '/topup-package',
+                builder: (_, state) {
+                  final extra =
+                      (state.extra as Map<String, dynamic>?) ?? const {};
+                  return TopUpPackageDetailScreen(
+                    product: extra['product'] as DigitalProductItem,
+                    package: extra['package'] as DigitalPackageOption,
+                    phoneNumber: extra['phoneNumber']?.toString() ?? '',
+                    salesEnabled: extra['salesEnabled'] == true,
+                  );
+                },
+              ),
+              GoRoute(
                   path: '/esim',
                   builder: (_, __) => const KycAccessGate(
                       productName: 'Travel eSIM',
                       child: TravelEsimScreen())),
               GoRoute(
+                path: '/esim-plans',
+                builder: (_, state) {
+                  final extra =
+                      (state.extra as Map<String, dynamic>?) ?? const {};
+                  return EsimPlansScreen(
+                    esimProduct: extra['product'] as DigitalProductItem,
+                    salesEnabled: extra['salesEnabled'] == true,
+                  );
+                },
+              ),
+              GoRoute(
                   path: '/gift-cards',
                   builder: (_, __) => const KycAccessGate(
                       productName: 'Gift Cards & Gaming',
                       child: GiftCardsStoreScreen())),
+              GoRoute(
+                  path: '/digital-orders',
+                  builder: (_, __) => const KycAccessGate(
+                      productName: 'My Gift Card Codes',
+                      child: DigitalOrdersHistoryScreen(isEsimVault: false))),
+              GoRoute(
+                  path: '/my-esims',
+                  builder: (_, __) => const KycAccessGate(
+                      productName: 'My eSIM QR Codes',
+                      child: DigitalOrdersHistoryScreen(isEsimVault: true))),
               GoRoute(
                 path: '/digital-product',
                 builder: (_, state) {

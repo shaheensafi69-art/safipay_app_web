@@ -15,6 +15,7 @@ import '../../../shared/models/models.dart';
 import '../../../shared/services/app_providers.dart';
 import '../../../shared/widgets/desktop_app_shell.dart';
 import '../../../shared/widgets/merchant_logo_avatar.dart';
+import '../../../shared/widgets/app_back_navigation_scope.dart';
 import '../../../shared/widgets/safipay_components.dart';
 import '../../../shared/widgets/safipay_illustrations.dart';
 import 'transaction_detail_screen.dart';
@@ -327,6 +328,11 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
                       // Header
                       Row(
                         children: [
+                          if (!isDesktopAppViewport(context))
+                            const Padding(
+                              padding: EdgeInsetsDirectional.only(end: 4),
+                              child: SafiBackButton(),
+                            ),
                           Expanded(
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,

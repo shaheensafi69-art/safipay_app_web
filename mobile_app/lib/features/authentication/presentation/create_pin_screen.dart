@@ -14,6 +14,8 @@ import '../../../core/security/app_security.dart';
 import '../../../shared/widgets/safipay_components.dart';
 
 import '../../../app/localization/app_localizations.dart';
+import '../../../shared/widgets/app_back_navigation_scope.dart';
+
 class CreatePinScreen extends StatefulWidget {
   const CreatePinScreen({super.key});
 
@@ -88,7 +90,7 @@ class _CreatePinScreenState extends State<CreatePinScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.background,
-      appBar: AppBar(
+      appBar: AppBar(leading: const SafiBackButton(), 
         title: Text(AppLocalizations.tr(_confirming ? 'Confirm PIN' : 'Create PIN')),
       ),
       body: SafeArea(

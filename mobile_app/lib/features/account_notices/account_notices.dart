@@ -13,6 +13,8 @@ import '../../shared/models/models.dart';
 
 import '../../app/localization/app_localizations.dart';
 import '../../app/theme/app_theme.dart';
+import '../../shared/widgets/app_back_navigation_scope.dart';
+
 class AccountNoticeShell extends StatefulWidget {
   final Widget child;
   const AccountNoticeShell({super.key, required this.child});
@@ -315,7 +317,7 @@ class _AccountProofRequestsScreenState
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: Text(AppLocalizations.tr('Document requests'))),
+        appBar: AppBar(leading: const SafiBackButton(), title: Text(AppLocalizations.tr('Document requests'))),
         body: ListView(padding: const EdgeInsets.all(20), children: [
           if (_error != null)
             Text(_error!, style: const TextStyle(color: Colors.red)),

@@ -861,7 +861,7 @@ class _DigitalServicesPosterBannerState
   Widget build(BuildContext context) {
     final c = context.safiColors;
     final isDark = widget.isDark;
-    final accent = isDark ? const Color(0xFFE8C168) : c.primary;
+    final accent = c.primary;
 
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -874,14 +874,14 @@ class _DigitalServicesPosterBannerState
             borderRadius: BorderRadius.circular(22),
             border: Border.all(
               color: isDark
-                  ? const Color(0xFFE8C168).withValues(alpha: 0.28)
+                  ? c.primary.withValues(alpha: 0.28)
                   : c.border.withValues(alpha: 0.75),
               width: 1.1,
             ),
             boxShadow: [
               BoxShadow(
                 color:
-                    (isDark ? const Color(0xFFE8C168) : const Color(0xFF173C37))
+                    (isDark ? c.primary : const Color(0xFF173C37))
                         .withValues(alpha: 0.14),
                 blurRadius: 20,
                 offset: const Offset(0, 8),
@@ -930,87 +930,35 @@ class _DigitalServicesPosterBannerState
           }),
         ),
         const SizedBox(height: 10),
-        // Box 2: Separate Standalone Service Buttons (Top-Up, eSIM, Gift Cards)
+        // Box 2: Separate Standalone Service Buttons (matching QuickActionTile style)
         Row(
           children: [
             Expanded(
-              child: _PosterServiceTile(
+              child: _QuickActionTile(
                 icon: Icons.phone_android_rounded,
                 label: context.tr('Top-Up'),
-                accent: accent,
                 onTap: widget.onOpenTopUp,
               ),
             ),
             const SizedBox(width: 10),
             Expanded(
-              child: _PosterServiceTile(
+              child: _QuickActionTile(
                 icon: Icons.sim_card_rounded,
                 label: context.tr('eSIM'),
-                accent: accent,
                 onTap: widget.onOpenEsim,
               ),
             ),
             const SizedBox(width: 10),
             Expanded(
-              child: _PosterServiceTile(
+              child: _QuickActionTile(
                 icon: Icons.card_giftcard_rounded,
                 label: context.tr('Gift Cards'),
-                accent: accent,
                 onTap: widget.onOpenGiftCards,
               ),
             ),
           ],
         ),
       ],
-    );
-  }
-}
-
-class _PosterServiceTile extends StatelessWidget {
-  final IconData icon;
-  final String label;
-  final Color accent;
-  final VoidCallback onTap;
-
-  const _PosterServiceTile({
-    required this.icon,
-    required this.label,
-    required this.accent,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.safiColors;
-    return SafiClayContainer(
-      radius: 18,
-      padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
-      onTap: onTap,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Container(
-            width: 36,
-            height: 36,
-            decoration: BoxDecoration(
-              color: accent.withValues(alpha: c.isDark ? 0.16 : 0.10),
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: Icon(icon, color: accent, size: 20),
-          ),
-          const SizedBox(height: 6),
-          Text(
-            label,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              color: c.textPrimary,
-              fontSize: 11.5,
-              fontWeight: FontWeight.w800,
-            ),
-          ),
-        ],
-      ),
     );
   }
 }

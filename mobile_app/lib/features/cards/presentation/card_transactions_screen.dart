@@ -14,6 +14,8 @@ import '../../../shared/widgets/safipay_illustrations.dart';
 import '../../transactions/presentation/transaction_detail_screen.dart';
 
 import '../../../app/localization/app_localizations.dart';
+import '../../../shared/widgets/app_back_navigation_scope.dart';
+
 class CardTransactionsScreen extends ConsumerWidget {
   const CardTransactionsScreen({super.key});
 
@@ -44,7 +46,7 @@ class CardTransactionsScreen extends ConsumerWidget {
 
     return Scaffold(
       backgroundColor: AppColors.background,
-      appBar: AppBar(title: Text(AppLocalizations.tr('Card Transactions'))),
+      appBar: AppBar(leading: const SafiBackButton(), title: Text(AppLocalizations.tr('Card Transactions'))),
       body: SafeArea(
         child: RefreshIndicator(
           color: AppColors.primary,

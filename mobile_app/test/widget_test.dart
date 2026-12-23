@@ -596,13 +596,18 @@ R2_ACCOUNT_ID=test-account
       ),
     );
     await tester.pump();
-    expect(find.text('English (United States)'), findsOneWidget);
-    expect(find.text('Dari (دری)'), findsOneWidget);
+    expect(find.text('English'), findsOneWidget);
+    expect(find.text('Dari / Persian (دری / فارسی)'), findsOneWidget);
     expect(find.text('Pashto (پښتو)'), findsOneWidget);
-    await tester.tap(find.text('Dari (دری)'));
+    expect(find.text('Arabic (العربية)'), findsOneWidget);
+    expect(find.text('German (Deutsch)'), findsOneWidget);
+    expect(find.text('French (Français)'), findsOneWidget);
+    expect(find.text('Turkish (Türkçe)'), findsOneWidget);
+    expect(find.text('Russian (Русский)'), findsOneWidget);
+    expect(find.text('Soon'), findsNWidgets(7));
+    await tester.tap(find.text('Dari / Persian (دری / فارسی)'));
     await tester.pump();
-    expect(find.text('دری (افغانستان)'), findsWidgets);
-    AppLocalizations.setLocale('en');
+    expect(AppLocalizations.currentLocale, 'en');
 
     await tester.pumpWidget(
       ProviderScope(

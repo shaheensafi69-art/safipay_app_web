@@ -17,6 +17,8 @@ import '../../../shared/widgets/safipay_components.dart';
 import '../../../shared/widgets/safipay_illustrations.dart';
 
 import '../../../app/localization/app_localizations.dart';
+import '../../../shared/widgets/app_back_navigation_scope.dart';
+
 /// Screen 24: Verification Pending
 class KycPendingScreen extends ConsumerWidget {
   const KycPendingScreen({super.key});
@@ -31,7 +33,7 @@ class KycPendingScreen extends ConsumerWidget {
 
     return Scaffold(
       backgroundColor: AppColors.background,
-      appBar: AppBar(title: Text(AppLocalizations.tr('Verification Status'))),
+      appBar: AppBar(leading: const SafiBackButton(), title: Text(AppLocalizations.tr('Verification Status'))),
       body: DedicatedLightSceneBackground(
         tintColor: AppColors.softBlueSurface,
         child: SafeArea(
@@ -145,7 +147,7 @@ class KycApprovedScreen extends ConsumerWidget {
       backgroundColor: AppColors.background,
       appBar: isDesktopAppViewport(context)
           ? null
-          : AppBar(title: Text(AppLocalizations.tr('Verified Identity'))),
+          : AppBar(leading: const SafiBackButton(), title: Text(AppLocalizations.tr('Verified Identity'))),
       body: DedicatedLightSceneBackground(
         tintColor: AppColors.successSoft,
         child: SafeArea(
@@ -535,7 +537,7 @@ class KycRejectedScreen extends ConsumerWidget {
 
     return Scaffold(
       backgroundColor: AppColors.background,
-      appBar: AppBar(title: Text(AppLocalizations.tr('Verification Attention'))),
+      appBar: AppBar(leading: const SafiBackButton(), title: Text(AppLocalizations.tr('Verification Attention'))),
       body: DedicatedLightSceneBackground(
         tintColor: AppColors.errorSoft,
         child: SafeArea(

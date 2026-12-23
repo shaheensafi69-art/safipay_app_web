@@ -30,6 +30,8 @@ import '../../../shared/widgets/desktop_app_shell.dart';
 import '../../../shared/widgets/safipay_components.dart';
 import '../../../shared/widgets/safipay_illustrations.dart';
 
+import '../../../shared/widgets/app_back_navigation_scope.dart';
+
 /// Screen 65: Profile & Settings Overview (Claymorphic)
 class ProfileOverviewScreen extends ConsumerWidget {
   const ProfileOverviewScreen({super.key});
@@ -518,6 +520,11 @@ class ProfileOverviewScreen extends ConsumerWidget {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
+                    if (!isDesktop)
+                      const Padding(
+                        padding: EdgeInsetsDirectional.only(end: 4),
+                        child: SafiBackButton(),
+                      ),
                     Expanded(child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -758,7 +765,7 @@ class _PersonalInfoScreenState extends ConsumerState<PersonalInfoScreen> {
 
     return Scaffold(
       backgroundColor: AppColors.background,
-      appBar: AppBar(title: Text(AppLocalizations.tr('Personal Information'))),
+      appBar: AppBar(leading: const SafiBackButton(), title: Text(AppLocalizations.tr('Personal Information'))),
       body: SafeArea(
         bottom: false,
         child: RefreshIndicator(
@@ -1694,7 +1701,7 @@ class _SecurityCenterScreenState extends ConsumerState<SecurityCenterScreen> {
 
     return Scaffold(
       backgroundColor: AppColors.background,
-      appBar: AppBar(title: Text(AppLocalizations.tr('Security Center'))),
+      appBar: AppBar(leading: const SafiBackButton(), title: Text(AppLocalizations.tr('Security Center'))),
       body: SafeArea(
         bottom: false,
         child: RefreshIndicator(
@@ -2265,7 +2272,7 @@ class _PasskeysScreenState extends State<PasskeysScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.background,
-      appBar: AppBar(title: Text(AppLocalizations.tr('Passkeys (WebAuthn)'))),
+      appBar: AppBar(leading: const SafiBackButton(), title: Text(AppLocalizations.tr('Passkeys (WebAuthn)'))),
       body: SafeArea(
         bottom: false,
         child: ListView(
@@ -2488,23 +2495,58 @@ class _LanguageSettingsScreenState
     {
       'code': 'en',
       'iso': 'US',
-      'title': 'English (United States)',
+      'title': 'English',
       'subtitle': 'Active application interface language',
       'live': true,
     },
     {
-      'code': 'fa_af',
+      'code': 'fa',
       'iso': 'AF',
-      'title': 'Dari (دری)',
-      'subtitle': 'Full RTL Dari interface across all screens',
-      'live': true,
+      'title': 'Dari / Persian (دری / فارسی)',
+      'subtitle': 'Coming soon',
+      'live': false,
     },
     {
       'code': 'ps',
       'iso': 'AF',
       'title': 'Pashto (پښتو)',
-      'subtitle': 'Full RTL Pashto interface across all screens',
-      'live': true,
+      'subtitle': 'Coming soon',
+      'live': false,
+    },
+    {
+      'code': 'ar',
+      'iso': 'SA',
+      'title': 'Arabic (العربية)',
+      'subtitle': 'Coming soon',
+      'live': false,
+    },
+    {
+      'code': 'de',
+      'iso': 'DE',
+      'title': 'German (Deutsch)',
+      'subtitle': 'Coming soon',
+      'live': false,
+    },
+    {
+      'code': 'fr',
+      'iso': 'FR',
+      'title': 'French (Français)',
+      'subtitle': 'Coming soon',
+      'live': false,
+    },
+    {
+      'code': 'tr',
+      'iso': 'TR',
+      'title': 'Turkish (Türkçe)',
+      'subtitle': 'Coming soon',
+      'live': false,
+    },
+    {
+      'code': 'ru',
+      'iso': 'RU',
+      'title': 'Russian (Русский)',
+      'subtitle': 'Coming soon',
+      'live': false,
     },
   ];
 
@@ -2513,6 +2555,18 @@ class _LanguageSettingsScreenState
     String title,
     bool isLive,
   ) async {
+    if (!isLive) {
+      ScaffoldMessenger.of(context)
+        ..clearSnackBars()
+        ..showSnackBar(
+          SnackBar(
+            content: Text(
+              '$title is coming soon. Only English is currently active.',
+            ),
+          ),
+        );
+      return;
+    }
     await ref.read(localeProvider.notifier).setLocale(code);
     try {
       await SupabaseService().updateProfile({'preferred_language': code});
@@ -2534,7 +2588,7 @@ class _LanguageSettingsScreenState
     final selectedCode = ref.watch(localeProvider);
     return Scaffold(
       backgroundColor: c.background,
-      appBar: AppBar(title: Text(context.tr('Language'))),
+      appBar: AppBar(leading: const SafiBackButton(), title: Text(context.tr('Language'))),
       body: SafeArea(
         bottom: false,
         child: ListView(
@@ -2580,34 +2634,60 @@ class _LanguageSettingsScreenState
                         final iso = lang['iso'] as String;
                         final title = lang['title'] as String;
                         final isLive = lang['live'] as bool;
-                        final selected = selectedCode == code;
-                        return ListTile(
-                          onTap: () => _selectLanguage(code, title, isLive),
-                          leading: CircularCountryFlag(isoCode: iso, size: 34),
-                          title: Text(
-                            context.tr(title),
-                            style: TextStyle(
-                              fontWeight: FontWeight.w700,
-                              fontSize: 14,
-                              color: c.textPrimary,
+                        final selected = isLive && selectedCode == code;
+                        return Opacity(
+                          opacity: isLive ? 1.0 : 0.62,
+                          child: ListTile(
+                            onTap: () => _selectLanguage(code, title, isLive),
+                            leading: CircularCountryFlag(isoCode: iso, size: 34),
+                            title: Text(
+                              context.tr(title),
+                              style: TextStyle(
+                                fontWeight: FontWeight.w700,
+                                fontSize: 14,
+                                color: c.textPrimary,
+                              ),
                             ),
-                          ),
-                          subtitle: Text(
-                            context.tr(lang['subtitle'] as String),
-                            style: TextStyle(
-                              fontSize: 11.5,
-                              color: c.textSecondary,
+                            subtitle: Text(
+                              context.tr(lang['subtitle'] as String),
+                              style: TextStyle(
+                                fontSize: 11.5,
+                                color: c.textSecondary,
+                              ),
                             ),
+                            trailing: isLive
+                                ? (selected
+                                    ? Icon(
+                                        Icons.check_circle_rounded,
+                                        color: c.primary,
+                                      )
+                                    : Icon(
+                                        Icons.radio_button_unchecked_rounded,
+                                        color: c.textMuted,
+                                      ))
+                                : Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 10,
+                                      vertical: 4,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: c.secondarySurface,
+                                      borderRadius: BorderRadius.circular(10),
+                                      border: Border.all(
+                                        color: c.border,
+                                        width: 0.8,
+                                      ),
+                                    ),
+                                    child: Text(
+                                      'Soon',
+                                      style: TextStyle(
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w800,
+                                        color: c.textSecondary,
+                                      ),
+                                    ),
+                                  ),
                           ),
-                          trailing: selected
-                              ? Icon(
-                                  Icons.check_circle_rounded,
-                                  color: c.primary,
-                                )
-                              : Icon(
-                                  Icons.radio_button_unchecked_rounded,
-                                  color: c.textMuted,
-                                ),
                         );
                       },
                     ),
@@ -2632,7 +2712,7 @@ class NotificationSettingsScreen extends StatelessWidget {
     const detailStyle = TextStyle(fontSize: 12);
     return Scaffold(
       backgroundColor: AppColors.background,
-      appBar: AppBar(title: Text(AppLocalizations.tr('Notification Settings'))),
+      appBar: AppBar(leading: const SafiBackButton(), title: Text(AppLocalizations.tr('Notification Settings'))),
       body: SafeArea(
         bottom: false,
         child: ListView(
@@ -2783,7 +2863,7 @@ class _PrivacySettingsScreenState extends ConsumerState<PrivacySettingsScreen> {
 
     return Scaffold(
       backgroundColor: AppColors.background,
-      appBar: AppBar(
+      appBar: AppBar(leading: const SafiBackButton(), 
         title: Text(AppLocalizations.tr('Privacy Settings')),
         actions: [
           if (_saving)
@@ -3012,7 +3092,7 @@ class LegalCenterScreen extends ConsumerWidget {
 
     return Scaffold(
       backgroundColor: AppColors.background,
-      appBar: AppBar(title: Text(AppLocalizations.tr('Legal & Compliance'))),
+      appBar: AppBar(leading: const SafiBackButton(), title: Text(AppLocalizations.tr('Legal & Compliance'))),
       body: SafeArea(
         bottom: false,
         child: ListView(
@@ -3340,7 +3420,7 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
 
     return Scaffold(
       backgroundColor: AppColors.background,
-      appBar: AppBar(title: Text(AppLocalizations.tr('Change Password'))),
+      appBar: AppBar(leading: const SafiBackButton(), title: Text(AppLocalizations.tr('Change Password'))),
       body: SafeArea(
         bottom: false,
         child: SingleChildScrollView(
@@ -3627,7 +3707,7 @@ class LoginActivityScreen extends ConsumerWidget {
 
     return Scaffold(
       backgroundColor: AppColors.background,
-      appBar: AppBar(title: Text(AppLocalizations.tr('Login Activity'))),
+      appBar: AppBar(leading: const SafiBackButton(), title: Text(AppLocalizations.tr('Login Activity'))),
       body: SafeArea(
         bottom: false,
         child: RefreshIndicator(
@@ -3937,7 +4017,7 @@ class _ChangeEmailScreenState extends ConsumerState<ChangeEmailScreen> {
 
     return Scaffold(
       backgroundColor: AppColors.background,
-      appBar: AppBar(title: Text(AppLocalizations.tr('Change Email Address'))),
+      appBar: AppBar(leading: const SafiBackButton(), title: Text(AppLocalizations.tr('Change Email Address'))),
       body: SafeArea(
         bottom: false,
         child: SingleChildScrollView(

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../app/localization/app_localizations.dart';
 import '../../shared/widgets/app_back_navigation_scope.dart';
 
 class RapidBackExit {
@@ -36,14 +37,9 @@ class RapidBackExit {
 }
 
 /// Handles platform back before nested navigators can finish the activity.
+/// Guarantees that pressing Back on ANY sub-screen or non-home tab returns to
+/// the previous screen / parent route and NEVER exits the app.
 class SafiBackButtonDispatcher extends RootBackButtonDispatcher {
-  static const _mainTabs = {
-    '/home',
-    '/cards',
-    '/contacts',
-    '/activity',
-    '/profile'
-  };
   final GoRouter router;
   final GlobalKey<ScaffoldMessengerState> messengerKey;
   final RapidBackExit sequence = RapidBackExit();
@@ -60,23 +56,23 @@ class SafiBackButtonDispatcher extends RootBackButtonDispatcher {
       unawaited(HapticFeedback.lightImpact());
     }
 
-    // 1. If there is a pushed route, dialog, or full-screen page on top, pop it first.
-    final rootCanPop =
-        router.routerDelegate.navigatorKey.currentState?.canPop() ?? false;
-    if (router.canPop() || rootCanPop) {
-      sequence.reset();
-      return super.didPopRoute();
-    }
-
-    // 2. If on a non-main-tab sub-route reached via go(), return to previous route.
-    final atMainTab =
-        _mainTabs.contains(router.routeInformationProvider.value.uri.path);
-    if (!atMainTab && AppBackNavigationScope.popHistory(router)) {
+    // 1. Pop any active dialog, modal bottom sheet, or pushed route first
+    //    across root AND nested shell navigators.
+    if (AppBackNavigationScope.tryPopAnyNavigator(router)) {
       sequence.reset();
       return true;
     }
 
-    // 3. On Android, NEVER exit the entire app on a single back press anywhere.
+    // 2. If on ANY non-root screen (including /cards, /contacts, /activity,
+    //    /profile, /topup, /esim, /gift-cards, /digital-orders, /my-esims, etc.),
+    //    navigate back to history or logical parent — NEVER exit the app!
+    if (AppBackNavigationScope.handleSystemBack(router)) {
+      sequence.reset();
+      return true;
+    }
+
+    // 3. Only on root entry routes (/home, /welcome, /auth/login) on Android,
+    //    require 3 quick presses before exiting the app.
     if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
       final exit = sequence.registerPress(DateTime.now());
       final messenger = messengerKey.currentState;
@@ -88,7 +84,9 @@ class SafiBackButtonDispatcher extends RootBackButtonDispatcher {
         messenger?.showSnackBar(SnackBar(
           duration: const Duration(milliseconds: 900),
           content: Text(
-              'Press back $remaining more ${remaining == 1 ? 'time' : 'times'} to exit'),
+            AppLocalizations.tr(
+                'Press back $remaining more ${remaining == 1 ? 'time' : 'times'} to exit'),
+          ),
         ));
       }
       return true;

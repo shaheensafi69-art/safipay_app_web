@@ -369,15 +369,42 @@ class DesktopAppShell extends ConsumerWidget {
                       ),
                       PopupMenuButton<String>(
                         tooltip: context.tr('Language'),
-                        onSelected: (code) =>
-                            ref.read(localeProvider.notifier).setLocale(code),
+                        onSelected: (code) {
+                          if (code == 'en') {
+                            ref.read(localeProvider.notifier).setLocale('en');
+                          }
+                        },
                         itemBuilder: (_) => const [
                           PopupMenuItem(
-                              value: 'en', child: Text('English (US)')),
+                              value: 'en', child: Text('English (Active)')),
                           PopupMenuItem(
-                              value: 'fa_af', child: Text('دری (افغانستان)')),
+                              enabled: false,
+                              value: 'fa',
+                              child: Text('دری / فارسی — Soon')),
                           PopupMenuItem(
-                              value: 'ps', child: Text('پښتو (افغانستان)')),
+                              enabled: false,
+                              value: 'ps',
+                              child: Text('پښتو — Soon')),
+                          PopupMenuItem(
+                              enabled: false,
+                              value: 'ar',
+                              child: Text('العربية — Soon')),
+                          PopupMenuItem(
+                              enabled: false,
+                              value: 'de',
+                              child: Text('Deutsch — Soon')),
+                          PopupMenuItem(
+                              enabled: false,
+                              value: 'fr',
+                              child: Text('Français — Soon')),
+                          PopupMenuItem(
+                              enabled: false,
+                              value: 'tr',
+                              child: Text('Türkçe — Soon')),
+                          PopupMenuItem(
+                              enabled: false,
+                              value: 'ru',
+                              child: Text('Русский — Soon')),
                         ],
                         child: Padding(
                           padding: const EdgeInsets.symmetric(horizontal: 6),

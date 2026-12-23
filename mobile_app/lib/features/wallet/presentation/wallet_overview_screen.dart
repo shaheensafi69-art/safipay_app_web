@@ -16,6 +16,8 @@ import '../../../shared/widgets/desktop_app_shell.dart';
 import '../../../shared/widgets/safipay_components.dart';
 
 import '../../../app/localization/app_localizations.dart';
+import '../../../shared/widgets/app_back_navigation_scope.dart';
+
 class WalletOverviewScreen extends ConsumerWidget {
   const WalletOverviewScreen({super.key});
 
@@ -194,7 +196,7 @@ class WalletOverviewScreen extends ConsumerWidget {
 
     return Scaffold(
       backgroundColor: AppColors.background,
-      appBar: AppBar(title: Text(AppLocalizations.tr('Wallet Overview'))),
+      appBar: AppBar(leading: const SafiBackButton(), title: Text(AppLocalizations.tr('Wallet Overview'))),
       body: SafeArea(
         child: RefreshIndicator(
           color: AppColors.primary,

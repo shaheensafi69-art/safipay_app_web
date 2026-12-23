@@ -24,6 +24,8 @@ import '../../../shared/widgets/safipay_components.dart';
 import '../../../shared/widgets/safipay_illustrations.dart';
 
 import '../../../app/localization/app_localizations.dart';
+import '../../../shared/widgets/app_back_navigation_scope.dart';
+
 /// Official SafiPay Contact Registry (synced with safipay.net)
 class SafiContactChannels {
   SafiContactChannels._();
@@ -502,7 +504,7 @@ class HelpCenterScreen extends ConsumerWidget {
 
     return Scaffold(
       backgroundColor: AppColors.background,
-      appBar: AppBar(title: Text(AppLocalizations.tr('Help & Support'))),
+      appBar: AppBar(leading: const SafiBackButton(), title: Text(AppLocalizations.tr('Help & Support'))),
       body: SafeArea(
         bottom: false,
         child: RefreshIndicator(
@@ -867,7 +869,7 @@ class _LiveSupportChatScreenState extends ConsumerState<LiveSupportChatScreen> {
 
     return Scaffold(
       backgroundColor: AppColors.background,
-      appBar: AppBar(
+      appBar: AppBar(leading: const SafiBackButton(), 
         title: Text(AppLocalizations.tr('Live Concierge Chat')),
         actions: [
           IconButton(
@@ -1734,7 +1736,7 @@ class _SupportTicketScreenState extends ConsumerState<SupportTicketScreen> {
 
     return Scaffold(
       backgroundColor: AppColors.background,
-      appBar: AppBar(title: Text(AppLocalizations.tr('Submit a Ticket'))),
+      appBar: AppBar(leading: const SafiBackButton(), title: Text(AppLocalizations.tr('Submit a Ticket'))),
       body: SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(20, 12, 20, 32),

@@ -19,6 +19,8 @@ import '../../../shared/widgets/safipay_components.dart';
 import '../../../shared/widgets/safipay_illustrations.dart';
 
 import '../../../app/localization/app_localizations.dart';
+import '../../../shared/widgets/app_back_navigation_scope.dart';
+
 /// Screen 49: Receive Money via Visa Direct
 class VisaDirectReceiveScreen extends ConsumerWidget {
   const VisaDirectReceiveScreen({super.key});
@@ -32,7 +34,7 @@ class VisaDirectReceiveScreen extends ConsumerWidget {
 
     return Scaffold(
       backgroundColor: AppColors.background,
-      appBar: AppBar(
+      appBar: AppBar(leading: const SafiBackButton(), 
         title: Text(AppLocalizations.tr('Receive via Visa Direct')),
       ),
       body: SafeArea(
@@ -202,7 +204,7 @@ class _VisaDirectSendScreenState extends ConsumerState<VisaDirectSendScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.background,
-      appBar: AppBar(title: Text(AppLocalizations.tr('Visa Direct Send'))),
+      appBar: AppBar(leading: const SafiBackButton(), title: Text(AppLocalizations.tr('Visa Direct Send'))),
       body: SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(20),
@@ -405,7 +407,7 @@ class _VisaDirectReviewScreenState
 
     return Scaffold(
       backgroundColor: AppColors.background,
-      appBar: AppBar(title: Text(AppLocalizations.tr('Review Transfer'))),
+      appBar: AppBar(leading: const SafiBackButton(), title: Text(AppLocalizations.tr('Review Transfer'))),
       body: SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(20),

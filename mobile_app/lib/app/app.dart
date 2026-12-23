@@ -41,6 +41,8 @@ class _SafiPayAppState extends ConsumerState<SafiPayApp>
   @override
   void initState() {
     super.initState();
+    // Ensure nested shell navigator keys are registered before first Back press.
+    AppRouter.nestedNavigatorKeys;
     if (kIsWeb) {
       WidgetsBinding.instance.addObserver(this);
       _idleTimer =

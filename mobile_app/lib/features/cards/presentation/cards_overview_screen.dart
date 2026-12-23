@@ -23,6 +23,8 @@ import 'card_crypto_deposit_screen.dart';
 import 'three_ds_challenge_screen.dart';
 
 import '../../../app/localization/app_localizations.dart';
+import '../../../shared/widgets/app_back_navigation_scope.dart';
+
 class CardsOverviewScreen extends ConsumerStatefulWidget {
   const CardsOverviewScreen({super.key});
 
@@ -487,7 +489,7 @@ class _CardsOverviewScreenState extends ConsumerState<CardsOverviewScreen> {
 
     return Scaffold(
       backgroundColor: AppColors.background,
-      appBar: AppBar(
+      appBar: AppBar(leading: const SafiBackButton(), 
         title: Text(AppLocalizations.tr('My Cards')),
         actions: [
           Padding(

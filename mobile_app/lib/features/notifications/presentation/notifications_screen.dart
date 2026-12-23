@@ -18,6 +18,8 @@ import '../../../shared/widgets/merchant_logo_avatar.dart';
 import '../../../shared/widgets/safipay_components.dart';
 import '../../../shared/widgets/safipay_illustrations.dart';
 
+import '../../../shared/widgets/app_back_navigation_scope.dart';
+
 bool _isSystemNotice(NotificationItemModel n) {
   final text = '${n.title} ${n.description}'.toLowerCase();
   final domain = MerchantLogoAvatar.resolveDomain(text);
@@ -63,7 +65,7 @@ class NotificationsScreen extends ConsumerWidget {
 
     return Scaffold(
       backgroundColor: c.background,
-      appBar: AppBar(
+      appBar: AppBar(leading: const SafiBackButton(), 
         backgroundColor: c.background,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
@@ -271,7 +273,7 @@ class _NotificationDetailScreenState extends State<NotificationDetailScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.background,
-      appBar: AppBar(title: Text(AppLocalizations.tr('Notification'))),
+      appBar: AppBar(leading: const SafiBackButton(), title: Text(AppLocalizations.tr('Notification'))),
       body: SafeArea(
         child: FutureBuilder<NotificationItemModel?>(
           future: _notice,

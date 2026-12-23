@@ -11,6 +11,8 @@ import '../../../app/theme/app_theme.dart';
 import '../../../core/api/supabase_service.dart';
 import '../../../shared/widgets/safipay_components.dart';
 
+import '../../../shared/widgets/app_back_navigation_scope.dart';
+
 class DigitalCardsScreen extends StatefulWidget {
   final String initialTab;
 
@@ -230,7 +232,7 @@ class _DigitalCardsScreenState extends State<DigitalCardsScreen> {
     final tabProducts = _filteredByTab;
     return Scaffold(
       backgroundColor: c.background,
-      appBar: AppBar(
+      appBar: AppBar(leading: const SafiBackButton(), 
         title: Text(
           _activeTab == 'refill'
               ? context.tr('Mobile Top-Up')

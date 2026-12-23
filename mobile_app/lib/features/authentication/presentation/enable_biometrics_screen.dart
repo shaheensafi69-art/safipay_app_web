@@ -12,6 +12,7 @@ import '../../../app/theme/app_theme.dart';
 import '../../../core/notifications/push_notification_service.dart';
 import '../../../core/security/app_security.dart';
 import '../../../shared/services/app_providers.dart';
+import '../../../shared/widgets/app_back_navigation_scope.dart';
 import '../../../shared/widgets/safipay_components.dart';
 import '../../../shared/widgets/safipay_illustrations.dart';
 
@@ -69,18 +70,21 @@ class _EnableBiometricsScreenState extends ConsumerState<EnableBiometricsScreen>
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Align(
-                  alignment: Alignment.centerRight,
-                  child: TextButton(
-                    onPressed: _skip,
-                    child: Text(
-                      AppLocalizations.tr('Skip for Now'),
-                      style: TextStyle(
-                        color: AppColors.textSecondary,
-                        fontWeight: FontWeight.w600,
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    const SafiBackButton(),
+                    TextButton(
+                      onPressed: _skip,
+                      child: Text(
+                        AppLocalizations.tr('Skip for Now'),
+                        style: TextStyle(
+                          color: AppColors.textSecondary,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
                     ),
-                  ),
+                  ],
                 ),
                 const Spacer(),
                 const Center(

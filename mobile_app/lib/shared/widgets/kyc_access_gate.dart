@@ -8,6 +8,8 @@ import '../services/app_providers.dart';
 import 'safipay_components.dart';
 import 'safipay_illustrations.dart';
 
+import 'app_back_navigation_scope.dart';
+
 /// Keeps crypto funding and card issuance unavailable until compliance approves KYC.
 class KycAccessGate extends ConsumerWidget {
   final Widget child;
@@ -34,7 +36,7 @@ class KycAccessGate extends ConsumerWidget {
         .contains(status);
     return Scaffold(
       backgroundColor: AppColors.background,
-      appBar: AppBar(title: Text('${context.tr(productName)} — ${context.tr('KYC Verification')}')),
+      appBar: AppBar(leading: const SafiBackButton(), title: Text('${context.tr(productName)} — ${context.tr('KYC Verification')}')),
       body: DedicatedLightSceneBackground(
         tintColor: AppColors.softBlueSurface,
         child: SafeArea(

@@ -23,6 +23,8 @@ import '../../../shared/widgets/safipay_components.dart';
 import '../../../shared/widgets/safipay_illustrations.dart';
 
 import '../../../app/localization/app_localizations.dart';
+import '../../../shared/widgets/app_back_navigation_scope.dart';
+
 /// Screen 30: Add Funds Method Selection (Claymorphic + .env & platform_settings synced)
 class FundingMethodScreen extends ConsumerWidget {
   const FundingMethodScreen({super.key});
@@ -37,7 +39,7 @@ class FundingMethodScreen extends ConsumerWidget {
 
     return Scaffold(
       backgroundColor: AppColors.background,
-      appBar: AppBar(
+      appBar: AppBar(leading: const SafiBackButton(), 
         title: Text(AppLocalizations.tr('Add Funds')),
         actions: [
           IconButton(
@@ -424,7 +426,7 @@ class _CryptoNetworkScreenState extends ConsumerState<CryptoNetworkScreen> {
 
     return Scaffold(
       backgroundColor: AppColors.background,
-      appBar: AppBar(title: Text('${AppLocalizations.tr('Deposit')} $upperAsset')),
+      appBar: AppBar(leading: const SafiBackButton(), title: Text('${AppLocalizations.tr('Deposit')} $upperAsset')),
       body: SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(20),
@@ -899,7 +901,7 @@ class DepositAddressScreen extends ConsumerWidget {
 
     return Scaffold(
       backgroundColor: AppColors.background,
-      appBar: AppBar(
+      appBar: AppBar(leading: const SafiBackButton(), 
         title: Text('${AppLocalizations.tr('Deposit')} $upperAsset (${assetInfo.networkKey})'),
         actions: [
           IconButton(
@@ -1008,7 +1010,7 @@ class _DepositHistoryScreenState extends ConsumerState<DepositHistoryScreen> {
 
     return Scaffold(
       backgroundColor: AppColors.background,
-      appBar: AppBar(title: Text(AppLocalizations.tr('Deposit History'))),
+      appBar: AppBar(leading: const SafiBackButton(), title: Text(AppLocalizations.tr('Deposit History'))),
       body: SafeArea(
         child: RefreshIndicator(
           color: AppColors.primary,

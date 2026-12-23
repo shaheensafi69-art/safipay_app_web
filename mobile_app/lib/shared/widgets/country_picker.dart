@@ -53,6 +53,7 @@ Future<CountryInfo?> showCountryPickerSheet({
   String? selectedIso2,
   bool showDialCode = false,
   Set<String> excludedIso2 = const {},
+  Set<String>? allowedIso2Codes,
 }) {
   return showModalBottomSheet<CountryInfo>(
     context: context,
@@ -63,6 +64,7 @@ Future<CountryInfo?> showCountryPickerSheet({
       selectedIso2: selectedIso2,
       showDialCode: showDialCode,
       excludedIso2: excludedIso2,
+      allowedIso2Codes: allowedIso2Codes,
     ),
   );
 }
@@ -72,12 +74,14 @@ class _CountryPickerSheet extends StatefulWidget {
   final String? selectedIso2;
   final bool showDialCode;
   final Set<String> excludedIso2;
+  final Set<String>? allowedIso2Codes;
 
   const _CountryPickerSheet({
     required this.title,
     this.selectedIso2,
     required this.showDialCode,
     required this.excludedIso2,
+    this.allowedIso2Codes,
   });
 
   @override
@@ -97,9 +101,14 @@ class _CountryPickerSheetState extends State<_CountryPickerSheet> {
   @override
   Widget build(BuildContext context) {
     final q = _query.trim().toLowerCase();
-    final available = WorldCountries.all
-        .where((c) => !widget.excludedIso2.contains(c.iso2))
-        .toList();
+    final available = WorldCountries.all.where((c) {
+      if (widget.excludedIso2.contains(c.iso2)) return false;
+      if (widget.allowedIso2Codes != null &&
+          !widget.allowedIso2Codes!.contains(c.iso2.toUpperCase())) {
+        return false;
+      }
+      return true;
+    }).toList();
     final filtered = q.isEmpty
         ? available
         : available.where((c) {

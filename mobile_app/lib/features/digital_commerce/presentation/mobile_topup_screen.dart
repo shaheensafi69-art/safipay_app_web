@@ -190,7 +190,7 @@ class _MobileTopUpScreenState extends State<MobileTopUpScreen> {
   Widget build(BuildContext context) {
     final c = context.safiColors;
     final isDark = c.isDark;
-    final accent = isDark ? const Color(0xFFE8C168) : const Color(0xFF0E7A60);
+    final accent = isDark ? c.primary : const Color(0xFF0E7A60);
     final claySurface =
         isDark ? const Color(0xFF171C26) : const Color(0xFFFDFEFE);
     final hasResults = _detectedOperator != null ||
@@ -357,10 +357,11 @@ class _MobileTopUpScreenState extends State<MobileTopUpScreen> {
                                   padding: const EdgeInsets.symmetric(
                                       horizontal: 12, vertical: 10),
                                   onTap: () {
-                                    setState(() {
-                                      _detectedOperator = op;
-                                      _detectedPackages = op.packages;
-                                      _lookupError = null;
+                                    context.push('/topup-operator', extra: {
+                                      'product': op,
+                                      'packages': op.packages,
+                                      'phoneNumber': _fullE164,
+                                      'salesEnabled': _salesEnabled,
                                     });
                                   },
                                   child: Row(
@@ -395,21 +396,29 @@ class _MobileTopUpScreenState extends State<MobileTopUpScreen> {
                           ],
                           if (_detectedOperator != null && !_detecting) ...[
                             SafiClayContainer(
-                              radius: 22,
+                              radius: 24,
                               padding: const EdgeInsets.all(16),
+                              onTap: () {
+                                context.push('/topup-operator', extra: {
+                                  'product': _detectedOperator!,
+                                  'packages': _detectedPackages,
+                                  'phoneNumber': _fullE164,
+                                  'salesEnabled': _salesEnabled,
+                                });
+                              },
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   Row(
                                     children: [
                                       Container(
-                                        width: 54,
-                                        height: 40,
-                                        padding: const EdgeInsets.all(4),
+                                        width: 58,
+                                        height: 44,
+                                        padding: const EdgeInsets.all(5),
                                         decoration: BoxDecoration(
                                           color: Colors.white,
                                           borderRadius:
-                                              BorderRadius.circular(12),
+                                              BorderRadius.circular(14),
                                           boxShadow: [
                                             BoxShadow(
                                               color: Colors.black
@@ -451,152 +460,33 @@ class _MobileTopUpScreenState extends State<MobileTopUpScreen> {
                                             Text(
                                               _detectedOperator!.title,
                                               style: TextStyle(
-                                                fontSize: 16,
-                                                fontWeight: FontWeight.w900,
-                                                color: c.textPrimary,
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-                                      ),
-                                      Container(
-                                        padding: const EdgeInsets.all(6),
-                                        decoration: BoxDecoration(
-                                          color: c.success
-                                              .withValues(alpha: 0.14),
-                                          shape: BoxShape.circle,
-                                        ),
-                                        child: Icon(Icons.check_rounded,
-                                            color: c.success, size: 18),
-                                      ),
-                                    ],
-                                  ),
-                                  if (_detectedOperator!
-                                      .description.isNotEmpty) ...[
-                                    const SizedBox(height: 10),
-                                    Text(
-                                      _detectedOperator!.description,
-                                      maxLines: 2,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: TextStyle(
-                                        fontSize: 12,
-                                        color: c.textSecondary,
-                                        height: 1.35,
-                                      ),
-                                    ),
-                                  ],
-                                ],
-                              ),
-                            ),
-                            const SizedBox(height: 14),
-                            Text(
-                              context.tr('Select Top-Up Package'),
-                              style: TextStyle(
-                                fontSize: 14.5,
-                                fontWeight: FontWeight.w900,
-                                color: c.textPrimary,
-                              ),
-                            ),
-                            const SizedBox(height: 10),
-                            ..._detectedPackages.map((pkg) {
-                              final face = pkg.faceValue != null
-                                  ? '${pkg.faceValue!.toStringAsFixed(pkg.faceValue! % 1 == 0 ? 0 : 2)} ${pkg.faceCurrency ?? ''}'
-                                      .trim()
-                                  : pkg.externalPackageId;
-                              final usd =
-                                  pkg.priceUsd ?? _detectedOperator!.priceUsd;
-                              final origUsd = pkg.originalPriceUsd ??
-                                  _detectedOperator!.originalPriceUsd;
-                              final disc = pkg.discountPercent ??
-                                  _detectedOperator!.discountPercent;
-
-                              return Padding(
-                                padding: const EdgeInsets.only(bottom: 10),
-                                child: SafiClayContainer(
-                                  radius: 20,
-                                  padding: const EdgeInsets.all(14),
-                                  onTap: () {
-                                    context.push('/digital-checkout', extra: {
-                                      'product': _detectedOperator!,
-                                      'salesEnabled': _salesEnabled,
-                                      'package': pkg,
-                                      'quantity': 1,
-                                      'phoneNumber': _fullE164,
-                                    });
-                                  },
-                                  child: Row(
-                                    children: [
-                                      Container(
-                                        width: 44,
-                                        height: 44,
-                                        decoration: BoxDecoration(
-                                          color: accent.withValues(alpha: 0.14),
-                                          borderRadius:
-                                              BorderRadius.circular(14),
-                                        ),
-                                        child: Icon(
-                                          Icons.bolt_rounded,
-                                          color: accent,
-                                          size: 22,
-                                        ),
-                                      ),
-                                      const SizedBox(width: 12),
-                                      Expanded(
-                                        child: Column(
-                                          crossAxisAlignment:
-                                              CrossAxisAlignment.start,
-                                          children: [
-                                            Text(
-                                              face,
-                                              style: TextStyle(
-                                                fontSize: 15,
+                                                fontSize: 16.5,
                                                 fontWeight: FontWeight.w900,
                                                 color: c.textPrimary,
                                               ),
                                             ),
                                             const SizedBox(height: 2),
                                             Text(
-                                              '${_detectedOperator!.title} • ${context.tr('Instant top-up to')} $_fullE164',
-                                              maxLines: 2,
-                                              overflow: TextOverflow.ellipsis,
+                                              '${_detectedPackages.length} ${context.tr('packages available')} • ${context.tr('Tap to view')}',
                                               style: TextStyle(
                                                 fontSize: 11.5,
-                                                color: c.textSecondary,
+                                                fontWeight: FontWeight.w700,
+                                                color: accent,
                                               ),
                                             ),
                                           ],
                                         ),
                                       ),
-                                      const SizedBox(width: 10),
-                                      Column(
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.end,
-                                        children: [
-                                          Text(
-                                            '\$${usd.toStringAsFixed(2)}',
-                                            style: TextStyle(
-                                              fontSize: 15.5,
-                                              fontWeight: FontWeight.w900,
-                                              color: accent,
-                                            ),
-                                          ),
-                                          if (disc > 0 && origUsd > usd)
-                                            Text(
-                                              '\$${origUsd.toStringAsFixed(2)}',
-                                              style: TextStyle(
-                                                fontSize: 11,
-                                                color: c.textMuted,
-                                                decoration:
-                                                    TextDecoration.lineThrough,
-                                              ),
-                                            ),
-                                        ],
+                                      Icon(
+                                        AppLocalizations.chevronForward(context),
+                                        color: accent,
+                                        size: 22,
                                       ),
                                     ],
                                   ),
-                                ),
-                              );
-                            }),
+                                ],
+                              ),
+                            ),
                           ],
                         ],
                       ),

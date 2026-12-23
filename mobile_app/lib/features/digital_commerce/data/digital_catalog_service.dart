@@ -23,6 +23,19 @@ class DigitalPackageOption {
     this.discountPercent,
   });
 
+  String get displayLabel {
+    final suffix = externalPackageId.contains('<&>')
+        ? externalPackageId.split('<&>').last.trim()
+        : externalPackageId.trim();
+    if (faceValue != null && faceValue! > 0) {
+      final numStr =
+          faceValue!.toStringAsFixed(faceValue! % 1 == 0 ? 0 : 2);
+      final cur = (faceCurrency ?? '').trim();
+      return cur.isNotEmpty ? '$numStr $cur' : numStr;
+    }
+    return suffix.isNotEmpty ? suffix : externalPackageId;
+  }
+
   factory DigitalPackageOption.fromJson(Map<String, dynamic> json) {
     final fv = json['face_value'] ?? json['faceValue'];
     final p = json['priceUsd'] ?? json['price_usd'];
@@ -117,6 +130,86 @@ class DigitalProductItem {
 
   bool get isGiftCard => !isRefill && !isEsim;
 
+  String get cleanTitle => title
+      .replaceAll(RegExp(r'\bbitrefill\b', caseSensitive: false), 'SafiPay')
+      .replaceAll(RegExp(r'\s+'), ' ')
+      .trim();
+
+  String get cleanDescription => description
+      .replaceAll('&nbsp;', ' ')
+      .replaceAll('&amp;', '&')
+      .replaceAll('&quot;', '"')
+      .replaceAll('&#39;', "'")
+      .replaceAll('&rsquo;', "'")
+      .replaceAll('&lsquo;', "'")
+      .replaceAll('&ldquo;', '"')
+      .replaceAll('&rdquo;', '"')
+      .replaceAll('&ndash;', '–')
+      .replaceAll('&mdash;', '—')
+      .replaceAll(RegExp(r'\bbitrefill\b', caseSensitive: false), 'SafiPay')
+      .replaceAll(RegExp(r'[ \t]+'), ' ')
+      .trim();
+
+  /// Formats flat or HTML-derived descriptions into clean, readable paragraphs & bullets.
+  List<String> get formattedDescriptionBlocks {
+    final text = cleanDescription;
+    if (text.isEmpty) return const [];
+
+    // 1. Respect existing newlines if present
+    if (text.contains('\n')) {
+      return text
+          .split(RegExp(r'\n+'))
+          .map((s) => s.trim())
+          .where((s) => s.isNotEmpty)
+          .toList();
+    }
+
+    // 2. Break flattened legal/terms clauses into structured blocks
+    var structured = text
+        .replaceAllMapped(
+          RegExp(r'\.\s+(Definition\.|Terms|How to|Note:|Important:|Compatibility|Validity)'),
+          (m) => '.\n${m.group(1)}',
+        )
+        .replaceAllMapped(
+          RegExp(r';\s+([A-Z][A-Za-z0-9\s]{1,28}\s+(?:means|is|are|includes))'),
+          (m) => '.\n• ${m.group(1)}',
+        )
+        .replaceAllMapped(
+          RegExp(r'\.\s+([A-Z][a-zA-Z\s]{2,26}\s+means\b)'),
+          (m) => '.\n• ${m.group(1)}',
+        );
+
+    final rawBlocks = structured
+        .split('\n')
+        .map((s) => s.trim())
+        .where((s) => s.isNotEmpty)
+        .toList();
+
+    // 3. Split overly long paragraphs into crisp 2-sentence blocks
+    final result = <String>[];
+    for (final block in rawBlocks) {
+      if (block.length <= 220 || block.startsWith('•')) {
+        result.add(block);
+        continue;
+      }
+      final sentences = block.split(RegExp(r'(?<=\.)\s+'));
+      final buf = StringBuffer();
+      var count = 0;
+      for (final s in sentences) {
+        if (buf.isNotEmpty) buf.write(' ');
+        buf.write(s);
+        count++;
+        if (count >= 2 && buf.length >= 140) {
+          result.add(buf.toString().trim());
+          buf.clear();
+          count = 0;
+        }
+      }
+      if (buf.isNotEmpty) result.add(buf.toString().trim());
+    }
+    return result;
+  }
+
   factory DigitalProductItem.fromJson(
     Map<String, dynamic> json, {
     bool salesEnabled = false,
@@ -169,16 +262,82 @@ class DigitalCatalogResponse {
   });
 }
 
+class _CachedCatalogEntry {
+  final DigitalCatalogResponse data;
+  final DateTime savedAt;
+  const _CachedCatalogEntry(this.data, this.savedAt);
+}
+
+class _CachedLookupEntry {
+  final PhoneLookupResult data;
+  final DateTime savedAt;
+  const _CachedLookupEntry(this.data, this.savedAt);
+}
+
 class DigitalCatalogService {
+  static const _cacheTtl = Duration(minutes: 5);
+  static final Map<String, _CachedCatalogEntry> _catalogCache = {};
+  static final Map<String, _CachedLookupEntry> _lookupCache = {};
+
   static String? get _accessToken =>
       SupabaseService().client.auth.currentSession?.accessToken;
+
+  static String _cacheKey({
+    String? region,
+    String? productType,
+    String? category,
+    String? search,
+  }) =>
+      '${(region ?? '').toUpperCase()}|${(productType ?? '').toLowerCase()}|${(category ?? '').toLowerCase()}|${(search ?? '').toLowerCase()}';
+
+  /// Synchronous in-memory cache lookup for instant 0ms screen rendering.
+  static DigitalCatalogResponse? getCachedCatalog({
+    String? region,
+    String? productType,
+    String? category,
+    String? search,
+  }) {
+    final key = _cacheKey(
+      region: region,
+      productType: productType,
+      category: category,
+      search: search,
+    );
+    final entry = _catalogCache[key];
+    if (entry == null) return null;
+    if (DateTime.now().difference(entry.savedAt) > _cacheTtl) {
+      _catalogCache.remove(key);
+      return null;
+    }
+    return entry.data;
+  }
 
   static Future<DigitalCatalogResponse> fetchCatalog({
     String? region,
     String? productType,
     String? category,
     String? search,
+    bool forceRefresh = false,
+    void Function(DigitalCatalogResponse partial)? onPartialBatch,
   }) async {
+    final key = _cacheKey(
+      region: region,
+      productType: productType,
+      category: category,
+      search: search,
+    );
+    if (!forceRefresh) {
+      final cached = getCachedCatalog(
+        region: region,
+        productType: productType,
+        category: category,
+        search: search,
+      );
+      if (cached != null && cached.products.isNotEmpty) {
+        return cached;
+      }
+    }
+
     final base = AppConfig.backendApiBaseUrl;
     final queryParams = <String, String>{};
     if (region != null && region.isNotEmpty) {
@@ -194,29 +353,41 @@ class DigitalCatalogService {
       queryParams['search'] = search;
     }
 
-    try {
-      final uri = Uri.parse('$base/api/digital/catalog')
-          .replace(queryParameters: queryParams.isEmpty ? null : queryParams);
-      final res = await http.get(uri).timeout(const Duration(seconds: 10));
-      if (res.statusCode >= 200 && res.statusCode < 300) {
-        final json = jsonDecode(res.body) as Map<String, dynamic>;
-        final salesEnabled = json['enabled'] == true;
-        final list = ((json['products'] as List?) ?? const [])
-            .whereType<Map>()
-            .map((e) => DigitalProductItem.fromJson(
-                  Map<String, dynamic>.from(e),
-                  salesEnabled: salesEnabled,
-                ))
-            .toList();
-        if (list.isNotEmpty || queryParams.isNotEmpty) {
-          return DigitalCatalogResponse(
-            salesEnabled: salesEnabled,
-            products: list,
-          );
+    // For huge Gift Card catalog, stream the first fast batch directly from
+    // Supabase view so cards appear immediately (<300ms) while the rest loads.
+    final isLargeGiftCardFetch =
+        (productType == 'gift-card' || productType == 'GIFT_CARD') &&
+            (region == null || region.isEmpty) &&
+            (category == null || category.isEmpty) &&
+            (search == null || search.isEmpty);
+
+    if (!isLargeGiftCardFetch) {
+      try {
+        final uri = Uri.parse('$base/api/digital/catalog')
+            .replace(queryParameters: queryParams.isEmpty ? null : queryParams);
+        final res = await http.get(uri).timeout(const Duration(seconds: 7));
+        if (res.statusCode >= 200 && res.statusCode < 300) {
+          final json = jsonDecode(res.body) as Map<String, dynamic>;
+          final salesEnabled = json['enabled'] == true;
+          final list = ((json['products'] as List?) ?? const [])
+              .whereType<Map>()
+              .map((e) => DigitalProductItem.fromJson(
+                    Map<String, dynamic>.from(e),
+                    salesEnabled: salesEnabled,
+                  ))
+              .toList();
+          if (list.isNotEmpty || queryParams.isNotEmpty) {
+            final result = DigitalCatalogResponse(
+              salesEnabled: salesEnabled,
+              products: list,
+            );
+            _catalogCache[key] = _CachedCatalogEntry(result, DateTime.now());
+            return result;
+          }
         }
+      } catch (_) {
+        // Fallback to public-safe view on Commerce Supabase
       }
-    } catch (_) {
-      // Fallback to public-safe view on Commerce Supabase
     }
 
     final supaUrl = AppConfig.commerceSupabaseUrl;
@@ -234,10 +405,17 @@ class DigitalCatalogService {
     }
 
     final allProducts = <DigitalProductItem>[];
-    const pageSize = 1000;
-    final maxPages = (region != null || productType != null) ? 2 : 7;
+    final firstPageSize = isLargeGiftCardFetch ? 120 : 1000;
+    const subsequentPageSize = 1000;
+    final maxPages = isLargeGiftCardFetch
+        ? 7
+        : (region != null || productType != null)
+            ? 2
+            : 7;
+
+    var offset = 0;
     for (var page = 0; page < maxPages; page++) {
-      final offset = page * pageSize;
+      final pageSize = page == 0 ? firstPageSize : subsequentPageSize;
       final res = await http
           .get(
             Uri.parse(
@@ -248,7 +426,7 @@ class DigitalCatalogService {
               'Accept': 'application/json',
             },
           )
-          .timeout(const Duration(seconds: 15));
+          .timeout(const Duration(seconds: 12));
 
       if (res.statusCode < 200 || res.statusCode >= 300) {
         if (allProducts.isNotEmpty) break;
@@ -263,10 +441,24 @@ class DigitalCatalogService {
               ))
           .toList();
       allProducts.addAll(parsed);
+      offset += parsed.length;
+
+      // Deliver page 0 immediately so the UI renders in <300ms!
+      if (page == 0 && onPartialBatch != null && allProducts.isNotEmpty) {
+        onPartialBatch(DigitalCatalogResponse(
+          salesEnabled: false,
+          products: List<DigitalProductItem>.from(allProducts),
+        ));
+      }
       if (parsed.length < pageSize) break;
     }
 
-    return DigitalCatalogResponse(salesEnabled: false, products: allProducts);
+    final result = DigitalCatalogResponse(
+      salesEnabled: false,
+      products: allProducts,
+    );
+    _catalogCache[key] = _CachedCatalogEntry(result, DateTime.now());
+    return result;
   }
 
   static Future<DigitalCatalogResponse> fetchCountryRefillOperators(
@@ -316,6 +508,12 @@ class DigitalCatalogService {
     String? fallbackCountryIso2,
   }) async {
     final cleaned = phoneE164.replaceAll(RegExp(r'[\s\-()]'), '').trim();
+    final lookupKey = '$cleaned|${(fallbackCountryIso2 ?? '').toUpperCase()}';
+    final cached = _lookupCache[lookupKey];
+    if (cached != null &&
+        DateTime.now().difference(cached.savedAt) <= _cacheTtl) {
+      return cached.data;
+    }
     try {
       final res = await http
           .post(
@@ -327,7 +525,7 @@ class DigitalCatalogService {
                 'countryIso2': fallbackCountryIso2.toUpperCase(),
             }),
           )
-          .timeout(const Duration(seconds: 15));
+          .timeout(const Duration(seconds: 6));
       if (res.statusCode >= 200 && res.statusCode < 300) {
         final json = jsonDecode(res.body) as Map<String, dynamic>;
         final salesEnabled = json['salesEnabled'] == true;
@@ -345,13 +543,15 @@ class DigitalCatalogService {
             salesEnabled: salesEnabled,
             overridePackages: pkgs,
           );
-          return PhoneLookupResult(
+          final result = PhoneLookupResult(
             operatorFound: true,
             salesEnabled: salesEnabled,
             countryIso2: json['countryIso2']?.toString(),
             operatorProduct: product,
             packages: pkgs,
           );
+          _lookupCache[lookupKey] = _CachedLookupEntry(result, DateTime.now());
+          return result;
         }
         final rawAlts = (json['altOperators'] as List?) ?? const [];
         final altOps = rawAlts
@@ -361,7 +561,7 @@ class DigitalCatalogService {
                   salesEnabled: salesEnabled,
                 ))
             .toList();
-        return PhoneLookupResult(
+        final result = PhoneLookupResult(
           operatorFound: false,
           salesEnabled: salesEnabled,
           message: json['message']?.toString(),
@@ -370,6 +570,8 @@ class DigitalCatalogService {
           packages: const [],
           altOperators: altOps,
         );
+        _lookupCache[lookupKey] = _CachedLookupEntry(result, DateTime.now());
+        return result;
       } else if (res.statusCode >= 400 && res.statusCode < 500) {
         final json = jsonDecode(res.body) as Map<String, dynamic>;
         return PhoneLookupResult(
@@ -430,6 +632,7 @@ class DigitalCatalogService {
     required String offerId,
     required int quantity,
     required String walletId,
+    String? packageId,
   }) async {
     final token = _accessToken;
     if (token == null || token.isEmpty) {
@@ -446,6 +649,8 @@ class DigitalCatalogService {
             'offerId': offerId,
             'quantity': quantity,
             'walletId': walletId,
+            if (packageId != null && packageId.isNotEmpty)
+              'packageId': packageId,
           }),
         )
         .timeout(const Duration(seconds: 20));
@@ -489,5 +694,60 @@ class DigitalCatalogService {
       throw StateError(json['error']?.toString() ?? 'Order failed');
     }
     return json;
+  }
+
+  static Future<List<Map<String, dynamic>>> fetchMyOrders() async {
+    final token = _accessToken;
+    if (token == null || token.isEmpty) {
+      throw StateError('Please sign in to view your orders.');
+    }
+    final res = await http
+        .get(
+          Uri.parse('${AppConfig.backendApiBaseUrl}/api/digital/orders'),
+          headers: {
+            'Authorization': 'Bearer $token',
+            'Accept': 'application/json',
+          },
+        )
+        .timeout(const Duration(seconds: 20));
+    final json = jsonDecode(res.body) as Map<String, dynamic>;
+    if (res.statusCode < 200 || res.statusCode >= 300) {
+      throw StateError(json['error']?.toString() ?? 'Failed to load orders');
+    }
+    final list = (json['orders'] as List?) ?? const [];
+    return list
+        .whereType<Map>()
+        .map((e) => Map<String, dynamic>.from(e))
+        .toList();
+  }
+
+  static Future<List<Map<String, dynamic>>> revealOrderCodes(
+    String orderId,
+  ) async {
+    final token = _accessToken;
+    if (token == null || token.isEmpty) {
+      throw StateError('Please sign in to reveal redeem codes.');
+    }
+    final res = await http
+        .post(
+          Uri.parse(
+              '${AppConfig.backendApiBaseUrl}/api/digital/orders/$orderId/reveal'),
+          headers: {
+            'Authorization': 'Bearer $token',
+            'Content-Type': 'application/json',
+          },
+        )
+        .timeout(const Duration(seconds: 20));
+    final json = jsonDecode(res.body) as Map<String, dynamic>;
+    if (res.statusCode < 200 || res.statusCode >= 300) {
+      throw StateError(
+          json['error']?.toString() ?? 'Unable to reveal redeem codes');
+    }
+    final pins = (json['pins'] as List?) ?? const [];
+    return pins
+        .map((e) => e is Map
+            ? Map<String, dynamic>.from(e)
+            : <String, dynamic>{'pin': e.toString()})
+        .toList();
   }
 }
