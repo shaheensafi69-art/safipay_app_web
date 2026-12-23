@@ -45,14 +45,20 @@ class DigitalPackageOption {
 class PhoneLookupResult {
   final bool operatorFound;
   final bool salesEnabled;
+  final String? message;
+  final String? countryIso2;
   final DigitalProductItem? operatorProduct;
   final List<DigitalPackageOption> packages;
+  final List<DigitalProductItem> altOperators;
 
   const PhoneLookupResult({
     required this.operatorFound,
     required this.salesEnabled,
+    this.message,
+    this.countryIso2,
     required this.operatorProduct,
     required this.packages,
+    this.altOperators = const [],
   });
 }
 
@@ -272,6 +278,39 @@ class DigitalCatalogService {
     );
   }
 
+  static DigitalProductItem _parseLookupOperator(
+    Map<String, dynamic> op, {
+    required bool salesEnabled,
+    List<DigitalPackageOption>? overridePackages,
+  }) {
+    final rawPkgs = (op['packages'] as List?) ?? const [];
+    final pkgs = overridePackages ??
+        rawPkgs
+            .whereType<Map>()
+            .map((e) =>
+                DigitalPackageOption.fromJson(Map<String, dynamic>.from(e)))
+            .toList();
+    return DigitalProductItem(
+      offerId: (op['offerId'] ?? '').toString(),
+      productId: (op['productId'] ?? '').toString(),
+      title: (op['title'] ?? '').toString(),
+      description: (op['description'] ?? '').toString(),
+      countryName: (op['countryName'] ?? '').toString(),
+      category: 'refill',
+      region: (op['region'] ?? 'GLOBAL').toString(),
+      productType: 'PHONE_REFILL',
+      recipientType: 'phone_number',
+      imageRef: op['imageRef']?.toString(),
+      inStock: op['inStock'] == true ? 100 : 0,
+      priceUsd: pkgs.isNotEmpty ? (pkgs.first.priceUsd ?? 0) : 0,
+      originalPriceUsd:
+          pkgs.isNotEmpty ? (pkgs.first.originalPriceUsd ?? 0) : 0,
+      discountPercent: pkgs.isNotEmpty ? (pkgs.first.discountPercent ?? 0) : 0,
+      available: salesEnabled,
+      packages: pkgs,
+    );
+  }
+
   static Future<PhoneLookupResult> lookupPhone(
     String phoneE164, {
     String? fallbackCountryIso2,
@@ -282,11 +321,16 @@ class DigitalCatalogService {
           .post(
             Uri.parse('${AppConfig.backendApiBaseUrl}/api/digital/phone-lookup'),
             headers: {'Content-Type': 'application/json'},
-            body: jsonEncode({'phoneNumber': cleaned}),
+            body: jsonEncode({
+              'phoneNumber': cleaned,
+              if (fallbackCountryIso2 != null && fallbackCountryIso2.isNotEmpty)
+                'countryIso2': fallbackCountryIso2.toUpperCase(),
+            }),
           )
-          .timeout(const Duration(seconds: 12));
+          .timeout(const Duration(seconds: 15));
       if (res.statusCode >= 200 && res.statusCode < 300) {
         final json = jsonDecode(res.body) as Map<String, dynamic>;
+        final salesEnabled = json['salesEnabled'] == true;
         final found = json['operatorFound'] == true && json['operator'] is Map;
         if (found) {
           final op = Map<String, dynamic>.from(json['operator'] as Map);
@@ -296,34 +340,45 @@ class DigitalCatalogService {
               .map((e) =>
                   DigitalPackageOption.fromJson(Map<String, dynamic>.from(e)))
               .toList();
-          final salesEnabled = json['salesEnabled'] == true;
-          final product = DigitalProductItem(
-            offerId: (op['offerId'] ?? '').toString(),
-            productId: (op['productId'] ?? '').toString(),
-            title: (op['title'] ?? '').toString(),
-            description: '',
-            countryName: (op['countryName'] ?? '').toString(),
-            category: 'refill',
-            region: (op['region'] ?? 'GLOBAL').toString(),
-            productType: 'PHONE_REFILL',
-            recipientType: 'phone_number',
-            imageRef: op['imageRef']?.toString(),
-            inStock: op['inStock'] == true ? 100 : 0,
-            priceUsd: pkgs.isNotEmpty ? (pkgs.first.priceUsd ?? 0) : 0,
-            originalPriceUsd:
-                pkgs.isNotEmpty ? (pkgs.first.originalPriceUsd ?? 0) : 0,
-            discountPercent:
-                pkgs.isNotEmpty ? (pkgs.first.discountPercent ?? 0) : 0,
-            available: salesEnabled,
-            packages: pkgs,
+          final product = _parseLookupOperator(
+            op,
+            salesEnabled: salesEnabled,
+            overridePackages: pkgs,
           );
           return PhoneLookupResult(
             operatorFound: true,
             salesEnabled: salesEnabled,
+            countryIso2: json['countryIso2']?.toString(),
             operatorProduct: product,
             packages: pkgs,
           );
         }
+        final rawAlts = (json['altOperators'] as List?) ?? const [];
+        final altOps = rawAlts
+            .whereType<Map>()
+            .map((e) => _parseLookupOperator(
+                  Map<String, dynamic>.from(e),
+                  salesEnabled: salesEnabled,
+                ))
+            .toList();
+        return PhoneLookupResult(
+          operatorFound: false,
+          salesEnabled: salesEnabled,
+          message: json['message']?.toString(),
+          countryIso2: json['countryIso2']?.toString(),
+          operatorProduct: null,
+          packages: const [],
+          altOperators: altOps,
+        );
+      } else if (res.statusCode >= 400 && res.statusCode < 500) {
+        final json = jsonDecode(res.body) as Map<String, dynamic>;
+        return PhoneLookupResult(
+          operatorFound: false,
+          salesEnabled: false,
+          message: json['error']?.toString(),
+          operatorProduct: null,
+          packages: const [],
+        );
       }
     } catch (_) {
       // Fallback to synced country refill operators from public_digital_catalog
@@ -336,7 +391,7 @@ class DigitalCatalogService {
       final res = await http
           .get(
             Uri.parse(
-                '$supaUrl/rest/v1/public_digital_catalog?product_type=eq.PHONE_REFILL&region=eq.$iso&select=*&limit=20'),
+                '$supaUrl/rest/v1/public_digital_catalog?product_type=eq.PHONE_REFILL&region=eq.$iso&select=*&limit=50'),
             headers: {
               'apikey': pubKey,
               'Authorization': 'Bearer $pubKey',
@@ -352,43 +407,13 @@ class DigitalCatalogService {
                 ))
             .toList();
         if (list.isNotEmpty) {
-          DigitalProductItem? matched;
-          if (list.length == 1) {
-            matched = list.first;
-          } else {
-            // Prefix-aware fallback when /api/digital/phone-lookup is not yet deployed
-            final local = cleaned.replaceFirst(RegExp(r'^\+\d{1,3}'), '');
-            final upperIso = fallbackCountryIso2.toUpperCase();
-            if (upperIso == 'AF' && local.length >= 2) {
-              final p2 = local.substring(0, 2);
-              String? kw;
-              if (p2 == '79' || p2 == '72') {
-                kw = 'roshan';
-              } else if (p2 == '70' || p2 == '71') {
-                kw = 'afghan wireless';
-              } else if (p2 == '78' || p2 == '73') {
-                kw = 'etisalat';
-              } else if (p2 == '74') {
-                kw = 'salaam';
-              } else if (p2 == '77' || p2 == '76') {
-                kw = 'mtn';
-              }
-              if (kw != null) {
-                matched = list.cast<DigitalProductItem?>().firstWhere(
-                      (op) => op!.title.toLowerCase().contains(kw!),
-                      orElse: () => null,
-                    );
-              }
-            }
-          }
-          if (matched != null) {
-            return PhoneLookupResult(
-              operatorFound: true,
-              salesEnabled: false,
-              operatorProduct: matched,
-              packages: matched.packages,
-            );
-          }
+          return PhoneLookupResult(
+            operatorFound: false,
+            salesEnabled: false,
+            operatorProduct: null,
+            packages: const [],
+            altOperators: list,
+          );
         }
       }
     }

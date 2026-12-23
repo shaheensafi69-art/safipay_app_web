@@ -4,6 +4,7 @@ import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
+import 'package:phone_numbers_parser/phone_numbers_parser.dart';
 
 import '../../../app/localization/app_localizations.dart';
 import '../../../app/theme/app_theme.dart';
@@ -23,6 +24,7 @@ class _MobileTopUpScreenState extends State<MobileTopUpScreen> {
   final _phoneCtrl = TextEditingController();
   CountryInfo _selectedCountry = WorldCountries.byIso2('AF');
   Timer? _debounce;
+  int _lookupSeq = 0;
 
   bool _detecting = false;
   bool _salesEnabled = false;
@@ -30,6 +32,7 @@ class _MobileTopUpScreenState extends State<MobileTopUpScreen> {
 
   DigitalProductItem? _detectedOperator;
   List<DigitalPackageOption> _detectedPackages = const [];
+  List<DigitalProductItem> _altOperators = const [];
 
   @override
   void dispose() {
@@ -38,56 +41,126 @@ class _MobileTopUpScreenState extends State<MobileTopUpScreen> {
     super.dispose();
   }
 
+  IsoCode _toIsoCode(String iso2) {
+    final upper = iso2.toUpperCase();
+    for (final code in IsoCode.values) {
+      if (code.name == upper) return code;
+    }
+    return IsoCode.AF;
+  }
+
+  PhoneNumber? _parsePhone(String rawInput) {
+    final trimmed = rawInput.trim();
+    if (trimmed.isEmpty) return null;
+    try {
+      final normalized =
+          trimmed.startsWith('00') ? '+${trimmed.substring(2)}' : trimmed;
+      if (normalized.startsWith('+')) {
+        return PhoneNumber.parse(normalized);
+      }
+      return PhoneNumber.parse(
+        normalized,
+        callerCountry: _toIsoCode(_selectedCountry.iso2),
+      );
+    } catch (_) {
+      return null;
+    }
+  }
+
   String get _fullE164 {
+    final parsed = _parsePhone(_phoneCtrl.text);
+    if (parsed != null) return parsed.international;
     final raw = _phoneCtrl.text.replaceAll(RegExp(r'[\s\-()]'), '').trim();
     if (raw.startsWith('+')) return raw;
+    if (raw.startsWith('00')) return '+${raw.substring(2)}';
     final stripped = raw.startsWith('0') ? raw.substring(1) : raw;
     return '${_selectedCountry.dialCode}$stripped';
   }
 
-  bool get _hasEnoughDigits =>
-      _phoneCtrl.text.replaceAll(RegExp(r'\D'), '').length >= 7;
+  bool get _isPhoneReady {
+    final parsed = _parsePhone(_phoneCtrl.text);
+    if (parsed != null && parsed.isValid()) return true;
+    final digits = _phoneCtrl.text.replaceAll(RegExp(r'\D'), '');
+    return digits.length >= 9;
+  }
 
   void _onPhoneChanged(String value) {
     _debounce?.cancel();
-    final digits = value.replaceAll(RegExp(r'\D'), '');
-    if (digits.length < 7) {
+    _lookupSeq++;
+
+    final parsed = _parsePhone(value);
+    // If user typed or pasted an international number (+44..., 00971...), sync country flag
+    if (parsed != null &&
+        value.trim().startsWith(RegExp(r'(\+|00)')) &&
+        parsed.isoCode.name != _selectedCountry.iso2.toUpperCase()) {
+      final matchedCountry = WorldCountries.byIso2(parsed.isoCode.name);
+      if (matchedCountry.iso2.toUpperCase() == parsed.isoCode.name) {
+        _selectedCountry = matchedCountry;
+      }
+    }
+
+    if (!_isPhoneReady) {
       setState(() {
+        _detecting = false;
         _detectedOperator = null;
         _detectedPackages = const [];
+        _altOperators = const [];
         _lookupError = null;
       });
       return;
     }
-    _debounce = Timer(const Duration(milliseconds: 450), _detectOperator);
+    _debounce = Timer(const Duration(milliseconds: 380), _detectOperator);
   }
 
   Future<void> _detectOperator() async {
-    final e164 = _fullE164;
-    if (!RegExp(r'^\+[1-9]\d{6,14}$').hasMatch(e164)) return;
+    final parsed = _parsePhone(_phoneCtrl.text);
+    final e164 = parsed?.international ?? _fullE164;
+    if (!RegExp(r'^\+[1-9]\d{6,14}$').hasMatch(e164)) {
+      setState(() {
+        _lookupError = context.tr(
+            'Enter a valid mobile number for the selected country.');
+      });
+      return;
+    }
+
+    final seq = ++_lookupSeq;
     setState(() {
       _detecting = true;
       _lookupError = null;
+      _altOperators = const [];
     });
+
     try {
       final res = await DigitalCatalogService.lookupPhone(
         e164,
-        fallbackCountryIso2: _selectedCountry.iso2,
+        fallbackCountryIso2:
+            parsed?.isoCode.name ?? _selectedCountry.iso2,
       );
-      if (!mounted) return;
+      if (!mounted || seq != _lookupSeq) return;
+
       setState(() {
         _salesEnabled = res.salesEnabled || _salesEnabled;
-        _detectedOperator = res.operatorProduct;
-        _detectedPackages = res.packages;
-        if (!res.operatorFound) {
-          _lookupError = context.tr(
-              'Could not detect operator for this number. Check country code and number.');
+        if (res.operatorFound && res.operatorProduct != null) {
+          _detectedOperator = res.operatorProduct;
+          _detectedPackages = res.packages;
+          _altOperators = const [];
+          _lookupError = null;
+        } else {
+          _detectedOperator = null;
+          _detectedPackages = const [];
+          _altOperators = res.altOperators;
+          _lookupError = res.message ??
+              context.tr(
+                  'Could not auto-detect operator for this number. Choose an available operator below.');
         }
       });
     } catch (e) {
-      if (mounted) setState(() => _lookupError = e.toString());
+      if (!mounted || seq != _lookupSeq) return;
+      setState(() => _lookupError = e.toString());
     } finally {
-      if (mounted) setState(() => _detecting = false);
+      if (mounted && seq == _lookupSeq) {
+        setState(() => _detecting = false);
+      }
     }
   }
 
@@ -99,13 +172,15 @@ class _MobileTopUpScreenState extends State<MobileTopUpScreen> {
       showDialCode: true,
     );
     if (picked != null && mounted) {
+      _lookupSeq++;
       setState(() {
         _selectedCountry = picked;
         _detectedOperator = null;
         _detectedPackages = const [];
+        _altOperators = const [];
         _lookupError = null;
       });
-      if (_hasEnoughDigits) {
+      if (_isPhoneReady) {
         await _detectOperator();
       }
     }
@@ -118,8 +193,10 @@ class _MobileTopUpScreenState extends State<MobileTopUpScreen> {
     final accent = isDark ? const Color(0xFFE8C168) : const Color(0xFF0E7A60);
     final claySurface =
         isDark ? const Color(0xFF171C26) : const Color(0xFFFDFEFE);
-    final hasResults =
-        _detectedOperator != null || _lookupError != null || _detecting;
+    final hasResults = _detectedOperator != null ||
+        _altOperators.isNotEmpty ||
+        _lookupError != null ||
+        _detecting;
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.light,
@@ -137,7 +214,7 @@ class _MobileTopUpScreenState extends State<MobileTopUpScreen> {
               ),
             ),
 
-            // 2. Smooth bottom mist (silky frosted fade matching poster base)
+            // 2. Smooth bottom mist
             Positioned(
               left: 0,
               right: 0,
@@ -204,7 +281,7 @@ class _MobileTopUpScreenState extends State<MobileTopUpScreen> {
                     ),
                   ),
 
-                  // Expandable Result Area (only visible once user types a phone number)
+                  // Expandable Result Area
                   if (hasResults)
                     Expanded(
                       child: ListView(
@@ -236,7 +313,7 @@ class _MobileTopUpScreenState extends State<MobileTopUpScreen> {
                                 ],
                               ),
                             ),
-                          if (_lookupError != null)
+                          if (_lookupError != null && !_detecting)
                             SafiClayContainer(
                               radius: 18,
                               padding: const EdgeInsets.all(14),
@@ -257,7 +334,66 @@ class _MobileTopUpScreenState extends State<MobileTopUpScreen> {
                                 ],
                               ),
                             ),
-                          if (_detectedOperator != null) ...[
+                          // Fallback operator selector ONLY when carrier couldn't be auto-identified
+                          if (_altOperators.isNotEmpty &&
+                              _detectedOperator == null &&
+                              !_detecting) ...[
+                            const SizedBox(height: 12),
+                            Text(
+                              '${context.tr('Available operators in')} ${_selectedCountry.name}',
+                              style: TextStyle(
+                                fontSize: 13.5,
+                                fontWeight: FontWeight.w800,
+                                color: c.textPrimary,
+                              ),
+                            ),
+                            const SizedBox(height: 8),
+                            Wrap(
+                              spacing: 8,
+                              runSpacing: 8,
+                              children: _altOperators.map((op) {
+                                return SafiClayContainer(
+                                  radius: 16,
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 12, vertical: 10),
+                                  onTap: () {
+                                    setState(() {
+                                      _detectedOperator = op;
+                                      _detectedPackages = op.packages;
+                                      _lookupError = null;
+                                    });
+                                  },
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      if (op.imageRef != null) ...[
+                                        Image.network(
+                                          op.imageRef!,
+                                          width: 24,
+                                          height: 18,
+                                          fit: BoxFit.contain,
+                                          errorBuilder: (_, __, ___) => Icon(
+                                              Icons.cell_tower_rounded,
+                                              size: 16,
+                                              color: accent),
+                                        ),
+                                        const SizedBox(width: 8),
+                                      ],
+                                      Text(
+                                        op.title,
+                                        style: TextStyle(
+                                          fontSize: 12.5,
+                                          fontWeight: FontWeight.w800,
+                                          color: c.textPrimary,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                );
+                              }).toList(),
+                            ),
+                          ],
+                          if (_detectedOperator != null && !_detecting) ...[
                             SafiClayContainer(
                               radius: 22,
                               padding: const EdgeInsets.all(16),
@@ -607,7 +743,7 @@ class _MobileTopUpScreenState extends State<MobileTopUpScreen> {
                                     width: 42,
                                     height: 42,
                                     decoration: BoxDecoration(
-                                      color: _hasEnoughDigits
+                                      color: _isPhoneReady
                                           ? accent
                                           : accent.withValues(alpha: 0.14),
                                       shape: BoxShape.circle,
@@ -619,7 +755,7 @@ class _MobileTopUpScreenState extends State<MobileTopUpScreen> {
                                               height: 18,
                                               child: CircularProgressIndicator(
                                                 strokeWidth: 2.2,
-                                                color: _hasEnoughDigits
+                                                color: _isPhoneReady
                                                     ? (isDark
                                                         ? Colors.black
                                                         : Colors.white)
@@ -629,7 +765,7 @@ class _MobileTopUpScreenState extends State<MobileTopUpScreen> {
                                           : Icon(
                                               Icons.arrow_forward_rounded,
                                               size: 20,
-                                              color: _hasEnoughDigits
+                                              color: _isPhoneReady
                                                   ? (isDark
                                                       ? Colors.black
                                                       : Colors.white)
