@@ -2237,6 +2237,133 @@ class SupabaseService {
   }
 
   // ---------------------------------------------------------------------------
+  // ENTERPRISE ACCOUNT DELETION (APP STORE GUIDELINE 5.1.1(v))
+  // ---------------------------------------------------------------------------
+  Future<Map<String, dynamic>> getAccountDeletionEligibility() async {
+    final token = client.auth.currentSession?.accessToken;
+    if (token == null || token.isEmpty) {
+      throw const AppException('Not authenticated');
+    }
+    final resp = await http
+        .get(
+          Uri.parse(
+              '${AppConfig.backendApiBaseUrl}/api/account/deletion/eligibility'),
+          headers: {'Authorization': 'Bearer $token'},
+        )
+        .timeout(const Duration(seconds: 12));
+    final body = jsonDecode(resp.body) as Map<String, dynamic>;
+    if (resp.statusCode >= 200 && resp.statusCode < 300) {
+      return Map<String, dynamic>.from(
+          body['eligibility'] as Map? ?? const {});
+    }
+    throw AppException(
+        body['error']?.toString() ?? 'Could not check account eligibility.');
+  }
+
+  Future<Map<String, dynamic>> getAccountDeletionStatus() async {
+    final token = client.auth.currentSession?.accessToken;
+    if (token == null || token.isEmpty) {
+      throw const AppException('Not authenticated');
+    }
+    final resp = await http
+        .get(
+          Uri.parse('${AppConfig.backendApiBaseUrl}/api/account/deletion/status'),
+          headers: {'Authorization': 'Bearer $token'},
+        )
+        .timeout(const Duration(seconds: 12));
+    final body = jsonDecode(resp.body) as Map<String, dynamic>;
+    if (resp.statusCode >= 200 && resp.statusCode < 300) {
+      return body;
+    }
+    throw AppException(
+        body['error']?.toString() ?? 'Could not fetch deletion status.');
+  }
+
+  Future<void> verifyAccountDeletionIdentity({
+    required String method,
+    String? password,
+  }) async {
+    final token = client.auth.currentSession?.accessToken;
+    if (token == null || token.isEmpty) {
+      throw const AppException('Not authenticated');
+    }
+    final resp = await http
+        .post(
+          Uri.parse('${AppConfig.backendApiBaseUrl}/api/account/deletion/verify'),
+          headers: {
+            'Authorization': 'Bearer $token',
+            'Content-Type': 'application/json',
+          },
+          body: jsonEncode({
+            'method': method,
+            if (password != null) 'password': password,
+          }),
+        )
+        .timeout(const Duration(seconds: 12));
+    final body = jsonDecode(resp.body) as Map<String, dynamic>;
+    if (resp.statusCode < 200 || resp.statusCode >= 300) {
+      throw AppException(
+          body['error']?.toString() ?? 'Identity verification failed.');
+    }
+  }
+
+  Future<Map<String, dynamic>> submitAccountDeletionRequest({
+    required String reasonCode,
+    String? reasonNote,
+    required String idempotencyKey,
+    required String verifiedMethod,
+    String? password,
+  }) async {
+    final token = client.auth.currentSession?.accessToken;
+    if (token == null || token.isEmpty) {
+      throw const AppException('Not authenticated');
+    }
+    final resp = await http
+        .post(
+          Uri.parse(
+              '${AppConfig.backendApiBaseUrl}/api/account/deletion/request'),
+          headers: {
+            'Authorization': 'Bearer $token',
+            'Content-Type': 'application/json',
+          },
+          body: jsonEncode({
+            'confirmed': true,
+            'reasonCode': reasonCode,
+            if (reasonNote != null && reasonNote.isNotEmpty)
+              'reasonNote': reasonNote,
+            'idempotencyKey': idempotencyKey,
+            'verifiedMethod': verifiedMethod,
+            if (password != null) 'password': password,
+          }),
+        )
+        .timeout(const Duration(seconds: 25));
+    final body = jsonDecode(resp.body) as Map<String, dynamic>;
+    if (resp.statusCode >= 200 && resp.statusCode < 300) {
+      return body;
+    }
+    throw AppException(
+        body['error']?.toString() ?? 'Could not submit account deletion.');
+  }
+
+  Future<void> cancelAccountDeletionRequest() async {
+    final token = client.auth.currentSession?.accessToken;
+    if (token == null || token.isEmpty) {
+      throw const AppException('Not authenticated');
+    }
+    final resp = await http
+        .post(
+          Uri.parse('${AppConfig.backendApiBaseUrl}/api/account/deletion/cancel'),
+          headers: {'Authorization': 'Bearer $token'},
+        )
+        .timeout(const Duration(seconds: 12));
+    if (resp.statusCode < 200 || resp.statusCode >= 300) {
+      final body = jsonDecode(resp.body) as Map<String, dynamic>;
+      throw AppException(
+          body['error']?.toString() ?? 'Could not cancel deletion request.');
+    }
+  }
+
+  // ---------------------------------------------------------------------------
   // NOTIFICATIONS, SUPPORT TICKETS & REALTIME LIVE CHAT + TELEGRAM ALERT
   // ---------------------------------------------------------------------------
   Future<List<NotificationItemModel>> getNotifications() async {

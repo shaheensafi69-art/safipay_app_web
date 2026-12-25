@@ -9,6 +9,7 @@ import 'package:go_router/go_router.dart';
 import '../../../app/theme/app_theme.dart';
 import '../../../core/api/supabase_service.dart';
 import '../../../core/errors/app_exception.dart';
+import '../../../shared/widgets/safi_otp_input.dart';
 import '../../../shared/widgets/safipay_components.dart';
 import '../../../shared/widgets/safipay_illustrations.dart';
 
@@ -24,12 +25,17 @@ class VerifyPhoneScreen extends StatefulWidget {
 
 class _VerifyPhoneScreenState extends State<VerifyPhoneScreen> {
   final _phoneCtrl = TextEditingController();
-  final _otpCtrl = TextEditingController();
+  final List<TextEditingController> _otpCtrls =
+      List.generate(6, (_) => TextEditingController());
+  final List<FocusNode> _otpNodes = List.generate(6, (_) => FocusNode());
   bool _codeSent = false;
   int _resendSeconds = 0;
   Timer? _timer;
   bool _isLoading = false;
   String? _error;
+  SafiOtpStatus _otpStatus = SafiOtpStatus.neutral;
+
+  String get _otpCode => _otpCtrls.map((c) => c.text.trim()).join();
 
   @override
   void initState() {
@@ -75,8 +81,11 @@ class _VerifyPhoneScreenState extends State<VerifyPhoneScreen> {
   }
 
   Future<void> _confirmPhone() async {
-    if (_otpCtrl.text.trim().length < 6) {
-      setState(() => _error = 'Enter the 6-digit SMS code.');
+    if (_otpCode.length < 6) {
+      setState(() {
+        _otpStatus = SafiOtpStatus.invalid;
+        _error = 'Enter the 6-digit SMS code.';
+      });
       return;
     }
 
@@ -93,9 +102,15 @@ class _VerifyPhoneScreenState extends State<VerifyPhoneScreen> {
         });
       }
       if (!mounted) return;
+      setState(() => _otpStatus = SafiOtpStatus.valid);
+      await Future.delayed(const Duration(milliseconds: 400));
+      if (!mounted) return;
       context.go('/security/create-pin');
     } catch (e) {
-      setState(() => _error = AppException.readable(e));
+      setState(() {
+        _otpStatus = SafiOtpStatus.invalid;
+        _error = AppException.readable(e);
+      });
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }
@@ -105,7 +120,12 @@ class _VerifyPhoneScreenState extends State<VerifyPhoneScreen> {
   void dispose() {
     _timer?.cancel();
     _phoneCtrl.dispose();
-    _otpCtrl.dispose();
+    for (final c in _otpCtrls) {
+      c.dispose();
+    }
+    for (final n in _otpNodes) {
+      n.dispose();
+    }
     super.dispose();
   }
 
@@ -184,15 +204,31 @@ class _VerifyPhoneScreenState extends State<VerifyPhoneScreen> {
                 const SizedBox(height: 16),
 
                 if (_codeSent) ...[
-                  TextField(
-                    controller: _otpCtrl,
-                    keyboardType: TextInputType.number,
-                    maxLength: 6,
-                    decoration: InputDecoration(
-                      labelText: AppLocalizations.tr('6-Digit SMS OTP'),
-                      counterText: '',
-                      prefixIcon: Icon(Icons.sms_outlined, size: 20),
+                  Text(
+                    AppLocalizations.tr('6-Digit SMS OTP'),
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.textSecondary,
                     ),
+                  ),
+                  const SizedBox(height: 10),
+                  SafiOtpCodeInput(
+                    controllers: _otpCtrls,
+                    focusNodes: _otpNodes,
+                    status: _otpStatus,
+                    enabled: !_isLoading,
+                    onChanged: (_) {
+                      if (_otpStatus != SafiOtpStatus.neutral || _error != null) {
+                        setState(() {
+                          _otpStatus = SafiOtpStatus.neutral;
+                          _error = null;
+                        });
+                      }
+                    },
+                    onCompleted: (_) {
+                      if (!_isLoading) _confirmPhone();
+                    },
                   ),
                   const SizedBox(height: 16),
                 ],

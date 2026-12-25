@@ -15,6 +15,7 @@ import '../../../core/errors/app_exception.dart';
 import '../../../core/security/app_security.dart';
 import '../../../shared/services/app_providers.dart';
 import '../../../shared/widgets/desktop_auth_shell.dart';
+import '../../../shared/widgets/safi_otp_input.dart';
 import '../../../shared/widgets/safipay_components.dart';
 import '../../../shared/widgets/safipay_illustrations.dart';
 
@@ -44,6 +45,7 @@ class _VerifyEmailScreenState extends ConsumerState<VerifyEmailScreen> {
   bool _verifying = false;
   bool _checkingApps = false;
   String? _error;
+  SafiOtpStatus _otpStatus = SafiOtpStatus.neutral;
 
   static final List<_EmailClientOption> _knownEmailApps = [
     _EmailClientOption(
@@ -166,6 +168,9 @@ class _VerifyEmailScreenState extends ConsumerState<VerifyEmailScreen> {
       }
 
       if (!mounted) return;
+      setState(() => _otpStatus = SafiOtpStatus.valid);
+      await Future.delayed(const Duration(milliseconds: 420));
+      if (!mounted) return;
       refreshAllFinancialData(ref);
       final hasPin = await AppSecurity.isPinSet();
       if (!mounted) return;
@@ -176,7 +181,10 @@ class _VerifyEmailScreenState extends ConsumerState<VerifyEmailScreen> {
         context.go('/security/create-pin');
       }
     } catch (e) {
-      setState(() => _error = AppException.readable(e));
+      setState(() {
+        _otpStatus = SafiOtpStatus.invalid;
+        _error = AppException.readable(e);
+      });
     } finally {
       if (mounted) setState(() => _verifying = false);
     }
@@ -492,39 +500,22 @@ class _VerifyEmailScreenState extends ConsumerState<VerifyEmailScreen> {
                 ),
               ),
               const SizedBox(height: 10),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: List.generate(6, (i) {
-                  return Flexible(
-                      child: Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 1),
-                          child: SizedBox(
-                            width: 44,
-                            height: 54,
-                            child: TextField(
-                              controller: _otpCtrls[i],
-                              focusNode: _otpNodes[i],
-                              textAlign: TextAlign.center,
-                              maxLength: 1,
-                              keyboardType: TextInputType.number,
-                              style: const TextStyle(
-                                fontSize: 19,
-                                fontWeight: FontWeight.w800,
-                              ),
-                              decoration: const InputDecoration(
-                                counterText: '',
-                                contentPadding: EdgeInsets.zero,
-                              ),
-                              onChanged: (v) {
-                                if (v.isNotEmpty && i < 5) {
-                                  _otpNodes[i + 1].requestFocus();
-                                } else if (v.isEmpty && i > 0) {
-                                  _otpNodes[i - 1].requestFocus();
-                                }
-                              },
-                            ),
-                          )));
-                }),
+              SafiOtpCodeInput(
+                controllers: _otpCtrls,
+                focusNodes: _otpNodes,
+                status: _otpStatus,
+                enabled: !_verifying,
+                onChanged: (_) {
+                  if (_otpStatus != SafiOtpStatus.neutral || _error != null) {
+                    setState(() {
+                      _otpStatus = SafiOtpStatus.neutral;
+                      _error = null;
+                    });
+                  }
+                },
+                onCompleted: (_) {
+                  if (!_verifying) _verify6DigitCode();
+                },
               ),
             ],
           ),

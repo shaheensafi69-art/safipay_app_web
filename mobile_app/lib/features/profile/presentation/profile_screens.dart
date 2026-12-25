@@ -27,6 +27,7 @@ import '../../../shared/models/models.dart';
 import '../../../shared/services/app_providers.dart';
 import '../../../shared/widgets/country_picker.dart';
 import '../../../shared/widgets/desktop_app_shell.dart';
+import '../../../shared/widgets/safi_otp_input.dart';
 import '../../../shared/widgets/safipay_components.dart';
 import '../../../shared/widgets/safipay_illustrations.dart';
 
@@ -1651,6 +1652,8 @@ class _SecurityCenterScreenState extends ConsumerState<SecurityCenterScreen> {
   bool _twoFactor = false;
   bool _requireTransferPin = true;
   bool _pinSet = false;
+  bool _privacyShield = true;
+  int _autoLockMinutes = 2;
   bool _loading = true;
 
   @override
@@ -1670,12 +1673,16 @@ class _SecurityCenterScreenState extends ConsumerState<SecurityCenterScreen> {
     }
     final bio = await AppSecurity.isBiometricsEnabled();
     final hasPin = await AppSecurity.isPinSet();
+    final autoLock = await AppSecurity.getAutoLockMinutes();
+    final shield = await AppSecurity.isPrivacyShieldEnabled();
     final secRow = await SupabaseService().getUserSecuritySettings();
     final p = ref.read(userProfileProvider).valueOrNull;
     if (mounted) {
       setState(() {
         _bioEnabled = bio;
         _pinSet = hasPin;
+        _autoLockMinutes = autoLock;
+        _privacyShield = shield;
         _twoFactor = p?.twoFactorEnabled ?? false;
         _requireTransferPin = secRow?['require_pin_for_transfers'] != false;
         _loading = false;
@@ -1895,6 +1902,52 @@ class _SecurityCenterScreenState extends ConsumerState<SecurityCenterScreen> {
                         if (mounted) setState(() => _twoFactor = v);
                       },
                     ),
+                    const Divider(height: 1),
+                    SwitchListTile(
+                      secondary: Icon(Icons.visibility_off_outlined,
+                          color: AppColors.primary),
+                      title: Text(AppLocalizations.tr('App-Switcher Privacy Shield'),
+                          style: TextStyle(
+                              fontWeight: FontWeight.w700, fontSize: 14)),
+                      subtitle: Text(
+                          AppLocalizations.tr('Hide balances & cards when switching apps'),
+                          style: TextStyle(fontSize: 12)),
+                      activeThumbColor: AppColors.primary,
+                      value: _privacyShield,
+                      onChanged: (v) async {
+                        await AppSecurity.setPrivacyShieldEnabled(v);
+                        if (mounted) setState(() => _privacyShield = v);
+                      },
+                    ),
+                    const Divider(height: 1),
+                    ListTile(
+                      leading: Icon(Icons.timer_outlined,
+                          color: AppColors.primary),
+                      title: Text(AppLocalizations.tr('Auto-Lock Timeout'),
+                          style: TextStyle(
+                              fontWeight: FontWeight.w700, fontSize: 14)),
+                      subtitle: Text(
+                          AppLocalizations.tr('Lock session after background or inactivity'),
+                          style: TextStyle(fontSize: 12)),
+                      trailing: DropdownButton<int>(
+                        value: _autoLockMinutes,
+                        underline: const SizedBox.shrink(),
+                        items: const [1, 2, 5, 15]
+                            .map((m) => DropdownMenuItem<int>(
+                                  value: m,
+                                  child: Text('$m min',
+                                      style: const TextStyle(
+                                          fontWeight: FontWeight.w700,
+                                          fontSize: 13)),
+                                ))
+                            .toList(),
+                        onChanged: (v) async {
+                          if (v == null) return;
+                          await AppSecurity.setAutoLockMinutes(v);
+                          if (mounted) setState(() => _autoLockMinutes = v);
+                        },
+                      ),
+                    ),
                   ],
                 ),
               ),
@@ -2024,6 +2077,55 @@ class _SecurityCenterScreenState extends ConsumerState<SecurityCenterScreen> {
                       ],
                     ],
                   ),
+                ),
+              ),
+              const SizedBox(height: 18),
+
+              SafiClayContainer(
+                radius: 22,
+                color: AppColors.errorSoft,
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                onTap: () => context.push('/profile/delete-account'),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 40,
+                      height: 40,
+                      decoration: BoxDecoration(
+                        color: AppColors.error.withValues(alpha: 0.14),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Icon(Icons.delete_forever_rounded, color: AppColors.error),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            AppLocalizations.tr('Delete Account'),
+                            style: TextStyle(
+                              fontWeight: FontWeight.w800,
+                              fontSize: 14.5,
+                              color: AppColors.error,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            AppLocalizations.tr(
+                              'Permanently close your SafiPay account and request deletion of your personal information.',
+                            ),
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: AppColors.textSecondary,
+                              height: 1.35,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Icon(Icons.chevron_right_rounded, color: AppColors.error),
+                  ],
                 ),
               ),
               const SizedBox(height: 18),
@@ -3056,6 +3158,54 @@ class _PrivacySettingsScreenState extends ConsumerState<PrivacySettingsScreen> {
                       ],
                     ),
                   ),
+                  const SizedBox(height: 18),
+                  SafiClayContainer(
+                    radius: 24,
+                    color: AppColors.errorSoft,
+                    padding: const EdgeInsets.all(18),
+                    onTap: () => context.push('/profile/delete-account'),
+                    child: Row(
+                      children: [
+                        Container(
+                          width: 42,
+                          height: 42,
+                          decoration: BoxDecoration(
+                            color: AppColors.error.withValues(alpha: 0.14),
+                            borderRadius: BorderRadius.circular(13),
+                          ),
+                          child: Icon(Icons.delete_forever_rounded, color: AppColors.error),
+                        ),
+                        const SizedBox(width: 14),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                AppLocalizations.tr('Delete Account'),
+                                style: TextStyle(
+                                  fontWeight: FontWeight.w800,
+                                  fontSize: 15,
+                                  color: AppColors.error,
+                                ),
+                              ),
+                              const SizedBox(height: 3),
+                              Text(
+                                AppLocalizations.tr(
+                                  'Permanently close your SafiPay account and request deletion of your personal information.',
+                                ),
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: AppColors.textSecondary,
+                                  height: 1.35,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        Icon(Icons.chevron_right_rounded, color: AppColors.error),
+                      ],
+                    ),
+                  ),
                 ],
               ),
       ),
@@ -3345,7 +3495,9 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
   final _currentPassCtrl = TextEditingController();
   final _newPassCtrl = TextEditingController();
   final _confirmPassCtrl = TextEditingController();
-  final _reauthCodeCtrl = TextEditingController();
+  final List<TextEditingController> _reauthOtpCtrls =
+      List.generate(6, (_) => TextEditingController());
+  final List<FocusNode> _reauthOtpNodes = List.generate(6, (_) => FocusNode());
 
   bool _reauthSent = false;
   bool _loading = false;
@@ -3353,6 +3505,10 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
   bool _obscureNew = true;
   bool _obscureConfirm = true;
   String? _error;
+  SafiOtpStatus _reauthOtpStatus = SafiOtpStatus.neutral;
+
+  String get _reauthCode =>
+      _reauthOtpCtrls.map((c) => c.text.trim()).join();
 
   int get _strengthScore {
     final p = _newPassCtrl.text;
@@ -3416,7 +3572,7 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
         );
       }
 
-      final nonce = _reauthCodeCtrl.text.trim();
+      final nonce = _reauthCode;
       await client.auth.updateUser(
         UserAttributes(
           password: _newPassCtrl.text,
@@ -3425,6 +3581,9 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
       );
 
       if (!mounted) return;
+      if (nonce.isNotEmpty) {
+        setState(() => _reauthOtpStatus = SafiOtpStatus.valid);
+      }
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(AppLocalizations.tr('Password updated successfully!')),
@@ -3433,7 +3592,12 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
       );
       context.pop();
     } catch (e) {
-      setState(() => _error = AppException.readable(e));
+      setState(() {
+        if (_reauthCode.isNotEmpty) {
+          _reauthOtpStatus = SafiOtpStatus.invalid;
+        }
+        _error = AppException.readable(e);
+      });
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -3444,7 +3608,12 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
     _currentPassCtrl.dispose();
     _newPassCtrl.dispose();
     _confirmPassCtrl.dispose();
-    _reauthCodeCtrl.dispose();
+    for (final c in _reauthOtpCtrls) {
+      c.dispose();
+    }
+    for (final n in _reauthOtpNodes) {
+      n.dispose();
+    }
     super.dispose();
   }
 
@@ -3617,30 +3786,38 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                       ),
                       const SizedBox(height: 16),
                       Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          Expanded(
-                            child: TextField(
-                              controller: _reauthCodeCtrl,
-                              keyboardType: TextInputType.number,
-                              maxLength: 6,
-                              decoration: InputDecoration(
-                                labelText: AppLocalizations.tr(
-                                    '6-Digit Reauth Code (if required)'),
-                                counterText: '',
-                              ),
+                          Text(
+                            AppLocalizations.tr('6-Digit Reauth Code (if required)'),
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.textSecondary,
                             ),
                           ),
-                          const SizedBox(width: 10),
-                          SizedBox(
-                            width: 112,
-                            height: 52,
-                            child: OutlinedButton(
-                              onPressed: _loading ? null : _sendReauthCode,
-                              child: Text(AppLocalizations.tr(
-                                  _reauthSent ? 'Resend' : 'Send Code')),
-                            ),
+                          TextButton(
+                            onPressed: _loading ? null : _sendReauthCode,
+                            child: Text(AppLocalizations.tr(
+                                _reauthSent ? 'Resend Code' : 'Send Code')),
                           ),
                         ],
+                      ),
+                      const SizedBox(height: 8),
+                      SafiOtpCodeInput(
+                        controllers: _reauthOtpCtrls,
+                        focusNodes: _reauthOtpNodes,
+                        status: _reauthOtpStatus,
+                        enabled: !_loading,
+                        onChanged: (_) {
+                          if (_reauthOtpStatus != SafiOtpStatus.neutral ||
+                              _error != null) {
+                            setState(() {
+                              _reauthOtpStatus = SafiOtpStatus.neutral;
+                              _error = null;
+                            });
+                          }
+                        },
                       ),
                     ],
                   ),
@@ -4295,10 +4472,15 @@ class ChangeEmailScreen extends ConsumerStatefulWidget {
 
 class _ChangeEmailScreenState extends ConsumerState<ChangeEmailScreen> {
   final _newEmailCtrl = TextEditingController();
-  final _otpCtrl = TextEditingController();
+  final List<TextEditingController> _otpCtrls =
+      List.generate(6, (_) => TextEditingController());
+  final List<FocusNode> _otpNodes = List.generate(6, (_) => FocusNode());
   bool _codeSent = false;
   bool _loading = false;
   String? _error;
+  SafiOtpStatus _otpStatus = SafiOtpStatus.neutral;
+
+  String get _otpCode => _otpCtrls.map((c) => c.text.trim()).join();
 
   Future<void> _requestEmailChange() async {
     final err = AppValidators.email(_newEmailCtrl.text);
@@ -4325,9 +4507,11 @@ class _ChangeEmailScreenState extends ConsumerState<ChangeEmailScreen> {
   }
 
   Future<void> _verifyNewEmailCode() async {
-    if (_otpCtrl.text.trim().length != 6) {
-      setState(() => _error =
-          'Enter the 6-digit verification code sent to your new email.');
+    if (_otpCode.length != 6) {
+      setState(() {
+        _otpStatus = SafiOtpStatus.invalid;
+        _error = 'Enter the 6-digit verification code sent to your new email.';
+      });
       return;
     }
 
@@ -4340,13 +4524,16 @@ class _ChangeEmailScreenState extends ConsumerState<ChangeEmailScreen> {
       final newEmail = _newEmailCtrl.text.trim();
       await SupabaseService().client.auth.verifyOTP(
             email: newEmail,
-            token: _otpCtrl.text.trim(),
+            token: _otpCode,
             type: OtpType.emailChange,
           );
       await SupabaseService().updateProfile({'email': newEmail});
       await SupabaseService().recordSecurityEvent(eventType: 'EMAIL_CHANGED');
       ref.invalidate(userProfileProvider);
 
+      if (!mounted) return;
+      setState(() => _otpStatus = SafiOtpStatus.valid);
+      await Future.delayed(const Duration(milliseconds: 420));
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -4356,7 +4543,10 @@ class _ChangeEmailScreenState extends ConsumerState<ChangeEmailScreen> {
       );
       context.pop();
     } catch (e) {
-      setState(() => _error = AppException.readable(e));
+      setState(() {
+        _otpStatus = SafiOtpStatus.invalid;
+        _error = AppException.readable(e);
+      });
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -4365,7 +4555,12 @@ class _ChangeEmailScreenState extends ConsumerState<ChangeEmailScreen> {
   @override
   void dispose() {
     _newEmailCtrl.dispose();
-    _otpCtrl.dispose();
+    for (final c in _otpCtrls) {
+      c.dispose();
+    }
+    for (final n in _otpNodes) {
+      n.dispose();
+    }
     super.dispose();
   }
 
@@ -4530,39 +4725,24 @@ class _ChangeEmailScreenState extends ConsumerState<ChangeEmailScreen> {
                           letterSpacing: 0.7,
                         ),
                       ),
-                      const SizedBox(height: 8),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 14,
-                          vertical: 4,
-                        ),
-                        decoration: BoxDecoration(
-                          color: AppColors.secondarySurface,
-                          borderRadius: BorderRadius.circular(16),
-                          border: Border.all(
-                            color: AppColors.primary.withValues(alpha: 0.4),
-                          ),
-                        ),
-                        child: TextField(
-                          controller: _otpCtrl,
-                          keyboardType: TextInputType.number,
-                          maxLength: 6,
-                          style: const TextStyle(
-                            fontSize: 20,
-                            fontWeight: FontWeight.w800,
-                            letterSpacing: 6,
-                            fontFeatures: [FontFeature.tabularFigures()],
-                          ),
-                          decoration: const InputDecoration(
-                            hintText: '000000',
-                            counterText: '',
-                            prefixIcon: Icon(Icons.pin_outlined, size: 20),
-                            border: InputBorder.none,
-                            enabledBorder: InputBorder.none,
-                            focusedBorder: InputBorder.none,
-                            filled: false,
-                          ),
-                        ),
+                      const SizedBox(height: 10),
+                      SafiOtpCodeInput(
+                        controllers: _otpCtrls,
+                        focusNodes: _otpNodes,
+                        status: _otpStatus,
+                        enabled: !_loading,
+                        onChanged: (_) {
+                          if (_otpStatus != SafiOtpStatus.neutral ||
+                              _error != null) {
+                            setState(() {
+                              _otpStatus = SafiOtpStatus.neutral;
+                              _error = null;
+                            });
+                          }
+                        },
+                        onCompleted: (_) {
+                          if (!_loading) _verifyNewEmailCode();
+                        },
                       ),
                       const SizedBox(height: 10),
                       Row(
@@ -4573,7 +4753,10 @@ class _ChangeEmailScreenState extends ConsumerState<ChangeEmailScreen> {
                                 ? null
                                 : () => setState(() {
                                       _codeSent = false;
-                                      _otpCtrl.clear();
+                                      _otpStatus = SafiOtpStatus.neutral;
+                                      for (final c in _otpCtrls) {
+                                        c.clear();
+                                      }
                                     }),
                             child: Text(AppLocalizations.tr('Change Email')),
                           ),

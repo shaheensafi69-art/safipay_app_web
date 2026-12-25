@@ -55,6 +55,7 @@ import '../../features/transactions/presentation/transactions_screen.dart';
 import '../../features/notifications/presentation/notifications_screen.dart';
 import '../../features/account_notices/account_notices.dart';
 import '../../features/profile/presentation/profile_screens.dart';
+import '../../features/profile/presentation/account_deletion_screen.dart';
 import '../../shared/widgets/desktop_app_shell.dart';
 import '../../shared/widgets/kyc_access_gate.dart';
 import '../../shared/widgets/app_back_navigation_scope.dart';
@@ -622,6 +623,10 @@ class AppRouter {
               GoRoute(
                 path: '/profile/legal',
                 builder: (_, __) => const LegalCenterScreen(),
+              ),
+              GoRoute(
+                path: '/profile/delete-account',
+                builder: (_, __) => const AccountDeletionScreen(),
               ),
 
               // Support & Live Chat

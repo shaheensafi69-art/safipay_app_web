@@ -36,19 +36,34 @@ class _SafiPayAppState extends ConsumerState<SafiPayApp>
       SafiBackButtonDispatcher(AppRouter.router, _messengerKey);
   Timer? _idleTimer;
   DateTime _lastActivity = DateTime.now();
-  static const _idleLimit = Duration(minutes: 5);
+  DateTime? _backgroundedAt;
+  bool _privacyShieldActive = false;
+  bool _privacyShieldEnabled = true;
+  Duration _autoLockDuration = const Duration(minutes: 2);
 
   @override
   void initState() {
     super.initState();
     // Ensure nested shell navigator keys are registered before first Back press.
     AppRouter.nestedNavigatorKeys;
+    WidgetsBinding.instance.addObserver(this);
+    _loadSecurityPreferences();
+    _idleTimer =
+        Timer.periodic(const Duration(seconds: 15), (_) => _checkIdle());
     if (kIsWeb) {
-      WidgetsBinding.instance.addObserver(this);
-      _idleTimer =
-          Timer.periodic(const Duration(seconds: 15), (_) => _checkIdle());
       PushNotificationService.instance.foregroundMessages
           .addListener(_onForegroundPush);
+    }
+  }
+
+  Future<void> _loadSecurityPreferences() async {
+    final mins = await AppSecurity.getAutoLockMinutes();
+    final shield = await AppSecurity.isPrivacyShieldEnabled();
+    if (mounted) {
+      setState(() {
+        _autoLockDuration = Duration(minutes: mins);
+        _privacyShieldEnabled = shield;
+      });
     }
   }
 
@@ -82,7 +97,7 @@ class _SafiPayAppState extends ConsumerState<SafiPayApp>
 
   void _activity() {
     if (AppSecurity.isSessionUnlocked &&
-        DateTime.now().difference(_lastActivity) >= _idleLimit) {
+        DateTime.now().difference(_lastActivity) >= _autoLockDuration) {
       _checkIdle();
     }
     _lastActivity = DateTime.now();
@@ -93,7 +108,7 @@ class _SafiPayAppState extends ConsumerState<SafiPayApp>
       _lastActivity = DateTime.now();
       return;
     }
-    if (DateTime.now().difference(_lastActivity) >= _idleLimit) {
+    if (DateTime.now().difference(_lastActivity) >= _autoLockDuration) {
       AppSecurity.lockSession();
       AppRouter.router.go('/auth/login?unlock=true');
     }
@@ -101,17 +116,43 @@ class _SafiPayAppState extends ConsumerState<SafiPayApp>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (kIsWeb && state == AppLifecycleState.resumed) _checkIdle();
+    if (state == AppLifecycleState.inactive ||
+        state == AppLifecycleState.paused ||
+        state == AppLifecycleState.hidden) {
+      _backgroundedAt ??= DateTime.now();
+      if (_privacyShieldEnabled &&
+          AppSecurity.isSessionUnlocked &&
+          !_privacyShieldActive &&
+          mounted) {
+        setState(() => _privacyShieldActive = true);
+      }
+    } else if (state == AppLifecycleState.resumed) {
+      unawaited(_loadSecurityPreferences());
+      if (_privacyShieldActive && mounted) {
+        setState(() => _privacyShieldActive = false);
+      }
+      final bgAt = _backgroundedAt;
+      _backgroundedAt = null;
+      if (bgAt != null &&
+          AppSecurity.isSessionUnlocked &&
+          SupabaseService().isAuthenticated &&
+          DateTime.now().difference(bgAt) >= _autoLockDuration) {
+        AppSecurity.lockSession();
+        AppRouter.router.go('/auth/login?unlock=true');
+        return;
+      }
+      _checkIdle();
+    }
   }
 
   @override
   void dispose() {
     _idleTimer?.cancel();
     _backDispatcher.dispose();
+    WidgetsBinding.instance.removeObserver(this);
     if (kIsWeb) {
       PushNotificationService.instance.foregroundMessages
           .removeListener(_onForegroundPush);
-      WidgetsBinding.instance.removeObserver(this);
     }
     super.dispose();
   }
@@ -151,11 +192,51 @@ class _SafiPayAppState extends ConsumerState<SafiPayApp>
         GlobalCupertinoLocalizations.delegate,
       ],
       builder: (_, child) {
-        final content = Directionality(
+        final base = Directionality(
           textDirection: AppLocalizations.textDirection,
           child: AccountNoticeShell(child: child ?? const SizedBox.shrink()),
         );
-        if (!kIsWeb) return content;
+        final content = Stack(
+          children: [
+            base,
+            if (_privacyShieldActive)
+              Positioned.fill(
+                child: ColoredBox(
+                  color: AppColors.background,
+                  child: Center(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Container(
+                          width: 72,
+                          height: 72,
+                          decoration: BoxDecoration(
+                            gradient: AppColors.primaryGradient,
+                            borderRadius: BorderRadius.circular(22),
+                          ),
+                          child: Icon(
+                            Icons.shield_rounded,
+                            color: AppColors.onPrimary,
+                            size: 36,
+                          ),
+                        ),
+                        const SizedBox(height: 14),
+                        Text(
+                          'SafiPay',
+                          style: TextStyle(
+                            fontSize: 20,
+                            fontWeight: FontWeight.w800,
+                            color: AppColors.textPrimary,
+                            decoration: TextDecoration.none,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        );
         return Listener(
           onPointerDown: (_) => _activity(),
           onPointerHover: (_) => _activity(),

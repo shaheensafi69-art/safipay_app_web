@@ -15,6 +15,7 @@ import '../../../core/security/app_security.dart';
 import '../../../core/validators/app_validators.dart';
 import '../../../shared/services/app_providers.dart';
 import '../../../shared/widgets/desktop_auth_shell.dart';
+import '../../../shared/widgets/safi_otp_input.dart';
 import '../../../shared/widgets/safipay_components.dart';
 import '../../../shared/widgets/safipay_illustrations.dart';
 
@@ -41,6 +42,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
   Timer? _timer;
   bool _isLoading = false;
   String? _error;
+  SafiOtpStatus _otpStatus = SafiOtpStatus.neutral;
 
   String get _code => _otpCtrls.map((c) => c.text.trim()).join();
 
@@ -111,6 +113,9 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
         token: _code,
         type: OtpType.recovery,
       );
+      if (mounted) {
+        setState(() => _otpStatus = SafiOtpStatus.valid);
+      }
 
       // 2. Update the user's password
       await client.auth.updateUser(UserAttributes(password: _newPassCtrl.text));
@@ -142,6 +147,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
     } catch (e) {
       setState(() {
         _isLoading = false;
+        _otpStatus = SafiOtpStatus.invalid;
         _error = AppException.readable(e);
       });
     }
@@ -299,36 +305,19 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
                         ),
                       ),
                       const SizedBox(height: 10),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: List.generate(6, (i) {
-                          return SizedBox(
-                            width: 44,
-                            height: 54,
-                            child: TextField(
-                              controller: _otpCtrls[i],
-                              focusNode: _otpNodes[i],
-                              textAlign: TextAlign.center,
-                              maxLength: 1,
-                              keyboardType: TextInputType.number,
-                              style: const TextStyle(
-                                fontSize: 19,
-                                fontWeight: FontWeight.w800,
-                              ),
-                              decoration: const InputDecoration(
-                                counterText: '',
-                                contentPadding: EdgeInsets.zero,
-                              ),
-                              onChanged: (v) {
-                                if (v.isNotEmpty && i < 5) {
-                                  _otpNodes[i + 1].requestFocus();
-                                } else if (v.isEmpty && i > 0) {
-                                  _otpNodes[i - 1].requestFocus();
-                                }
-                              },
-                            ),
-                          );
-                        }),
+                      SafiOtpCodeInput(
+                        controllers: _otpCtrls,
+                        focusNodes: _otpNodes,
+                        status: _otpStatus,
+                        enabled: !_isLoading,
+                        onChanged: (_) {
+                          if (_otpStatus != SafiOtpStatus.neutral || _error != null) {
+                            setState(() {
+                              _otpStatus = SafiOtpStatus.neutral;
+                              _error = null;
+                            });
+                          }
+                        },
                       ),
                       const SizedBox(height: 18),
                       TextField(

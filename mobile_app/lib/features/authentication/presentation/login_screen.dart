@@ -20,6 +20,7 @@ import '../../../core/security/web_passkey_service.dart';
 import '../../../core/validators/app_validators.dart';
 import '../../../shared/services/app_providers.dart';
 import '../../../shared/widgets/desktop_auth_shell.dart';
+import '../../../shared/widgets/safi_otp_input.dart';
 import '../../../shared/widgets/safipay_components.dart';
 import '../../../shared/widgets/safipay_illustrations.dart';
 
@@ -57,6 +58,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   bool _showPinUnlock = false;
   String _pin = '';
   String? _error;
+  SafiOtpStatus _otpStatus = SafiOtpStatus.neutral;
 
   String get _otpCode => _otpCtrls.map((c) => c.text.trim()).join();
 
@@ -157,6 +159,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       final hasPin = await AppSecurity.isPinSet();
 
       if (!mounted) return;
+      setState(() => _otpStatus = SafiOtpStatus.valid);
+      await Future.delayed(const Duration(milliseconds: 420));
+      if (!mounted) return;
       refreshAllFinancialData(ref);
       if (hasPin) {
         setState(() {
@@ -170,7 +175,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         context.go('/security/create-pin');
       }
     } catch (e) {
-      setState(() => _error = AppException.readable(e));
+      setState(() {
+        _otpStatus = SafiOtpStatus.invalid;
+        _error = AppException.readable(e);
+      });
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }
@@ -228,6 +236,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       final hasPin = await AppSecurity.isPinSet();
 
       if (!mounted) return;
+      setState(() => _otpStatus = SafiOtpStatus.valid);
+      await Future.delayed(const Duration(milliseconds: 420));
+      if (!mounted) return;
       refreshAllFinancialData(ref);
       if (hasPin) {
         setState(() {
@@ -241,7 +252,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         context.go('/security/create-pin');
       }
     } catch (e) {
-      setState(() => _error = AppException.readable(e));
+      setState(() {
+        _otpStatus = SafiOtpStatus.invalid;
+        _error = AppException.readable(e);
+      });
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }
@@ -260,8 +274,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   }
 
   Future<void> _verifyPin() async {
-    final ok = await AppSecurity.verifyPin(_pin);
-    if (ok && mounted) {
+    final res = await AppSecurity.verifyPinDetailed(_pin);
+    if (res.ok && mounted) {
       AppSecurity.markSessionUnlocked();
       unawaited(PushNotificationService.instance.ensureRegistered(forceRefresh: true));
       unawaited(SupabaseService()
@@ -270,9 +284,21 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       final target = SafiDeepLink.sanitizeInternalRedirect(widget.redirectTo) ??
           AppSecurity.consumePendingDeepLink();
       context.go(target ?? '/home');
-    } else {
+    } else if (mounted) {
+      String msg;
+      if (res.lockedFor != null) {
+        final secs = res.lockedFor!.inSeconds;
+        msg = secs >= 60
+            ? 'Too many failed PIN attempts. Locked for ${(secs / 60).ceil()}m.'
+            : 'Too many failed PIN attempts. Try again in ${secs}s.';
+      } else if (res.attemptsRemaining > 0) {
+        msg =
+            'Incorrect PIN. ${res.attemptsRemaining} attempt${res.attemptsRemaining == 1 ? '' : 's'} remaining before lockout.';
+      } else {
+        msg = 'Incorrect PIN. Please try again.';
+      }
       setState(() {
-        _error = 'Incorrect PIN. Please try again.';
+        _error = msg;
         _pin = '';
       });
     }
@@ -620,36 +646,22 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       ),
                     ),
                     const SizedBox(height: 10),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: List.generate(6, (i) {
-                        return SizedBox(
-                          width: 42,
-                          height: 52,
-                          child: TextField(
-                            controller: _otpCtrls[i],
-                            focusNode: _otpNodes[i],
-                            textAlign: TextAlign.center,
-                            maxLength: 1,
-                            keyboardType: TextInputType.number,
-                            style: const TextStyle(
-                              fontSize: 19,
-                              fontWeight: FontWeight.w800,
-                            ),
-                            decoration: const InputDecoration(
-                              counterText: '',
-                              contentPadding: EdgeInsets.zero,
-                            ),
-                            onChanged: (v) {
-                              if (v.isNotEmpty && i < 5) {
-                                _otpNodes[i + 1].requestFocus();
-                              } else if (v.isEmpty && i > 0) {
-                                _otpNodes[i - 1].requestFocus();
-                              }
-                            },
-                          ),
-                        );
-                      }),
+                    SafiOtpCodeInput(
+                      controllers: _otpCtrls,
+                      focusNodes: _otpNodes,
+                      status: _otpStatus,
+                      enabled: !_isLoading,
+                      onChanged: (_) {
+                        if (_otpStatus != SafiOtpStatus.neutral || _error != null) {
+                          setState(() {
+                            _otpStatus = SafiOtpStatus.neutral;
+                            _error = null;
+                          });
+                        }
+                      },
+                      onCompleted: (_) {
+                        if (!_isLoading) _verifyEmailOtp();
+                      },
                     ),
                     const SizedBox(height: 10),
                     TextButton(
