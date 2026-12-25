@@ -626,11 +626,8 @@ class AppLocalizations {
 
     // Home Dashboard
     'USD Wallet Balance': SafiLang(fa: 'موجودی کیف پول دالری', ps: 'د ډالر بټوې بیلانس'),
-    'Crypto Vault (Tatum)': SafiLang(fa: 'خزانه رمزارز', ps: 'د کریپټو خزانه'),
-    'USD': SafiLang(fa: 'دالر', ps: 'ډالر'),
-    'Crypto': SafiLang(fa: 'رمزارز', ps: 'کریپټو'),
     'Crypto Vault': SafiLang(fa: 'خزانه رمزارز', ps: 'د کریپټو خزانه'),
-    'Dedicated Tatum Vault': SafiLang(fa: 'خزانه اختصاصی تیتوم', ps: 'د تیتوم ځانګړې خزانه'),
+    'Dedicated Crypto Vault': SafiLang(fa: 'خزانه اختصاصی رمزارز', ps: 'ځانګړې کریپټو خزانه'),
     'USDT (TRON)': SafiLang(fa: 'تتر (ترون)', ps: 'ټیتر (ټرون)'),
     'USDC (Polygon)': SafiLang(fa: 'یواس‌دی‌سی (پولیگان)', ps: 'یو ایس ډي سي (پولیګان)'),
     'Send': SafiLang(fa: 'ارسال', ps: 'استول'),

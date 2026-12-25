@@ -30,6 +30,7 @@ class _KycDocumentSelectionScreenState
   late final TextEditingController _docNumberCtrl;
   late final TextEditingController _issueDateCtrl;
   late final TextEditingController _expiryDateCtrl;
+  bool _idHasNoExpiry = false;
   String? _error;
 
   @override
@@ -58,6 +59,8 @@ class _KycDocumentSelectionScreenState
           ? draft.idExpiryDate
           : (profile?.idExpiryDate ?? ''),
     );
+    _idHasNoExpiry =
+        _docType == 'NATIONAL_ID' && _expiryDateCtrl.text.trim().isEmpty;
     final issuingCountry = profile?.nationality ?? draft.issuingCountry;
     final match = WorldCountries.all.firstWhere(
       (c) =>
@@ -76,7 +79,8 @@ class _KycDocumentSelectionScreenState
       return;
     }
     if (_issueDateCtrl.text.trim().isEmpty ||
-        _expiryDateCtrl.text.trim().isEmpty) {
+        (!(_docType == 'NATIONAL_ID' && _idHasNoExpiry) &&
+            _expiryDateCtrl.text.trim().isEmpty)) {
       setState(() => _error = 'Please select document issue and expiry dates.');
       return;
     }
@@ -87,7 +91,9 @@ class _KycDocumentSelectionScreenState
       documentNumber: docNum,
       issuingCountry: _issuingCountryName,
       idIssueDate: _issueDateCtrl.text.trim(),
-      idExpiryDate: _expiryDateCtrl.text.trim(),
+      idExpiryDate: (_docType == 'NATIONAL_ID' && _idHasNoExpiry)
+          ? ''
+          : _expiryDateCtrl.text.trim(),
       clearFrontR2Key: _docType != current.documentType,
       clearBackR2Key: _docType != current.documentType,
       clearSelfieR2Key: _docType != current.documentType,
@@ -306,9 +312,14 @@ class _KycDocumentSelectionScreenState
                             child: TextField(
                               controller: _expiryDateCtrl,
                               readOnly: true,
+                              enabled:
+                                  !(_docType == 'NATIONAL_ID' && _idHasNoExpiry),
                               decoration: InputDecoration(
                                 labelText: AppLocalizations.tr('Expiry Date *'),
-                                hintText: 'YYYY-MM-DD',
+                                hintText: (_docType == 'NATIONAL_ID' &&
+                                        _idHasNoExpiry)
+                                    ? 'No expiry date'
+                                    : 'YYYY-MM-DD',
                                 helperText: AppLocalizations.tr('From sign-up'),
                                 prefixIcon: Icon(Icons.event_available_outlined,
                                     size: 18),
@@ -317,6 +328,29 @@ class _KycDocumentSelectionScreenState
                           ),
                         ],
                       ),
+                      if (_docType == 'NATIONAL_ID') ...[
+                        const SizedBox(height: 6),
+                        CheckboxListTile(
+                          value: _idHasNoExpiry,
+                          contentPadding: EdgeInsets.zero,
+                          controlAffinity: ListTileControlAffinity.leading,
+                          activeColor: AppColors.primary,
+                          title: Text(
+                            'My ID card does not have an expiry date',
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                              color: AppColors.textPrimary,
+                            ),
+                          ),
+                          onChanged: (val) => setState(() {
+                            _idHasNoExpiry = val ?? false;
+                            if (_idHasNoExpiry) {
+                              _expiryDateCtrl.clear();
+                            }
+                          }),
+                        ),
+                      ],
                     ],
                   ),
                 ),

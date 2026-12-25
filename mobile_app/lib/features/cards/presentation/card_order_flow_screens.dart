@@ -261,6 +261,7 @@ class _CardOrderSummaryScreenState
   final _emailCtrl = TextEditingController();
   bool _prefilled = false;
   bool _isProcessing = false;
+  String _fundingSource = 'AUTO'; // AUTO, USDT, USDC, USD_WALLET
   VirtualCardModel? _createdCard;
   String? _error;
   String? _orderIdempotencyKey;
@@ -318,6 +319,7 @@ class _CardOrderSummaryScreenState
       final res = await SupabaseService().invokeCardAction('issue', {
         'initialLoadUsd': draft.initialTopUpUsd,
         'accepted60DayPolicy': draft.accepted60DayPolicy,
+        'fundingSource': _fundingSource,
         'card_holder_name': AppValidators.normalizeKtapName(_nameCtrl.text),
         'phone_country_code': ccInt,
         'phone': _phoneCtrl.text.trim(),
@@ -353,7 +355,28 @@ class _CardOrderSummaryScreenState
     _prefillFromProfile(profile);
     final settings =
         ref.watch(platformSettingsProvider).valueOrNull ?? const PlatformSettingsModel();
+    final usdWallet = ref.watch(walletSummaryProvider).valueOrNull;
+    final cryptoOverview = ref.watch(stablecoinWalletProvider).valueOrNull;
     final total = settings.cardIssuanceFeeUsd + draft.initialTopUpUsd;
+    final cryptoFeePct = settings.cryptoTopupFeePercent;
+    final usdtAvail = cryptoOverview?.usdt.availableDouble ?? 0.0;
+    final usdcAvail = cryptoOverview?.usdc.availableDouble ?? 0.0;
+    final usdAvail = usdWallet?.usdAvailable ?? 0.0;
+
+    double requiredCryptoFor(String asset) {
+      final rate = asset == 'USDC' ? 1.0 : 0.9995;
+      final netFactor = (1.0 - (cryptoFeePct / 100.0)) * rate;
+      if (netFactor <= 0) return total;
+      return total / netFactor;
+    }
+
+    final effectiveSource = _fundingSource != 'AUTO'
+        ? _fundingSource
+        : (usdAvail >= total
+            ? 'USD_WALLET'
+            : (usdtAvail >= requiredCryptoFor('USDT')
+                ? 'USDT'
+                : (usdcAvail >= requiredCryptoFor('USDC') ? 'USDC' : 'AUTO')));
 
     // Screen 41: Processing
     if (_isProcessing) {
@@ -498,7 +521,7 @@ class _CardOrderSummaryScreenState
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       Text(
-                        AppLocalizations.tr('Cardholder Details (KTAP Latin Standard)'),
+                        AppLocalizations.tr('Cardholder Details (Latin Standard)'),
                         style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800),
                       ),
                       const SizedBox(height: 6),
@@ -568,12 +591,64 @@ class _CardOrderSummaryScreenState
               SafiClayContainer(
                 radius: 24,
                 child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      AppLocalizations.tr('Payment Source'),
+                      style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800),
+                    ),
+                    const SizedBox(height: 10),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        for (final opt in [
+                          ('AUTO', 'Auto'),
+                          ('USDT', 'USDT (${usdtAvail.toStringAsFixed(2)})'),
+                          ('USDC', 'USDC (${usdcAvail.toStringAsFixed(2)})'),
+                          ('USD_WALLET', 'USD (${AppFormatters.usd(usdAvail)})'),
+                        ])
+                          ChoiceChip(
+                            label: Text(
+                              opt.$2,
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w700,
+                                color: _fundingSource == opt.$1
+                                    ? AppColors.onPrimary
+                                    : AppColors.textPrimary,
+                              ),
+                            ),
+                            selected: _fundingSource == opt.$1,
+                            selectedColor: AppColors.primaryDark,
+                            backgroundColor: AppColors.secondarySurface,
+                            onSelected: (_) =>
+                                setState(() => _fundingSource = opt.$1),
+                          ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 16),
+
+              SafiClayContainer(
+                radius: 24,
+                child: Column(
                   children: [
                     _SummaryRow('Card Issuance Fee', AppFormatters.usd(settings.cardIssuanceFeeUsd)),
                     const SizedBox(height: 12),
                     _SummaryRow('Initial Card Balance', AppFormatters.usd(draft.initialTopUpUsd)),
-                    const SizedBox(height: 12),
-                    const _SummaryRow('Float Loading Fee', '\$0.00'),
+                    if (effectiveSource == 'USDT' || effectiveSource == 'USDC') ...[
+                      const SizedBox(height: 12),
+                      _SummaryRow(
+                        'Crypto Conversion Fee (${cryptoFeePct.toStringAsFixed(2)}%)',
+                        AppFormatters.usd(requiredCryptoFor(effectiveSource) - total),
+                      ),
+                    ] else ...[
+                      const SizedBox(height: 12),
+                      const _SummaryRow('Float Loading Fee', '\$0.00'),
+                    ],
                     const Divider(height: 24),
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -582,14 +657,28 @@ class _CardOrderSummaryScreenState
                           AppLocalizations.tr('Total Payable from Wallet'),
                           style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
                         ),
-                        Text(
-                          AppFormatters.usd(total),
-                          style: TextStyle(
-                            fontWeight: FontWeight.w900,
-                            fontSize: 19,
-                            color: AppColors.primary,
-                            fontFeatures: [FontFeature.tabularFigures()],
-                          ),
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.end,
+                          children: [
+                            Text(
+                              AppFormatters.usd(total),
+                              style: TextStyle(
+                                fontWeight: FontWeight.w900,
+                                fontSize: 19,
+                                color: AppColors.primary,
+                                fontFeatures: [FontFeature.tabularFigures()],
+                              ),
+                            ),
+                            if (effectiveSource == 'USDT' || effectiveSource == 'USDC')
+                              Text(
+                                '≈ ${requiredCryptoFor(effectiveSource).toStringAsFixed(2)} $effectiveSource',
+                                style: TextStyle(
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: AppColors.textSecondary,
+                                ),
+                              ),
+                          ],
                         ),
                       ],
                     ),

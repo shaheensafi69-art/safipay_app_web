@@ -21,6 +21,18 @@ import '../../../shared/widgets/safipay_illustrations.dart';
 import '../../../shared/widgets/app_back_navigation_scope.dart';
 
 bool _isSystemNotice(NotificationItemModel n) {
+  final cat = n.category.toUpperCase();
+  if (cat == 'SECURITY' ||
+      cat == 'VERIFICATION' ||
+      cat == 'ACCOUNT' ||
+      cat == 'IMPORTANT_NOTICES' ||
+      cat == 'TRANSFERS' ||
+      cat == 'DEPOSITS' ||
+      cat == 'CRYPTO_DEPOSIT' ||
+      cat == 'SYSTEM' ||
+      cat == 'SUPPORT') {
+    return true;
+  }
   final text = '${n.title} ${n.description}'.toLowerCase();
   final domain = MerchantLogoAvatar.resolveDomain(text);
   if (domain != null &&
@@ -380,7 +392,8 @@ class _NotificationDetailScreenState extends State<NotificationDetailScreen> {
                               ),
                               const SizedBox(height: 18),
                               Text(
-                                notice.title,
+                                AppLocalizations.localizeSystemMessage(
+                                    notice.title),
                                 style: const TextStyle(
                                   color: Colors.white,
                                   fontSize: 22,
@@ -417,7 +430,8 @@ class _NotificationDetailScreenState extends State<NotificationDetailScreen> {
                               ),
                               const SizedBox(height: 12),
                               SelectableText(
-                                notice.description,
+                                AppLocalizations.localizeSystemMessage(
+                                    notice.description),
                                 style: TextStyle(
                                   fontSize: 15,
                                   height: 1.6,
@@ -444,9 +458,9 @@ class _NotificationDetailScreenState extends State<NotificationDetailScreen> {
                               onPressed: () => context.go(destination),
                               icon: const Icon(Icons.arrow_forward_rounded),
                               label: Text(
-                                restricted
+                                AppLocalizations.tr(restricted
                                     ? 'Review restriction & appeal'
-                                    : 'View related page',
+                                    : 'View related page'),
                                 style: const TextStyle(
                                     fontWeight: FontWeight.w800),
                               ),

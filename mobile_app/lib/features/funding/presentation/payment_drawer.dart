@@ -450,7 +450,7 @@ class _PaymentState extends ConsumerState<PaymentDrawer> {
               children: [
                 Text(
                   _isCrypto
-                      ? context.tr('Tatum Crypto Vault')
+                      ? context.tr('SafiPay Crypto Vault')
                       : context.tr('Instant Card Funding'),
                   style: TextStyle(
                     fontSize: 22,
@@ -463,7 +463,7 @@ class _PaymentState extends ConsumerState<PaymentDrawer> {
                 Text(
                   _isCrypto
                       ? context.tr(
-                          'Purchase USDC or USDT with instant Tatum Treasury credit.')
+                          'Purchase USDC or USDT with instant SafiPay Treasury credit.')
                       : context.tr(
                           'Top up your SafiPay Visa card securely in seconds.'),
                   style: TextStyle(fontSize: 13, color: AppColors.textSecondary),
@@ -497,7 +497,7 @@ class _PaymentState extends ConsumerState<PaymentDrawer> {
                               borderRadius: BorderRadius.circular(12),
                             ),
                             child: Text(
-                              context.tr('Tatum Wallet'),
+                              context.tr('SafiPay Vault'),
                               textAlign: TextAlign.center,
                               style: TextStyle(
                                 fontSize: 13,
@@ -1521,7 +1521,7 @@ class _NativeCardCheckoutScreenState extends State<_NativeCardCheckoutScreen> {
                               children: [
                                 Text(
                                   widget.crypto
-                                      ? 'Tatum ${widget.cryptoAsset} Vault'
+                                      ? 'SafiPay ${widget.cryptoAsset} Vault'
                                       : context.tr('SafiPay Visa Card'),
                                   style: TextStyle(
                                     fontSize: 12,

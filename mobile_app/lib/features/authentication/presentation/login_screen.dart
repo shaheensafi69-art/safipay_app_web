@@ -93,8 +93,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     if (ok && mounted) {
       AppSecurity.markSessionUnlocked();
       unawaited(PushNotificationService.instance.ensureRegistered(forceRefresh: true));
-      unawaited(
-          SupabaseService().recordSecurityEvent(eventType: 'BIOMETRIC_UNLOCK'));
+      unawaited(SupabaseService().recordSecurityEvent(
+          eventType: 'BIOMETRIC_UNLOCK', isNewLogin: false));
       refreshAllFinancialData(ref);
       final target = SafiDeepLink.sanitizeInternalRedirect(widget.redirectTo) ??
           AppSecurity.consumePendingDeepLink();
@@ -115,8 +115,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       await AppSecurity.syncFromDatabase();
       AppSecurity.markSessionUnlocked();
       unawaited(PushNotificationService.instance.ensureRegistered(forceRefresh: true));
-      unawaited(
-          SupabaseService().recordSecurityEvent(eventType: 'PASSKEY_UNLOCK'));
+      unawaited(SupabaseService().recordSecurityEvent(
+        eventType: expectedUser != null ? 'PASSKEY_UNLOCK' : 'PASSKEY_LOGIN',
+        isNewLogin: expectedUser == null,
+      ));
       if (!mounted) return;
       refreshAllFinancialData(ref);
       final target = SafiDeepLink.sanitizeInternalRedirect(widget.redirectTo) ??
@@ -150,8 +152,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       await AppSecurity.setRememberDevice(_rememberDevice);
       await AppSecurity.syncFromDatabase();
       unawaited(PushNotificationService.instance.ensureRegistered(forceRefresh: true));
-      unawaited(
-          SupabaseService().recordSecurityEvent(eventType: 'PASSWORD_LOGIN'));
+      unawaited(SupabaseService()
+          .recordSecurityEvent(eventType: 'PASSWORD_LOGIN', isNewLogin: true));
       final hasPin = await AppSecurity.isPinSet();
 
       if (!mounted) return;
@@ -221,8 +223,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
       await AppSecurity.setRememberDevice(_rememberDevice);
       await AppSecurity.syncFromDatabase();
-      unawaited(
-          SupabaseService().recordSecurityEvent(eventType: 'EMAIL_OTP_LOGIN'));
+      unawaited(SupabaseService()
+          .recordSecurityEvent(eventType: 'EMAIL_OTP_LOGIN', isNewLogin: true));
       final hasPin = await AppSecurity.isPinSet();
 
       if (!mounted) return;
@@ -262,7 +264,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     if (ok && mounted) {
       AppSecurity.markSessionUnlocked();
       unawaited(PushNotificationService.instance.ensureRegistered(forceRefresh: true));
-      unawaited(SupabaseService().recordSecurityEvent(eventType: 'PIN_UNLOCK'));
+      unawaited(SupabaseService()
+          .recordSecurityEvent(eventType: 'PIN_UNLOCK', isNewLogin: false));
       refreshAllFinancialData(ref);
       final target = SafiDeepLink.sanitizeInternalRedirect(widget.redirectTo) ??
           AppSecurity.consumePendingDeepLink();

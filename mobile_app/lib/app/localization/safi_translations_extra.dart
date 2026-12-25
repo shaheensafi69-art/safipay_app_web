@@ -897,13 +897,13 @@ const Map<String, SafiLangEntry> safiExtendedTranslations = {
     fa: 'موجودی و تراکنش‌های کارت با شبکه همگام‌سازی شد.',
     ps: 'د کارت بیلانس او راکړې ورکړې له شبکې سره همغږې شوې.',
   ),
-  'USD Balance (KTAP)': SafiLangEntry(
-    fa: 'موجودی دالری (KTAP)',
-    ps: 'د ډالرو بیلانس (KTAP)',
+  'USD Balance': SafiLangEntry(
+    fa: 'موجودی دالری',
+    ps: 'د ډالرو بیلانس',
   ),
-  'KTAP Card Balance': SafiLangEntry(
-    fa: 'موجودی کارت KTAP',
-    ps: 'د KTAP کارت بیلانس',
+  'SafiPay Card Balance': SafiLangEntry(
+    fa: 'موجودی کارت صافی‌پی',
+    ps: 'د صافی‌پی کارت بیلانس',
   ),
   'Secure Upload: Server Managed': SafiLangEntry(
     fa: 'آپلود امن: مدیریت‌شده توسط سرور',
@@ -972,7 +972,7 @@ const Map<String, SafiLangEntry> safiExtendedTranslations = {
     fa: 'رمزارز و شبکه‌های مستقیم',
     ps: 'کریپټو او مستقیمې شبکې',
   ),
-  'Tatum Wallet': SafiLangEntry(
+  'SafiPay Vault': SafiLangEntry(
     fa: 'کیف پول تاتیوم',
     ps: 'د تاتیوم بټوه',
   ),

@@ -694,6 +694,7 @@ class RecipientModel {
   final String currency;
   final String country;
   final bool isFavorite;
+  final String? avatarUrl;
 
   const RecipientModel({
     required this.id,
@@ -705,6 +706,7 @@ class RecipientModel {
     this.currency = 'USD',
     this.country = 'AF',
     this.isFavorite = false,
+    this.avatarUrl,
   });
 
   factory RecipientModel.fromJson(Map<String, dynamic> json) {
@@ -722,6 +724,7 @@ class RecipientModel {
       currency: json['currency']?.toString() ?? 'USD',
       country: json['country']?.toString() ?? 'AF',
       isFavorite: json['is_favorite'] == true,
+      avatarUrl: json['avatar_url']?.toString() ?? json['image_url']?.toString(),
     );
   }
 }
@@ -729,9 +732,15 @@ class RecipientModel {
 class PaymentRequestModel {
   final String id;
   final String requesterId;
+  final String? requesterName;
+  final String? requesterSafiTag;
+  final String? requesterEmail;
+  final String? requesterAvatarUrl;
   final String? payerId;
+  final String? payerName;
   final String payerSafiTag;
   final String? payerEmail;
+  final String? payerAvatarUrl;
   final double amount;
   final String currency;
   final String? note;
@@ -741,9 +750,15 @@ class PaymentRequestModel {
   const PaymentRequestModel({
     required this.id,
     required this.requesterId,
+    this.requesterName,
+    this.requesterSafiTag,
+    this.requesterEmail,
+    this.requesterAvatarUrl,
     this.payerId,
+    this.payerName,
     required this.payerSafiTag,
     this.payerEmail,
+    this.payerAvatarUrl,
     required this.amount,
     this.currency = 'USD',
     this.note,
@@ -755,9 +770,15 @@ class PaymentRequestModel {
     return PaymentRequestModel(
       id: json['id']?.toString() ?? '',
       requesterId: json['requester_id']?.toString() ?? '',
+      requesterName: json['requester_name']?.toString(),
+      requesterSafiTag: json['requester_safi_tag']?.toString(),
+      requesterEmail: json['requester_email']?.toString(),
+      requesterAvatarUrl: json['requester_avatar_url']?.toString(),
       payerId: json['payer_id']?.toString(),
+      payerName: json['payer_name']?.toString(),
       payerSafiTag: json['payer_safi_tag']?.toString() ?? '',
       payerEmail: json['payer_email']?.toString(),
+      payerAvatarUrl: json['payer_avatar_url']?.toString(),
       amount: balanceValue(json['amount']),
       currency: json['currency']?.toString() ?? 'USD',
       note: json['note']?.toString(),
@@ -925,11 +946,14 @@ class SecurityAuditLogModel {
   final String? deviceName;
   final String? deviceModel;
   final String? osVersion;
+  final String? deviceCategory;
+  final String? deviceId;
   final String? ipAddress;
   final String? countryCode;
   final String? countryName;
   final String? city;
   final String? isp;
+  final String? lastSeenAt;
   final String createdAt;
 
   const SecurityAuditLogModel({
@@ -939,13 +963,43 @@ class SecurityAuditLogModel {
     this.deviceName,
     this.deviceModel,
     this.osVersion,
+    this.deviceCategory,
+    this.deviceId,
     this.ipAddress,
     this.countryCode,
     this.countryName,
     this.city,
     this.isp,
+    this.lastSeenAt,
     required this.createdAt,
   });
+
+  bool get isDesktop {
+    final cat = (deviceCategory ?? '').toLowerCase();
+    if (cat == 'desktop') return true;
+    final lower = '${deviceModel ?? ''} ${deviceName ?? ''} ${osVersion ?? ''}'.toLowerCase();
+    return lower.contains('macos') ||
+        lower.contains('windows') ||
+        lower.contains('linux') ||
+        lower.contains('macbook') ||
+        lower.contains('imac') ||
+        lower.contains('chrome') ||
+        lower.contains('safari') ||
+        lower.contains('firefox') ||
+        lower.contains('edge') ||
+        lower.contains('web');
+  }
+
+  bool get isTablet {
+    final cat = (deviceCategory ?? '').toLowerCase();
+    if (cat == 'tablet') return true;
+    final lower = '${deviceModel ?? ''} ${deviceName ?? ''}'.toLowerCase();
+    return lower.contains('ipad') ||
+        lower.contains('tablet') ||
+        lower.contains('tab ') ||
+        lower.contains('sm-x') ||
+        lower.contains('sm-t');
+  }
 
   factory SecurityAuditLogModel.fromJson(Map<String, dynamic> json) {
     final meta = json['metadata'] as Map<String, dynamic>? ?? const {};
@@ -958,12 +1012,15 @@ class SecurityAuditLogModel {
       deviceModel:
           meta['device_model']?.toString() ?? json['device_name']?.toString(),
       osVersion: meta['os_version']?.toString(),
+      deviceCategory: meta['device_category']?.toString(),
+      deviceId: json['device_id']?.toString() ?? meta['device_id']?.toString(),
       ipAddress:
           json['ip_address']?.toString() ?? meta['ip_address']?.toString(),
       countryCode: meta['country_code']?.toString(),
       countryName: meta['country_name']?.toString(),
       city: meta['city']?.toString(),
       isp: meta['isp']?.toString(),
+      lastSeenAt: meta['last_seen_at']?.toString(),
       createdAt: json['created_at']?.toString() ?? '',
     );
   }

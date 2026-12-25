@@ -18,6 +18,7 @@ import '../../../shared/services/app_providers.dart';
 import '../../../shared/widgets/desktop_app_shell.dart';
 import '../../../shared/widgets/merchant_logo_avatar.dart';
 import '../../../shared/widgets/safipay_components.dart';
+import '../../../shared/widgets/payment_request_widgets.dart';
 import '../../../shared/widgets/safipay_illustrations.dart';
 
 class HomeScreen extends ConsumerStatefulWidget {
@@ -119,8 +120,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                       Flexible(
                         child: Text(
                           _showCryptoBalance
-                              ? context.tr('Crypto Vault (Tatum)')
-                              : context.tr('USD Balance (KTAP)'),
+                              ? context.tr('Crypto Vault')
+                              : context.tr('USD Balance'),
                           style: TextStyle(
                             fontSize: 13,
                             fontWeight: FontWeight.w700,
@@ -200,7 +201,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 children: [
                   Expanded(
                     child: _AssetMiniPill(
-                      symbol: context.tr('KTAP Card Balance'),
+                      symbol: context.tr('SafiPay Card Balance'),
                       amount: balanceVisible
                           ? AppFormatters.usd(ktapBalanceUsd)
                           : '••••',
@@ -209,7 +210,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                   const SizedBox(width: 10),
                   Expanded(
                     child: _AssetMiniPill(
-                      symbol: context.tr('Crypto Vault (Tatum)'),
+                      symbol: context.tr('Crypto Vault'),
                       amount: balanceVisible
                           ? AppFormatters.usd(tatumCryptoTotal)
                           : '••••',
@@ -606,6 +607,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                     ],
                   ),
                 const HomeAccountNotice(),
+                const Padding(
+                  padding: EdgeInsets.only(top: 12),
+                  child: PaymentRequestsSection(compactHomeMode: true),
+                ),
                 if (profileAsync.hasError && profile == null) ...[
                   const SizedBox(height: 10),
                   SafiClayContainer(
@@ -750,7 +755,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
                                     Text(
-                                      context.tr('Dedicated Tatum Vault'),
+                                      context.tr('Dedicated Crypto Vault'),
                                       style: TextStyle(
                                         fontWeight: FontWeight.w800,
                                         fontSize: 14,

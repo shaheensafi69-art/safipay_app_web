@@ -673,7 +673,7 @@ class _DigitalCheckoutScreenState extends ConsumerState<DigitalCheckoutScreen> {
                     const SizedBox(height: 4),
                     Text(
                       context.tr(
-                          'Tatum Crypto Vault automatically uses whichever USDT or USDC balance is available.'),
+                          'SafiPay Crypto Vault automatically uses whichever USDT or USDC balance is available.'),
                       style: TextStyle(
                         fontSize: 11.5,
                         color: c.textSecondary,
@@ -683,7 +683,7 @@ class _DigitalCheckoutScreenState extends ConsumerState<DigitalCheckoutScreen> {
                     for (final w in [
                       (
                         'TATUM_AUTO',
-                        context.tr('Tatum Crypto Vault (USDT / USDC)'),
+                        context.tr('SafiPay Crypto Vault (USDT / USDC)'),
                         Icons.currency_bitcoin_rounded,
                         tatumBalance,
                       ),

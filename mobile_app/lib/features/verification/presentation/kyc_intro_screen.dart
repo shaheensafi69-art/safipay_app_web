@@ -25,7 +25,7 @@ class KycIntroScreen extends ConsumerWidget {
       'UNDER_REVIEW' =>
         '/kyc/pending',
       'APPROVED' || 'VERIFIED' => '/kyc/approved',
-      'REJECTED' || 'DENIED' => '/kyc/rejected',
+      'REJECTED' || 'DENIED' || 'RESUBMIT_REQUIRED' => '/kyc/rejected',
       _ => null,
     };
     if (statusRoute != null) {

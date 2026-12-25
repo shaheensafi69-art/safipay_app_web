@@ -872,7 +872,7 @@ class DepositAddressScreen extends ConsumerWidget {
               const SizedBox(height: 14),
               const _PipelineStep(
                   '1. Detected & Pending',
-                  'Tatum webhook detects transfer and verifies on-chain.',
+                  'On-chain network detects transfer and verifies settlement.',
                   true),
               _PipelineStep(
                   '2. Finality (${assetInfo.requiredConfirmations} Blocks)',
@@ -882,7 +882,7 @@ class DepositAddressScreen extends ConsumerWidget {
                   'Available USDT/USDC ledger credited atomically.', false),
               const _PipelineStep(
                   '4. Ready for Withdraw or Card',
-                  'Use balance for external send or instant KTAP Visa top-up.',
+                  'Use balance for external send or instant SafiPay Visa top-up.',
                   false),
             ],
           ),

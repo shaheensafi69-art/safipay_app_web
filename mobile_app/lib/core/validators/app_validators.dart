@@ -90,7 +90,7 @@ class AppValidators {
       return 'Name contains unsupported characters (ß, Ø, Æ, or left parenthesis)';
     }
     if (!RegExp(r"^[A-Za-z0-9äöüÄÖÜ /\-\^.\')]+$").hasMatch(normalized)) {
-      return 'KTAP accepts Latin letters only (Persian/Arabic/non-Latin scripts are rejected)';
+      return 'Cardholder name accepts Latin letters only (Persian/Arabic/non-Latin scripts are rejected)';
     }
     if (normalized.length > 26) {
       return 'Cardholder name must be at most 26 characters (${normalized.length}/26)';

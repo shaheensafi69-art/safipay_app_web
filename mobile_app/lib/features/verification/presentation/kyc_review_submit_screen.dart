@@ -354,7 +354,9 @@ class _KycReviewSubmitScreenState extends ConsumerState<KycReviewSubmitScreen> {
                     'Issuing Country': draft.issuingCountry,
                     'Number': draft.documentNumber,
                     'Issue Date': draft.idIssueDate,
-                    'Expiry Date': draft.idExpiryDate,
+                    'Expiry Date': draft.idExpiryDate.isEmpty
+                        ? 'No expiry date'
+                        : draft.idExpiryDate,
                     'Front Scan':
                         draft.frontImagePath != null ? 'Ready' : 'Missing',
                     if (draft.documentType != 'AFGHAN_PASSPORT')

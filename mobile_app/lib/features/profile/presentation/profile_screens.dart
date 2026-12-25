@@ -2077,27 +2077,33 @@ class _SecurityCenterScreenState extends ConsumerState<SecurityCenterScreen> {
                                 if (log.countryName?.isNotEmpty == true)
                                   log.countryName,
                               ].join(', ');
+                              final deviceIcon = log.isDesktop
+                                  ? Icons.laptop_mac_rounded
+                                  : (log.isTablet
+                                      ? Icons.tablet_mac_rounded
+                                      : Icons.smartphone_rounded);
+                              final activityTime =
+                                  log.lastSeenAt?.isNotEmpty == true
+                                      ? log.lastSeenAt!
+                                      : log.createdAt;
                               return ListTile(
-                                leading: log.countryCode != null &&
-                                        log.countryCode!.isNotEmpty
-                                    ? CircularCountryFlag(
-                                        isoCode: log.countryCode!,
-                                        size: 30,
-                                      )
-                                    : Container(
-                                        width: 36,
-                                        height: 36,
-                                        decoration: BoxDecoration(
-                                          color: AppColors.secondarySurface,
-                                          borderRadius:
-                                              BorderRadius.circular(11),
-                                        ),
-                                        child: Icon(
-                                          Icons.devices_rounded,
-                                          size: 18,
-                                          color: AppColors.primaryDark,
-                                        ),
-                                      ),
+                                leading: Container(
+                                  width: 40,
+                                  height: 40,
+                                  decoration: BoxDecoration(
+                                    color: AppColors.secondarySurface,
+                                    borderRadius: BorderRadius.circular(12),
+                                    border: Border.all(
+                                      color: AppColors.primary
+                                          .withValues(alpha: 0.16),
+                                    ),
+                                  ),
+                                  child: Icon(
+                                    deviceIcon,
+                                    size: 20,
+                                    color: AppColors.primaryDark,
+                                  ),
+                                ),
                                 title: Text(
                                   '${log.deviceModel ?? log.deviceName ?? 'Mobile Device'}${log.osVersion != null ? ' • ${log.osVersion}' : ''}',
                                   style: const TextStyle(
@@ -2105,15 +2111,51 @@ class _SecurityCenterScreenState extends ConsumerState<SecurityCenterScreen> {
                                     fontSize: 13,
                                   ),
                                 ),
-                                subtitle: Text(
-                                  [
-                                    log.eventType.replaceAll('_', ' '),
-                                    if (loc.isNotEmpty) loc,
-                                    if (log.ipAddress?.isNotEmpty == true)
-                                      'IP: ${log.ipAddress}',
-                                    AppFormatters.shortDate(log.createdAt),
-                                  ].join(' • '),
-                                  style: const TextStyle(fontSize: 11.5),
+                                subtitle: Padding(
+                                  padding: const EdgeInsets.only(top: 3),
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Row(
+                                        children: [
+                                          if (log.countryCode != null &&
+                                              log.countryCode!
+                                                  .isNotEmpty) ...[
+                                            CircularCountryFlag(
+                                              isoCode: log.countryCode!,
+                                              size: 14,
+                                            ),
+                                            const SizedBox(width: 6),
+                                          ],
+                                          Expanded(
+                                            child: Text(
+                                              [
+                                                if (loc.isNotEmpty) loc,
+                                                if (log.ipAddress?.isNotEmpty ==
+                                                    true)
+                                                  'IP ${log.ipAddress}',
+                                              ].join(' • '),
+                                              style: TextStyle(
+                                                fontSize: 11.5,
+                                                color: AppColors.primaryDark,
+                                                fontWeight: FontWeight.w600,
+                                              ),
+                                              overflow: TextOverflow.ellipsis,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                      const SizedBox(height: 2),
+                                      Text(
+                                        '${log.eventType.replaceAll('_', ' ')} • ${AppFormatters.shortDate(activityTime)}',
+                                        style: TextStyle(
+                                          fontSize: 11,
+                                          color: AppColors.textSecondary,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
                                 ),
                               );
                             },
@@ -3658,9 +3700,18 @@ class _PasswordRulePill extends StatelessWidget {
   }
 }
 
-/// Login Activity & Logged-In Devices Screen (User + Admin Synced Audit + Global Logout)
-class LoginActivityScreen extends ConsumerWidget {
+/// Login Activity & Logged-In Devices Screen (User + Admin Synced Audit + Other-Device Logout)
+class LoginActivityScreen extends ConsumerStatefulWidget {
   const LoginActivityScreen({super.key});
+
+  @override
+  ConsumerState<LoginActivityScreen> createState() =>
+      _LoginActivityScreenState();
+}
+
+class _LoginActivityScreenState extends ConsumerState<LoginActivityScreen> {
+  int _selectedTab = 0; // 0 = Active Devices, 1 = Logged Out & History
+  bool _isRevokingOthers = false;
 
   Future<void> _logoutCurrentDevice(BuildContext context, WidgetRef ref) async {
     AppSecurity.lockSession();
@@ -3670,15 +3721,16 @@ class LoginActivityScreen extends ConsumerWidget {
     if (context.mounted) context.go('/welcome');
   }
 
-  Future<void> _logoutAllDevices(BuildContext context, WidgetRef ref) async {
+  Future<void> _logoutOtherDevices(BuildContext context, WidgetRef ref) async {
+    if (_isRevokingOthers) return;
     final yes = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: AppColors.surface,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-        title: Text(AppLocalizations.tr('Log Out All Devices?')),
+        title: Text(AppLocalizations.tr('Log Out Other Devices?')),
         content: Text(
-          AppLocalizations.tr('This will immediately revoke active sessions across every phone and browser signed into your SafiPay account.'),
+          AppLocalizations.tr('This will immediately sign out all other phones and browsers. Your current device will remain signed in.'),
         ),
         actions: [
           TextButton(
@@ -3688,22 +3740,45 @@ class LoginActivityScreen extends ConsumerWidget {
           ElevatedButton(
             style: ElevatedButton.styleFrom(backgroundColor: AppColors.error),
             onPressed: () => Navigator.pop(ctx, true),
-            child: Text(AppLocalizations.tr('Log Out Everywhere')),
+            child: Text(AppLocalizations.tr('Log Out Other Devices')),
           ),
         ],
       ),
     );
     if (yes != true) return;
-    AppSecurity.lockSession();
-    await SupabaseService().signOutAllDevices();
-    refreshAllFinancialData(ref);
-    if (context.mounted) context.go('/welcome');
+    setState(() => _isRevokingOthers = true);
+    try {
+      await SupabaseService().signOutOtherDevices();
+      ref.invalidate(securityAuditLogsProvider);
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            backgroundColor: AppColors.success,
+            content: Text(
+              AppLocalizations.tr('All other devices have been logged out. This device remains active.'),
+            ),
+          ),
+        );
+      }
+    } catch (e) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            backgroundColor: AppColors.error,
+            content: Text(AppException.readable(e)),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _isRevokingOthers = false);
+    }
   }
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final devAsync = ref.watch(deviceNetworkInfoProvider);
     final logsAsync = ref.watch(securityAuditLogsProvider);
+    final currentDev = devAsync.valueOrNull;
 
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -3738,8 +3813,26 @@ class LoginActivityScreen extends ConsumerWidget {
                     children: [
                       Row(
                         children: [
-                          CircularCountryFlag(
-                              isoCode: dev.countryCode, size: 36),
+                          Container(
+                            width: 44,
+                            height: 44,
+                            decoration: BoxDecoration(
+                              color: AppColors.secondarySurface,
+                              borderRadius: BorderRadius.circular(14),
+                              border: Border.all(
+                                color: AppColors.primary.withValues(alpha: 0.18),
+                              ),
+                            ),
+                            child: Icon(
+                              dev.deviceCategory == 'desktop'
+                                  ? Icons.laptop_mac_rounded
+                                  : (dev.deviceCategory == 'tablet'
+                                      ? Icons.tablet_mac_rounded
+                                      : Icons.smartphone_rounded),
+                              color: AppColors.primaryDark,
+                              size: 22,
+                            ),
+                          ),
                           const SizedBox(width: 12),
                           Expanded(
                             child: Column(
@@ -3752,13 +3845,28 @@ class LoginActivityScreen extends ConsumerWidget {
                                     fontSize: 15,
                                   ),
                                 ),
-                                Text(
-                                  '${dev.locationSummary} • IP ${dev.ipAddress}',
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    color: AppColors.primary,
-                                    fontWeight: FontWeight.w700,
-                                  ),
+                                const SizedBox(height: 3),
+                                Row(
+                                  children: [
+                                    if (dev.countryCode.isNotEmpty) ...[
+                                      CircularCountryFlag(
+                                        isoCode: dev.countryCode,
+                                        size: 15,
+                                      ),
+                                      const SizedBox(width: 6),
+                                    ],
+                                    Expanded(
+                                      child: Text(
+                                        '${dev.locationSummary} • IP ${dev.ipAddress}',
+                                        style: TextStyle(
+                                          fontSize: 12,
+                                          color: AppColors.primary,
+                                          fontWeight: FontWeight.w700,
+                                        ),
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                    ),
+                                  ],
                                 ),
                               ],
                             ),
@@ -3789,110 +3897,348 @@ class LoginActivityScreen extends ConsumerWidget {
                 ),
               ),
               const SizedBox(height: 18),
-              Wrap(
-                crossAxisAlignment: WrapCrossAlignment.center,
-                alignment: WrapAlignment.spaceBetween,
-                children: [
-                  const _SectionHeader('ALL LOGGED-IN SESSIONS & TIMELINE'),
-                  logsAsync.whenOrNull(
-                        data: (logs) => Padding(
-                          padding: const EdgeInsets.only(bottom: 8),
-                          child: Text(
-                            '${logs.length} Events',
-                            style: TextStyle(
-                              fontSize: 11.5,
-                              fontWeight: FontWeight.w800,
-                              color: AppColors.primary,
-                            ),
-                          ),
-                        ),
-                      ) ??
-                      const SizedBox.shrink(),
-                ],
-              ),
               logsAsync.when(
                 loading: () => Center(
-                  child: CircularProgressIndicator(color: AppColors.primary),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 24),
+                    child: CircularProgressIndicator(color: AppColors.primary),
+                  ),
                 ),
                 error: (e, _) => SafiClayContainer(
                   child: Text('Unable to load login timeline: $e'),
                 ),
                 data: (logs) {
-                  if (logs.isEmpty) {
-                    return SafiClayContainer(
-                      radius: 22,
-                      child: Text(
-                        AppLocalizations.tr('Every login and unlock from mobile or web devices with exact country flag, model, IP and timestamp appears here for both you and Compliance Admins.'),
-                        style: TextStyle(
-                          fontSize: 12.5,
-                          color: AppColors.textSecondary,
-                          height: 1.45,
+                  const logoutEvents = {
+                    'MANUAL_LOGOUT',
+                    'LOGOUT_OTHER_DEVICES',
+                    'LOGOUT_ALL_DEVICES',
+                  };
+                  const sessionEvents = {
+                    'PASSWORD_LOGIN',
+                    'EMAIL_OTP_LOGIN',
+                    'PASSKEY_LOGIN',
+                    'LOGIN',
+                    'SESSION_ACTIVE',
+                    'BIOMETRIC_UNLOCK',
+                    'PIN_UNLOCK',
+                    'PASSKEY_UNLOCK',
+                  };
+
+                  DateTime? parseTs(String raw) => DateTime.tryParse(raw);
+
+                  DateTime? latestRevokeOthersAt;
+                  for (final log in logs) {
+                    final ev = log.eventType.toUpperCase();
+                    if (ev == 'LOGOUT_OTHER_DEVICES' ||
+                        ev == 'LOGOUT_ALL_DEVICES') {
+                      final ts = parseTs(log.createdAt);
+                      if (ts != null &&
+                          (latestRevokeOthersAt == null ||
+                              ts.isAfter(latestRevokeOthersAt))) {
+                        latestRevokeOthersAt = ts;
+                      }
+                    }
+                  }
+
+                  final activeDevices = <SecurityAuditLogModel>[];
+                  final historyLogs = <SecurityAuditLogModel>[];
+                  final seenDeviceKeys = <String>{};
+
+                  for (final log in logs) {
+                    final ev = log.eventType.toUpperCase();
+                    final devKey = (log.deviceId?.isNotEmpty == true
+                            ? log.deviceId!
+                            : (log.deviceName ?? log.deviceModel ?? log.id))
+                        .toLowerCase();
+                    final isCurrentDevice = currentDev != null &&
+                        ((currentDev.deviceId.isNotEmpty &&
+                                log.deviceId == currentDev.deviceId) ||
+                            (log.deviceName == currentDev.displayDevice));
+
+                    if (!seenDeviceKeys.contains(devKey) &&
+                        (sessionEvents.contains(ev) ||
+                            logoutEvents.contains(ev))) {
+                      seenDeviceKeys.add(devKey);
+                      final ts = parseTs(log.lastSeenAt ?? log.createdAt);
+                      final revokedByOtherLogout = !isCurrentDevice &&
+                          latestRevokeOthersAt != null &&
+                          ts != null &&
+                          ts.isBefore(latestRevokeOthersAt);
+
+                      if (sessionEvents.contains(ev) && !revokedByOtherLogout) {
+                        activeDevices.add(log);
+                      } else {
+                        historyLogs.add(log);
+                      }
+                    } else {
+                      historyLogs.add(log);
+                    }
+                  }
+
+                  final displayed =
+                      _selectedTab == 0 ? activeDevices : historyLogs;
+
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      // Two-tab segmented switcher: Active Devices vs Logged Out & History
+                      SafiClayContainer(
+                        radius: 20,
+                        padding: const EdgeInsets.all(5),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: GestureDetector(
+                                onTap: () => setState(() => _selectedTab = 0),
+                                child: AnimatedContainer(
+                                  duration: const Duration(milliseconds: 180),
+                                  padding: const EdgeInsets.symmetric(
+                                      vertical: 11, horizontal: 10),
+                                  decoration: BoxDecoration(
+                                    gradient: _selectedTab == 0
+                                        ? AppColors.primaryGradient
+                                        : null,
+                                    borderRadius: BorderRadius.circular(15),
+                                  ),
+                                  child: Row(
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    children: [
+                                      Icon(
+                                        Icons.devices_rounded,
+                                        size: 16,
+                                        color: _selectedTab == 0
+                                            ? AppColors.onPrimary
+                                            : AppColors.textSecondary,
+                                      ),
+                                      const SizedBox(width: 6),
+                                      Flexible(
+                                        child: Text(
+                                          '${AppLocalizations.tr('Active Devices')} (${activeDevices.length})',
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: TextStyle(
+                                            fontSize: 12,
+                                            fontWeight: FontWeight.w800,
+                                            color: _selectedTab == 0
+                                                ? AppColors.onPrimary
+                                                : AppColors.textSecondary,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 6),
+                            Expanded(
+                              child: GestureDetector(
+                                onTap: () => setState(() => _selectedTab = 1),
+                                child: AnimatedContainer(
+                                  duration: const Duration(milliseconds: 180),
+                                  padding: const EdgeInsets.symmetric(
+                                      vertical: 11, horizontal: 10),
+                                  decoration: BoxDecoration(
+                                    gradient: _selectedTab == 1
+                                        ? AppColors.primaryGradient
+                                        : null,
+                                    borderRadius: BorderRadius.circular(15),
+                                  ),
+                                  child: Row(
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    children: [
+                                      Icon(
+                                        Icons.history_rounded,
+                                        size: 16,
+                                        color: _selectedTab == 1
+                                            ? AppColors.onPrimary
+                                            : AppColors.textSecondary,
+                                      ),
+                                      const SizedBox(width: 6),
+                                      Flexible(
+                                        child: Text(
+                                          '${AppLocalizations.tr('Logged Out & History')} (${historyLogs.length})',
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: TextStyle(
+                                            fontSize: 12,
+                                            fontWeight: FontWeight.w800,
+                                            color: _selectedTab == 1
+                                                ? AppColors.onPrimary
+                                                : AppColors.textSecondary,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
                       ),
-                    );
-                  }
-                  return Column(
-                    children: logs.map((log) {
-                      final loc = [
-                        if (log.city?.isNotEmpty == true) log.city,
-                        if (log.countryName?.isNotEmpty == true)
-                          log.countryName,
-                      ].join(', ');
-                      return Padding(
-                        padding: const EdgeInsets.only(bottom: 12),
-                        child: SafiClayContainer(
+                      const SizedBox(height: 14),
+                      if (displayed.isEmpty)
+                        SafiClayContainer(
                           radius: 22,
-                          padding: const EdgeInsets.all(16),
+                          padding: const EdgeInsets.all(20),
                           child: Row(
                             children: [
-                              log.countryCode != null &&
-                                      log.countryCode!.isNotEmpty
-                                  ? CircularCountryFlag(
-                                      isoCode: log.countryCode!,
-                                      size: 32,
-                                    )
-                                  : Icon(
-                                      Icons.smartphone_rounded,
-                                      color: AppColors.primaryDark,
-                                      size: 28,
-                                    ),
+                              Icon(
+                                _selectedTab == 0
+                                    ? Icons.verified_user_rounded
+                                    : Icons.history_toggle_off_rounded,
+                                color: AppColors.primary,
+                              ),
                               const SizedBox(width: 12),
                               Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      '${log.deviceModel ?? log.deviceName ?? 'Mobile Device'}${log.osVersion != null ? ' • ${log.osVersion}' : ''}',
-                                      style: const TextStyle(
-                                        fontWeight: FontWeight.w800,
-                                        fontSize: 13.5,
-                                      ),
-                                    ),
-                                    const SizedBox(height: 3),
-                                    Text(
-                                      '${loc.isNotEmpty ? loc : 'Verified Location'}${log.ipAddress != null ? ' • IP ${log.ipAddress}' : ''}',
-                                      style: TextStyle(
-                                        fontSize: 12,
-                                        color: AppColors.primaryDark,
-                                        fontWeight: FontWeight.w600,
-                                      ),
-                                    ),
-                                    const SizedBox(height: 3),
-                                    Text(
-                                      '${log.eventType.replaceAll('_', ' ')} • ${AppFormatters.shortDate(log.createdAt)}',
-                                      style: TextStyle(
-                                        fontSize: 11.5,
-                                        color: AppColors.textSecondary,
-                                      ),
-                                    ),
-                                  ],
+                                child: Text(
+                                  _selectedTab == 0
+                                      ? AppLocalizations.tr('Only your current device is actively signed in.')
+                                      : AppLocalizations.tr('No logged-out devices or past security events recorded yet.'),
+                                  style: TextStyle(
+                                    fontSize: 12.5,
+                                    color: AppColors.textSecondary,
+                                    height: 1.45,
+                                  ),
                                 ),
                               ),
                             ],
                           ),
-                        ),
-                      );
-                    }).toList(),
+                        )
+                      else
+                        ...displayed.map((log) {
+                          final loc = [
+                            if (log.city?.isNotEmpty == true) log.city,
+                            if (log.countryName?.isNotEmpty == true)
+                              log.countryName,
+                          ].join(', ');
+                          final deviceIcon = log.isDesktop
+                              ? Icons.laptop_mac_rounded
+                              : (log.isTablet
+                                  ? Icons.tablet_mac_rounded
+                                  : Icons.smartphone_rounded);
+                          final activityTime =
+                              log.lastSeenAt?.isNotEmpty == true
+                                  ? log.lastSeenAt!
+                                  : log.createdAt;
+                          final ev = log.eventType.toUpperCase();
+                          final isLogout = logoutEvents.contains(ev);
+                          final isCurrent = currentDev != null &&
+                              ((currentDev.deviceId.isNotEmpty &&
+                                      log.deviceId == currentDev.deviceId) ||
+                                  (log.deviceName == currentDev.displayDevice));
+                          final badgeLabel = _selectedTab == 0
+                              ? (isCurrent
+                                  ? AppLocalizations.tr('THIS DEVICE')
+                                  : AppLocalizations.tr('ACTIVE'))
+                              : (isLogout
+                                  ? AppLocalizations.tr('LOGGED OUT')
+                                  : AppLocalizations.tr('HISTORY'));
+                          final badgeFg = _selectedTab == 0
+                              ? AppColors.success
+                              : (isLogout
+                                  ? AppColors.error
+                                  : AppColors.primaryDark);
+                          final badgeBg = _selectedTab == 0
+                              ? AppColors.successSoft
+                              : (isLogout
+                                  ? AppColors.errorSoft
+                                  : AppColors.secondarySurface);
+
+                          return Padding(
+                            padding: const EdgeInsets.only(bottom: 12),
+                            child: SafiClayContainer(
+                              radius: 22,
+                              padding: const EdgeInsets.all(16),
+                              child: Row(
+                                children: [
+                                  Container(
+                                    width: 42,
+                                    height: 42,
+                                    decoration: BoxDecoration(
+                                      color: AppColors.secondarySurface,
+                                      borderRadius: BorderRadius.circular(13),
+                                      border: Border.all(
+                                        color: AppColors.primary
+                                            .withValues(alpha: 0.16),
+                                      ),
+                                    ),
+                                    child: Icon(
+                                      deviceIcon,
+                                      color: AppColors.primaryDark,
+                                      size: 21,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 12),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Row(
+                                          children: [
+                                            Expanded(
+                                              child: Text(
+                                                '${log.deviceModel ?? log.deviceName ?? 'Mobile Device'}${log.osVersion != null ? ' • ${log.osVersion}' : ''}',
+                                                style: const TextStyle(
+                                                  fontWeight: FontWeight.w800,
+                                                  fontSize: 13.5,
+                                                ),
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
+                                              ),
+                                            ),
+                                            const SizedBox(width: 8),
+                                            SafiStatusBadge(
+                                              label: badgeLabel,
+                                              textColor: badgeFg,
+                                              bgColor: badgeBg,
+                                            ),
+                                          ],
+                                        ),
+                                        const SizedBox(height: 4),
+                                        Row(
+                                          children: [
+                                            if (log.countryCode != null &&
+                                                log.countryCode!
+                                                    .isNotEmpty) ...[
+                                              CircularCountryFlag(
+                                                isoCode: log.countryCode!,
+                                                size: 15,
+                                              ),
+                                              const SizedBox(width: 6),
+                                            ],
+                                            Expanded(
+                                              child: Text(
+                                                '${loc.isNotEmpty ? loc : 'Verified Location'}${log.ipAddress != null ? ' • IP ${log.ipAddress}' : ''}',
+                                                style: TextStyle(
+                                                  fontSize: 12,
+                                                  color: AppColors.primaryDark,
+                                                  fontWeight: FontWeight.w600,
+                                                ),
+                                                overflow: TextOverflow.ellipsis,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                        const SizedBox(height: 4),
+                                        Text(
+                                          '${log.eventType.replaceAll('_', ' ')} • ${AppFormatters.shortDate(activityTime)}',
+                                          style: TextStyle(
+                                            fontSize: 11.5,
+                                            color: AppColors.textSecondary,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          );
+                        }),
+                    ],
                   );
                 },
               ),
@@ -3901,21 +4247,33 @@ class LoginActivityScreen extends ConsumerWidget {
                 radius: 22,
                 color: AppColors.errorSoft,
                 padding: const EdgeInsets.symmetric(vertical: 16),
-                onTap: () => _logoutAllDevices(context, ref),
+                onTap: () => _logoutOtherDevices(context, ref),
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    Icon(Icons.phonelink_erase_rounded,
-                        color: AppColors.error, size: 20),
-                    SizedBox(width: 8),
-                    Flexible(child: Text(
-                      AppLocalizations.tr('Log Out From All Devices'),
-                      style: TextStyle(
-                        color: AppColors.error,
-                        fontWeight: FontWeight.w800,
-                        fontSize: 14.5,
+                    if (_isRevokingOthers)
+                      SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: AppColors.error,
+                        ),
+                      )
+                    else
+                      Icon(Icons.phonelink_erase_rounded,
+                          color: AppColors.error, size: 20),
+                    const SizedBox(width: 8),
+                    Flexible(
+                      child: Text(
+                        AppLocalizations.tr('Log Out Other Devices'),
+                        style: TextStyle(
+                          color: AppColors.error,
+                          fontWeight: FontWeight.w800,
+                          fontSize: 14.5,
+                        ),
                       ),
-                    )),
+                    ),
                   ],
                 ),
               ),

@@ -382,48 +382,59 @@ class SupabaseService {
     double usdc = 0.0;
     double pending = 0.0;
 
-    try {
-      final walletRes = await client
-          .from('user_wallets')
-          .select('available_balance')
-          .eq('user_id', user.id)
-          .maybeSingle();
-      if (walletRes != null) {
-        usd = balanceValue(walletRes['available_balance']);
-      }
-    } catch (_) {
-      try {
-        final legacyWallets = await client
-            .from('wallets')
-            .select('currency_code, available_balance, withhold_balance')
-            .eq('user_id', user.id);
-        for (final w in legacyWallets) {
-          final code = w['currency_code']?.toString().toUpperCase();
-          final avail = balanceValue(w['available_balance']);
-          if (code == 'USD') usd = avail;
-          if (code == 'USDT') usdt = avail;
-          if (code == 'USDC') usdc = avail;
+    final results = await Future.wait([
+      () async {
+        try {
+          final walletRes = await client
+              .from('user_wallets')
+              .select('available_balance')
+              .eq('user_id', user.id)
+              .maybeSingle();
+          if (walletRes != null) {
+            return balanceValue(walletRes['available_balance']);
+          }
+        } catch (_) {
+          try {
+            final legacyWallets = await client
+                .from('wallets')
+                .select('currency_code, available_balance, withhold_balance')
+                .eq('user_id', user.id);
+            for (final w in legacyWallets) {
+              final code = w['currency_code']?.toString().toUpperCase();
+              if (code == 'USD') return balanceValue(w['available_balance']);
+            }
+          } catch (_) {}
         }
-      } catch (_) {}
-    }
+        return 0.0;
+      }(),
+      () async {
+        double tUsdt = 0.0;
+        double tUsdc = 0.0;
+        double tPend = 0.0;
+        try {
+          final assetRows = await client
+              .from('wallet_balances')
+              .select('asset_code, available_balance, pending_balance')
+              .eq('user_id', user.id);
 
-    try {
-      final assetRows = await client
-          .from('wallet_balances')
-          .select('asset_code, available_balance, pending_balance')
-          .eq('user_id', user.id);
+          for (final row in assetRows) {
+            final code = row['asset_code']?.toString();
+            final avail = balanceValue(row['available_balance']);
+            final pend = balanceValue(row['pending_balance']);
+            tPend += pend;
+            if (code == 'USDT') tUsdt = avail;
+            if (code == 'USDC') tUsdc = avail;
+          }
+        } catch (_) {}
+        return (usdt: tUsdt, usdc: tUsdc, pending: tPend);
+      }(),
+    ]);
 
-      for (final row in assetRows) {
-        final code = row['asset_code']?.toString();
-        final avail = balanceValue(row['available_balance']);
-        final pend = balanceValue(row['pending_balance']);
-        pending += pend;
-        if (code == 'USDT') usdt = avail;
-        if (code == 'USDC') usdc = avail;
-      }
-    } catch (_) {
-      // Fallback if wallet_balances migration not yet pushed
-    }
+    usd = results[0] as double;
+    final crypto = results[1] as ({double usdt, double usdc, double pending});
+    usdt = crypto.usdt;
+    usdc = crypto.usdc;
+    pending = crypto.pending;
 
     return WalletSummary(
       usdAvailable: usd,
@@ -768,58 +779,87 @@ class SupabaseService {
     return rows;
   }
 
+  DateTime? _lastBgCardSyncAt;
+  final StreamController<void> _cardsSyncedController =
+      StreamController<void>.broadcast();
+  Stream<void> get onCardsSynced => _cardsSyncedController.stream;
+
   Future<List<VirtualCardModel>> getVirtualCards() async {
     final user = currentUser;
     if (user == null) return [];
 
     final Map<String, VirtualCardModel> byId = {};
 
-    try {
-      final vcRes = await client
-          .from('virtual_cards')
-          .select()
-          .eq('user_id', user.id)
-          .order('issued_at', ascending: false);
-      for (final row in (vcRes as List)) {
-        final card = VirtualCardModel.fromJson(Map<String, dynamic>.from(row));
-        if (card.id.isNotEmpty) byId[card.id] = card;
-      }
-    } catch (_) {}
-
-    try {
-      final cardsRes = await client
-          .from('cards')
-          .select()
-          .eq('user_id', user.id)
-          .order('created_at', ascending: false);
-      for (final row in (cardsRes as List)) {
-        final card = VirtualCardModel.fromJson(Map<String, dynamic>.from(row));
-        if (card.id.isNotEmpty) byId.putIfAbsent(card.id, () => card);
-      }
-    } catch (_) {}
+    // Fetch virtual_cards and cards in parallel for instant 0-delay load
+    await Future.wait([
+      () async {
+        try {
+          final vcRes = await client
+              .from('virtual_cards')
+              .select()
+              .eq('user_id', user.id)
+              .order('issued_at', ascending: false);
+          for (final row in (vcRes as List)) {
+            final card =
+                VirtualCardModel.fromJson(Map<String, dynamic>.from(row));
+            if (card.id.isNotEmpty) byId[card.id] = card;
+          }
+        } catch (_) {}
+      }(),
+      () async {
+        try {
+          final cardsRes = await client
+              .from('cards')
+              .select()
+              .eq('user_id', user.id)
+              .order('created_at', ascending: false);
+          for (final row in (cardsRes as List)) {
+            final card =
+                VirtualCardModel.fromJson(Map<String, dynamic>.from(row));
+            if (card.id.isNotEmpty) byId.putIfAbsent(card.id, () => card);
+          }
+        } catch (_) {}
+      }(),
+    ]);
 
     final rawCards = byId.values.toList()
       ..sort((a, b) => b.issuedAt.compareTo(a.issuedAt));
 
-    // Reconcile live KTAP balance when user has an authenticated backend session.
-    final activeIds = rawCards
+    final instantCards = rawCards.map((card) {
+      final liveBal = _cachedCardBalanceById[card.id];
+      if (liveBal != null && liveBal != card.cardBalanceUsd) {
+        return card.copyWith(cardBalanceUsd: liveBal);
+      }
+      return card;
+    }).toList();
+
+    // Non-blocking background KTAP sync (never delays UI rendering!)
+    final activeIds = instantCards
         .where((c) => !c.isClosed)
         .map((c) => c.id)
         .toList();
-    if (activeIds.isNotEmpty &&
-        (client.auth.currentSession?.accessToken.isNotEmpty ?? false)) {
-      await Future.wait(
-        activeIds.map((id) => syncCardWithProvider(id)),
-      );
-      return rawCards.map((card) {
-        final liveBal = _cachedCardBalanceById[card.id];
-        if (liveBal != null && liveBal != card.cardBalanceUsd) {
-          return card.copyWith(cardBalanceUsd: liveBal);
+    final now = DateTime.now();
+    final shouldSyncBg = activeIds.isNotEmpty &&
+        (client.auth.currentSession?.accessToken.isNotEmpty ?? false) &&
+        (_lastBgCardSyncAt == null ||
+            now.difference(_lastBgCardSyncAt!) > const Duration(seconds: 12));
+
+    if (shouldSyncBg) {
+      _lastBgCardSyncAt = now;
+      unawaited(() async {
+        final before = {for (final c in instantCards) c.id: c.cardBalanceUsd};
+        await Future.wait(activeIds.map((id) => syncCardWithProvider(id)));
+        final changed = activeIds.any((id) {
+          final updatedBal = _cachedCardBalanceById[id];
+          return updatedBal != null && updatedBal != before[id];
+        });
+        if (changed && !_cardsSyncedController.isClosed) {
+          _cardsSyncedController.add(null);
         }
-        return card;
-      }).toList();
+      }());
     }
-    return rawCards;
+
+    return instantCards;
   }
 
   Future<List<ThreeDsChallengeModel>> getThreeDsChallenges() async {
@@ -1076,7 +1116,73 @@ class SupabaseService {
           .eq('user_id', user.id)
           .order('is_favorite', ascending: false)
           .order('created_at', ascending: false);
-      return (res as List).map((e) => RecipientModel.fromJson(e)).toList();
+      final rows = (res as List)
+          .map((e) => Map<String, dynamic>.from(e as Map))
+          .toList();
+
+      final tags = rows
+          .map((r) => (r['safi_tag']?.toString() ?? '').trim().replaceFirst('@', ''))
+          .where((t) => t.isNotEmpty)
+          .toSet()
+          .toList();
+      final emails = rows
+          .map((r) => (r['email']?.toString() ?? '').trim().toLowerCase())
+          .where((e) => e.isNotEmpty)
+          .toSet()
+          .toList();
+      final phones = rows
+          .map((r) => (r['phone']?.toString() ?? '').trim())
+          .where((p) => p.isNotEmpty)
+          .toSet()
+          .toList();
+
+      if (tags.isNotEmpty || emails.isNotEmpty || phones.isNotEmpty) {
+        final token = client.auth.currentSession?.accessToken;
+        if (token != null && token.isNotEmpty) {
+          try {
+            final resp = await http
+                .post(
+                  Uri.parse('${AppConfig.backendApiBaseUrl}/api/contacts/avatars'),
+                  headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization': 'Bearer $token',
+                  },
+                  body: jsonEncode({
+                    'tags': tags,
+                    'emails': emails,
+                    'phones': phones,
+                  }),
+                )
+                .timeout(const Duration(seconds: 6));
+            if (resp.statusCode >= 200 && resp.statusCode < 300) {
+              final decoded = jsonDecode(resp.body) as Map<String, dynamic>;
+              final byTag = Map<String, dynamic>.from(
+                  decoded['byTag'] as Map? ?? const {});
+              final byEmail = Map<String, dynamic>.from(
+                  decoded['byEmail'] as Map? ?? const {});
+              final byPhone = Map<String, dynamic>.from(
+                  decoded['byPhone'] as Map? ?? const {});
+              for (final r in rows) {
+                final tag = (r['safi_tag']?.toString() ?? '')
+                    .trim()
+                    .replaceFirst('@', '')
+                    .toLowerCase();
+                final email =
+                    (r['email']?.toString() ?? '').trim().toLowerCase();
+                final phone = (r['phone']?.toString() ?? '').trim();
+                final resolved = (tag.isNotEmpty ? byTag[tag] : null) ??
+                    (email.isNotEmpty ? byEmail[email] : null) ??
+                    (phone.isNotEmpty ? byPhone[phone] : null);
+                if (resolved != null && resolved.toString().isNotEmpty) {
+                  r['avatar_url'] = resolved.toString();
+                }
+              }
+            }
+          } catch (_) {}
+        }
+      }
+
+      return rows.map((e) => RecipientModel.fromJson(e)).toList();
     } catch (_) {
       return [];
     }
@@ -1122,6 +1228,27 @@ class SupabaseService {
   Future<List<PaymentRequestModel>> getPaymentRequests() async {
     final user = currentUser;
     if (user == null) return [];
+    final token = client.auth.currentSession?.accessToken;
+    if (token != null && token.isNotEmpty) {
+      try {
+        final resp = await http
+            .get(
+              Uri.parse('${AppConfig.backendApiBaseUrl}/api/payment-requests'),
+              headers: {
+                'Authorization': 'Bearer $token',
+              },
+            )
+            .timeout(const Duration(seconds: 10));
+        if (resp.statusCode >= 200 && resp.statusCode < 300) {
+          final decoded = jsonDecode(resp.body) as Map<String, dynamic>;
+          final list = decoded['requests'] as List? ?? const [];
+          return list
+              .map((e) => PaymentRequestModel.fromJson(
+                  Map<String, dynamic>.from(e as Map)))
+              .toList();
+        }
+      } catch (_) {}
+    }
     try {
       final res = await client
           .from('payment_requests')
@@ -1150,6 +1277,32 @@ class SupabaseService {
       throw const AppException('You cannot request money from yourself.');
     }
 
+    final token = client.auth.currentSession?.accessToken;
+    if (token != null && token.isNotEmpty) {
+      final resp = await http
+          .post(
+            Uri.parse('${AppConfig.backendApiBaseUrl}/api/payment-requests'),
+            headers: {
+              'Content-Type': 'application/json',
+              'Authorization': 'Bearer $token',
+            },
+            body: jsonEncode({
+              'payerId': payer['id'],
+              'payerSafiTag': payer['safipay_tag'] ?? payerIdentifier,
+              'payerEmail': payer['email'],
+              'amountUsd': amountUsd,
+              'note': note?.trim().isNotEmpty == true ? note!.trim() : null,
+            }),
+          )
+          .timeout(const Duration(seconds: 12));
+      if (resp.statusCode >= 200 && resp.statusCode < 300) {
+        return;
+      }
+      final errBody = jsonDecode(resp.body) as Map<String, dynamic>;
+      throw AppException(
+          errBody['error']?.toString() ?? 'Could not send payment request.');
+    }
+
     await client.from('payment_requests').insert({
       'requester_id': user.id,
       'payer_id': payer['id'],
@@ -1163,6 +1316,28 @@ class SupabaseService {
   }
 
   Future<void> updatePaymentRequestStatus(String id, String status) async {
+    final token = client.auth.currentSession?.accessToken;
+    if (token != null && token.isNotEmpty) {
+      try {
+        final resp = await http
+            .post(
+              Uri.parse(
+                  '${AppConfig.backendApiBaseUrl}/api/payment-requests/respond'),
+              headers: {
+                'Content-Type': 'application/json',
+                'Authorization': 'Bearer $token',
+              },
+              body: jsonEncode({
+                'requestId': id,
+                'status': status,
+              }),
+            )
+            .timeout(const Duration(seconds: 12));
+        if (resp.statusCode >= 200 && resp.statusCode < 300) {
+          return;
+        }
+      } catch (_) {}
+    }
     await client.from('payment_requests').update({
       'status': status,
       'updated_at': DateTime.now().toIso8601String(),
@@ -1177,11 +1352,29 @@ class SupabaseService {
         request.currency != 'USD') {
       throw const AppException('This payment request is not available.');
     }
-    final row = await client
-        .rpc('safipay_requester', params: {'p_request': request.id}).single();
-    final tag = normalizeRecipient(row['safipay_tag']?.toString() ?? '');
-    if (tag.isEmpty) throw const AppException('Cannot verify the requester.');
-    return (tag: tag, name: row['full_name']?.toString() ?? tag);
+    final directTag = normalizeRecipient(
+        request.requesterSafiTag ?? request.requesterEmail ?? '');
+    if (directTag.isNotEmpty) {
+      return (
+        tag: directTag,
+        name: request.requesterName?.isNotEmpty == true
+            ? request.requesterName!
+            : directTag
+      );
+    }
+    final all = await getPaymentRequests();
+    final match = all.where((r) => r.id == request.id).firstOrNull;
+    final tag = normalizeRecipient(
+        match?.requesterSafiTag ?? match?.requesterEmail ?? '');
+    if (tag.isNotEmpty) {
+      return (
+        tag: tag,
+        name: match?.requesterName?.isNotEmpty == true
+            ? match!.requesterName!
+            : tag
+      );
+    }
+    throw const AppException('Cannot verify the requester.');
   }
 
   Future<Map<String, dynamic>> sendP2PTransfer({
@@ -1707,6 +1900,28 @@ class SupabaseService {
     // when the profile table supports it, but don't undo a saved submission if a
     // legacy profile schema rejects this optional denormalized status field.
     await _syncKycProfileStatus(user.id, 'PENDING');
+
+    // Notify dedicated KYC Telegram bot (@safipay_kyc_bot) with short timeout.
+    try {
+      final token = client.auth.currentSession?.accessToken;
+      if (token != null && token.isNotEmpty) {
+        final notifyUrl = Uri.parse(AppConfig.backendApiBaseUrl)
+            .resolve('/api/kyc/notify');
+        await http
+            .post(
+              notifyUrl,
+              headers: {
+                'Authorization': 'Bearer $token',
+                'Content-Type': 'application/json',
+              },
+              body: jsonEncode({
+                'isResubmission': latest != null,
+              }),
+            )
+            .timeout(const Duration(seconds: 5))
+            .catchError((_) => http.Response('', 200));
+      }
+    } catch (_) {}
   }
 
   // ---------------------------------------------------------------------------
@@ -1850,10 +2065,40 @@ class SupabaseService {
           .select()
           .eq('user_id', user.id)
           .order('created_at', ascending: false)
-          .limit(20);
-      return (res as List)
+          .limit(30);
+      final raw = (res as List)
           .map((e) => SecurityAuditLogModel.fromJson(e))
           .toList();
+
+      // Collapse duplicate unlock-only rows per device so only one active session
+      // row is shown per login instead of spamming every app unlock.
+      const unlockOnly = {
+        'BIOMETRIC_UNLOCK',
+        'PIN_UNLOCK',
+        'PASSKEY_UNLOCK',
+        'APP_RESUME',
+      };
+      final seenUnlockDevice = <String>{};
+      final filtered = <SecurityAuditLogModel>[];
+      for (final item in raw) {
+        final key =
+            (item.deviceId?.isNotEmpty == true ? item.deviceId : item.deviceName) ??
+                'default';
+        if (unlockOnly.contains(item.eventType.toUpperCase())) {
+          if (seenUnlockDevice.contains(key)) continue;
+          seenUnlockDevice.add(key);
+        } else if ({
+          'PASSWORD_LOGIN',
+          'EMAIL_OTP_LOGIN',
+          'PASSKEY_LOGIN',
+          'LOGIN',
+          'SESSION_ACTIVE',
+        }.contains(item.eventType.toUpperCase())) {
+          seenUnlockDevice.add(key);
+        }
+        filtered.add(item);
+      }
+      return filtered.take(20).toList();
     } catch (_) {
       return [];
     }
@@ -1863,14 +2108,73 @@ class SupabaseService {
     required String eventType,
     String severity = 'INFO',
     String? deviceName,
+    bool? isNewLogin,
   }) async {
     final user = currentUser;
     if (user == null) return;
     try {
-      final info = await DeviceNetworkService().detect();
+      final upper = eventType.trim().toUpperCase();
+      const sessionEvents = {
+        'PASSWORD_LOGIN',
+        'EMAIL_OTP_LOGIN',
+        'PASSKEY_LOGIN',
+        'LOGIN',
+        'BIOMETRIC_UNLOCK',
+        'PIN_UNLOCK',
+        'PASSKEY_UNLOCK',
+        'APP_RESUME',
+        'SESSION_ACTIVE',
+      };
+      final isSessionEvent = sessionEvents.contains(upper);
+      final info = await DeviceNetworkService()
+          .detect(forceRefresh: isSessionEvent);
+
+      if (isSessionEvent) {
+        final token = client.auth.currentSession?.accessToken;
+        if (token != null && token.isNotEmpty) {
+          final resp = await http
+              .post(
+                Uri.parse('${AppConfig.backendApiBaseUrl}/api/security/session'),
+                headers: {
+                  'Content-Type': 'application/json',
+                  'Authorization': 'Bearer $token',
+                },
+                body: jsonEncode({
+                  'eventType': upper,
+                  'severity': severity,
+                  'isNewLogin': isNewLogin ??
+                      const {
+                        'PASSWORD_LOGIN',
+                        'EMAIL_OTP_LOGIN',
+                        'PASSKEY_LOGIN',
+                        'LOGIN',
+                      }.contains(upper),
+                  'deviceName': deviceName ?? info.displayDevice,
+                  'deviceId': info.deviceId,
+                  'userAgent': '${info.deviceModel} (${info.osVersion})',
+                  'ipAddress': info.ipAddress != 'Unknown' ? info.ipAddress : null,
+                  'metadata': info.toMetadataJson(),
+                }),
+              )
+              .timeout(const Duration(seconds: 10));
+          if (resp.statusCode >= 200 && resp.statusCode < 300) {
+            return;
+          }
+        }
+        // If unlock-only and backend endpoint wasn't reachable, do not spam new rows
+        final newLoginFlag = isNewLogin ??
+            const {
+              'PASSWORD_LOGIN',
+              'EMAIL_OTP_LOGIN',
+              'PASSKEY_LOGIN',
+              'LOGIN',
+            }.contains(upper);
+        if (!newLoginFlag) return;
+      }
+
       await client.from('security_audit_logs').insert({
         'user_id': user.id,
-        'event_type': eventType,
+        'event_type': upper,
         'severity': severity,
         'ip_address': info.ipAddress != 'Unknown' ? info.ipAddress : null,
         'user_agent': '${info.deviceModel} (${info.osVersion})',
@@ -1905,6 +2209,14 @@ class SupabaseService {
     });
     await recordSecurityEvent(
       eventType: requiredPin ? 'TRANSFER_PIN_ENABLED' : 'TRANSFER_PIN_DISABLED',
+    );
+  }
+
+  Future<void> signOutOtherDevices() async {
+    await client.auth.signOut(scope: SignOutScope.others);
+    await recordSecurityEvent(
+      eventType: 'LOGOUT_OTHER_DEVICES',
+      severity: 'WARN',
     );
   }
 
@@ -2001,6 +2313,33 @@ class SupabaseService {
       },
       'status': 'OPEN',
     });
+
+    try {
+      final token = client.auth.currentSession?.accessToken;
+      if (token != null && token.isNotEmpty) {
+        final notifyUrl = Uri.parse(AppConfig.backendApiBaseUrl)
+            .resolve('/api/support/notify');
+        unawaited(
+          http
+              .post(
+                notifyUrl,
+                headers: {
+                  'Authorization': 'Bearer $token',
+                  'Content-Type': 'application/json',
+                },
+                body: jsonEncode({
+                  'type': 'ticket',
+                  'ticketRef': ref,
+                  'subject': subject,
+                  'category': category,
+                  'message': description,
+                }),
+              )
+              .timeout(const Duration(seconds: 10))
+              .catchError((_) => http.Response('', 200)),
+        );
+      }
+    } catch (_) {}
   }
 
   Future<List<SupportChatThreadModel>> getSupportChatThreads() async {
@@ -2153,7 +2492,35 @@ class SupabaseService {
     required String message,
     required String subject,
   }) async {
-    // 1. Try secure Supabase Edge Function first
+    // 1. Primary: Backend API (uses server-side TELEGRAM_BOT_TOKEN + active DB recipients)
+    try {
+      final token = client.auth.currentSession?.accessToken;
+      if (token != null && token.isNotEmpty) {
+        final notifyUrl = Uri.parse(AppConfig.backendApiBaseUrl)
+            .resolve('/api/support/notify');
+        final res = await http
+            .post(
+              notifyUrl,
+              headers: {
+                'Authorization': 'Bearer $token',
+                'Content-Type': 'application/json',
+              },
+              body: jsonEncode({
+                'type': 'chat',
+                'threadId': threadId,
+                'senderName': senderName,
+                'subject': subject,
+                'message': message,
+              }),
+            )
+            .timeout(const Duration(seconds: 8));
+        if (res.statusCode >= 200 && res.statusCode < 300) {
+          return;
+        }
+      }
+    } catch (_) {}
+
+    // 2. Secondary: Supabase Edge Function
     try {
       final url = Uri.parse(
         '${AppConfig.supabaseUrl}/functions/v1/support-telegram-notify',

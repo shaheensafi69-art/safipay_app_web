@@ -34,7 +34,10 @@ final stablecoinWalletProvider =
 
 final virtualCardsProvider =
     FutureProvider<List<VirtualCardModel>>((ref) async {
-  return ref.read(supabaseServiceProvider).getVirtualCards();
+  final svc = ref.read(supabaseServiceProvider);
+  final sub = svc.onCardsSynced.listen((_) => ref.invalidateSelf());
+  ref.onDispose(sub.cancel);
+  return svc.getVirtualCards();
 });
 
 final pendingThreeDsChallengesProvider =

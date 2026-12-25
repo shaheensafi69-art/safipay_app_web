@@ -224,7 +224,7 @@ class _CardCryptoDepositScreenState extends ConsumerState<CardCryptoDepositScree
                                         ),
                                         const SizedBox(height: 3),
                                         Text(
-                                          AppLocalizations.tr('Crypto sent here loads directly onto this Visa card. It is separate from your Personal Crypto Vault (Tatum).'),
+                                          AppLocalizations.tr('Crypto sent here loads directly onto this Visa card. It is separate from your Personal Crypto Vault.'),
                                           style: TextStyle(
                                             fontSize: 12,
                                             color: AppColors.textSecondary,

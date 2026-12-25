@@ -95,6 +95,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
   final _personalNumberCtrl = TextEditingController();
   final _issueDateCtrl = TextEditingController();
   final _expiryDateCtrl = TextEditingController();
+  bool _idHasNoExpiry = false;
   final _referralCtrl = TextEditingController();
 
   // Step 5: Password & Terms
@@ -325,9 +326,11 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
         'id_issue_date': _issueDateCtrl.text.trim().isNotEmpty
             ? _issueDateCtrl.text.trim()
             : null,
-        'id_expiry_date': _expiryDateCtrl.text.trim().isNotEmpty
-            ? _expiryDateCtrl.text.trim()
-            : null,
+        'id_expiry_date': (_idType == 'NATIONAL_ID' && _idHasNoExpiry)
+            ? null
+            : (_expiryDateCtrl.text.trim().isNotEmpty
+                ? _expiryDateCtrl.text.trim()
+                : null),
         'referral_code': _referralCtrl.text.trim().isNotEmpty
             ? _referralCtrl.text.trim()
             : null,
@@ -1184,8 +1187,16 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                     DropdownMenuItem(
                         value: 'NATIONAL_ID',
                         child: Text(AppLocalizations.tr('National ID / Tazkira'))),
+                    DropdownMenuItem(
+                        value: 'DRIVING_LICENSE',
+                        child: Text(AppLocalizations.tr('Driving License'))),
                   ],
-                  onChanged: (v) => setState(() => _idType = v ?? 'PASSPORT'),
+                  onChanged: (v) => setState(() {
+                    _idType = v ?? 'PASSPORT';
+                    if (_idType != 'NATIONAL_ID') {
+                      _idHasNoExpiry = false;
+                    }
+                  }),
                 ),
                 const SizedBox(height: 14),
                 TextFormField(
@@ -1227,18 +1238,48 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                       child: TextFormField(
                         controller: _expiryDateCtrl,
                         readOnly: true,
-                        onTap: () => _pickDate(
-                          _expiryDateCtrl,
-                          initial: DateTime(2030, 1, 1),
-                          first: DateTime.now(),
-                          last: DateTime(2050, 1, 1),
-                        ),
+                        enabled: !(_idType == 'NATIONAL_ID' && _idHasNoExpiry),
+                        onTap: (_idType == 'NATIONAL_ID' && _idHasNoExpiry)
+                            ? null
+                            : () => _pickDate(
+                                  _expiryDateCtrl,
+                                  initial: DateTime(2030, 1, 1),
+                                  first: DateTime.now(),
+                                  last: DateTime(2050, 1, 1),
+                                ),
                         decoration: InputDecoration(
-                            labelText: AppLocalizations.tr('Expiry Date')),
+                          labelText: AppLocalizations.tr('Expiry Date'),
+                          hintText: (_idType == 'NATIONAL_ID' && _idHasNoExpiry)
+                              ? 'No expiry date'
+                              : null,
+                        ),
                       ),
                     ),
                   ],
                 ),
+                if (_idType == 'NATIONAL_ID') ...[
+                  const SizedBox(height: 6),
+                  CheckboxListTile(
+                    value: _idHasNoExpiry,
+                    contentPadding: EdgeInsets.zero,
+                    controlAffinity: ListTileControlAffinity.leading,
+                    activeColor: AppColors.primary,
+                    title: Text(
+                      'My ID card does not have an expiry date',
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.textPrimary,
+                      ),
+                    ),
+                    onChanged: (val) => setState(() {
+                      _idHasNoExpiry = val ?? false;
+                      if (_idHasNoExpiry) {
+                        _expiryDateCtrl.clear();
+                      }
+                    }),
+                  ),
+                ],
                 const SizedBox(height: 14),
                 TextFormField(
                   controller: _referralCtrl,

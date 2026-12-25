@@ -19,6 +19,7 @@ import '../../../shared/widgets/country_picker.dart';
 import '../../../shared/widgets/desktop_app_shell.dart';
 import '../../../shared/widgets/merchant_logo_avatar.dart';
 import '../../../shared/widgets/safipay_components.dart';
+import '../../../shared/widgets/payment_request_widgets.dart';
 import '../../transactions/presentation/transaction_detail_screen.dart';
 
 import '../../../app/localization/app_localizations.dart';
@@ -568,6 +569,8 @@ class _ContactsScreenState extends ConsumerState<ContactsScreen> {
                           ),
                           const SizedBox(height: 20),
                         ],
+                        const PaymentRequestsSection(compactHomeMode: false),
+                        const SizedBox(height: 12),
                         Wrap(
                           crossAxisAlignment: WrapCrossAlignment.center,
                           alignment: WrapAlignment.spaceBetween,
@@ -765,14 +768,32 @@ class _FavoriteQuickTile extends StatelessWidget {
                 CircleAvatar(
                   radius: 22,
                   backgroundColor: AppColors.secondarySurface,
-                  child: Text(
-                    _initials(contact.name),
-                    style: TextStyle(
-                      color: AppColors.primaryDark,
-                      fontWeight: FontWeight.w800,
-                      fontSize: 14,
-                    ),
-                  ),
+                  child: contact.avatarUrl != null &&
+                          contact.avatarUrl!.isNotEmpty
+                      ? ClipOval(
+                          child: Image.network(
+                            contact.avatarUrl!,
+                            width: 44,
+                            height: 44,
+                            fit: BoxFit.cover,
+                            errorBuilder: (_, __, ___) => Text(
+                              _initials(contact.name),
+                              style: TextStyle(
+                                color: AppColors.primaryDark,
+                                fontWeight: FontWeight.w800,
+                                fontSize: 14,
+                              ),
+                            ),
+                          ),
+                        )
+                      : Text(
+                          _initials(contact.name),
+                          style: TextStyle(
+                            color: AppColors.primaryDark,
+                            fontWeight: FontWeight.w800,
+                            fontSize: 14,
+                          ),
+                        ),
                 ),
                 PositionedDirectional(
                   end: -3,
@@ -885,16 +906,35 @@ class _ContactClayCard extends StatelessWidget {
                         width: 1.5,
                       ),
                     ),
-                    child: Center(
-                      child: Text(
-                        _initials(contact.name),
-                        style: TextStyle(
-                          color: AppColors.primaryDark,
-                          fontWeight: FontWeight.w800,
-                          fontSize: 16,
-                        ),
-                      ),
-                    ),
+                    clipBehavior: Clip.antiAlias,
+                    child: contact.avatarUrl != null &&
+                            contact.avatarUrl!.isNotEmpty
+                        ? Image.network(
+                            contact.avatarUrl!,
+                            width: 50,
+                            height: 50,
+                            fit: BoxFit.cover,
+                            errorBuilder: (_, __, ___) => Center(
+                              child: Text(
+                                _initials(contact.name),
+                                style: TextStyle(
+                                  color: AppColors.primaryDark,
+                                  fontWeight: FontWeight.w800,
+                                  fontSize: 16,
+                                ),
+                              ),
+                            ),
+                          )
+                        : Center(
+                            child: Text(
+                              _initials(contact.name),
+                              style: TextStyle(
+                                color: AppColors.primaryDark,
+                                fontWeight: FontWeight.w800,
+                                fontSize: 16,
+                              ),
+                            ),
+                          ),
                   ),
                   PositionedDirectional(
                     end: -2,
@@ -1850,15 +1890,34 @@ class _ContactTransactionsPage extends ConsumerWidget {
                         width: 2,
                       ),
                     ),
+                    clipBehavior: Clip.antiAlias,
                     alignment: Alignment.center,
-                    child: Text(
-                      _initials(contact.name),
-                      style: TextStyle(
-                        color: AppColors.onPrimary,
-                        fontSize: 24,
-                        fontWeight: FontWeight.w900,
-                      ),
-                    ),
+                    child: contact.avatarUrl != null &&
+                            contact.avatarUrl!.isNotEmpty
+                        ? ClipOval(
+                            child: Image.network(
+                              contact.avatarUrl!,
+                              width: 68,
+                              height: 68,
+                              fit: BoxFit.cover,
+                              errorBuilder: (_, __, ___) => Text(
+                                _initials(contact.name),
+                                style: TextStyle(
+                                  color: AppColors.onPrimary,
+                                  fontSize: 24,
+                                  fontWeight: FontWeight.w900,
+                                ),
+                              ),
+                            ),
+                          )
+                        : Text(
+                            _initials(contact.name),
+                            style: TextStyle(
+                              color: AppColors.onPrimary,
+                              fontSize: 24,
+                              fontWeight: FontWeight.w900,
+                            ),
+                          ),
                   ),
                   const SizedBox(height: 12),
                   Text(

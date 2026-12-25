@@ -99,6 +99,7 @@ class DeviceNetworkInfo {
         'device_brand': deviceBrand,
         'os_version': osVersion,
         'device_id': deviceId,
+        'device_category': deviceCategory,
       };
 }
 

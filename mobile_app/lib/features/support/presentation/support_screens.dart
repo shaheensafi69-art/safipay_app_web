@@ -3,15 +3,18 @@
 // File: lib/features/support/presentation/support_screens.dart
 // ==============================================================================
 
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:http/http.dart' as http;
 import 'package:image_picker/image_picker.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../../app/constants/app_config.dart';
 import '../../../app/theme/app_theme.dart';
 import '../../../core/api/supabase_service.dart';
 import '../../../core/errors/app_exception.dart';
@@ -565,6 +568,16 @@ class _LiveSupportChatScreenState extends ConsumerState<LiveSupportChatScreen> {
   int _lastMessageCount = 0;
   bool _didInitialScroll = false;
   bool _forceScrollOnNextBuild = false;
+  bool _aiThinking = false;
+  bool _aiDisabled = false;
+  List<Map<String, dynamic>> _aiQuickReplies = const [];
+  String? _aiNavRoute;
+
+  void _sendQuickMessage(String prompt) {
+    if (_sending || _aiThinking) return;
+    _msgCtrl.text = prompt;
+    _send();
+  }
 
   bool get _isNearBottom {
     if (!_scrollCtrl.hasClients) return true;
@@ -828,6 +841,8 @@ class _LiveSupportChatScreenState extends ConsumerState<LiveSupportChatScreen> {
     setState(() {
       _sending = true;
       _forceScrollOnNextBuild = true;
+      _aiQuickReplies = const [];
+      _aiNavRoute = null;
     });
     _msgCtrl.clear();
     _pendingAttachment = null;
@@ -841,6 +856,54 @@ class _LiveSupportChatScreenState extends ConsumerState<LiveSupportChatScreen> {
         attachmentFile: attachment,
       );
       _scrollToBottom();
+
+      final humanOwned = _aiDisabled ||
+          thread.status != 'OPEN' ||
+          (thread.assignedAdminName?.trim().isNotEmpty ?? false);
+
+      if (!humanOwned && text.isNotEmpty) {
+        if (mounted) setState(() => _aiThinking = true);
+        try {
+          final token =
+              SupabaseService().client.auth.currentSession?.accessToken;
+          if (token != null && token.isNotEmpty) {
+            final aiUrl = Uri.parse(AppConfig.backendApiBaseUrl)
+                .resolve('/api/support/ai');
+            final aiRes = await http
+                .post(
+                  aiUrl,
+                  headers: {
+                    'Authorization': 'Bearer $token',
+                    'Content-Type': 'application/json',
+                  },
+                  body: jsonEncode({
+                    'threadId': thread.id,
+                    'message': text,
+                  }),
+                )
+                .timeout(const Duration(seconds: 22));
+            if (aiRes.statusCode == 200 && mounted) {
+              final json = jsonDecode(aiRes.body) as Map<String, dynamic>;
+              final aiActive = json['aiActive'] != false;
+              final replies = (json['quickReplies'] as List?)
+                      ?.whereType<Map<String, dynamic>>()
+                      .toList() ??
+                  const [];
+              final nav = json['navigationRoute']?.toString();
+              setState(() {
+                _aiDisabled = !aiActive;
+                _aiQuickReplies = replies;
+                _aiNavRoute = (nav != null && nav.isNotEmpty) ? nav : null;
+              });
+              _scrollToBottom();
+            }
+          }
+        } catch (_) {
+          // Non-blocking: realtime stream still works if AI gateway times out.
+        } finally {
+          if (mounted) setState(() => _aiThinking = false);
+        }
+      }
     } catch (e) {
       _msgCtrl.text = text;
       if (mounted) {
@@ -974,7 +1037,9 @@ class _LiveSupportChatScreenState extends ConsumerState<LiveSupportChatScreen> {
                                   }
                                   if (msgs.isEmpty) {
                                     _lastMessageCount = 0;
-                                    return const _EmptyChatWelcome();
+                                    return _EmptyChatWelcome(
+                                      onSelectPrompt: _sendQuickMessage,
+                                    );
                                   }
                                   if (!_didInitialScroll) {
                                     _didInitialScroll = true;
@@ -1061,19 +1126,108 @@ class _LiveSupportChatScreenState extends ConsumerState<LiveSupportChatScreen> {
                             );
                           }
 
-                          return Container(
-                            padding: const EdgeInsets.fromLTRB(12, 10, 12, 14),
-                            decoration: BoxDecoration(
-                              color: AppColors.surface,
-                              border: Border(
-                                top: BorderSide(color: AppColors.border),
+                            return Container(
+                              padding: const EdgeInsets.fromLTRB(12, 10, 12, 14),
+                              decoration: BoxDecoration(
+                                color: AppColors.surface,
+                                border: Border(
+                                  top: BorderSide(color: AppColors.border),
+                                ),
+                                boxShadow: AppShadows.claySurface,
                               ),
-                              boxShadow: AppShadows.claySurface,
-                            ),
-                            child: Column(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                if (_pendingAttachment != null) ...[
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  if (_aiThinking)
+                                    Padding(
+                                      padding: const EdgeInsets.only(bottom: 8),
+                                      child: Row(
+                                        children: [
+                                          SizedBox(
+                                            width: 14,
+                                            height: 14,
+                                            child: CircularProgressIndicator(
+                                              strokeWidth: 2,
+                                              color: AppColors.primary,
+                                            ),
+                                          ),
+                                          const SizedBox(width: 8),
+                                          Text(
+                                            'Safi AI is analyzing your request...',
+                                            style: TextStyle(
+                                              fontSize: 11.5,
+                                              fontWeight: FontWeight.w700,
+                                              color: AppColors.primaryDark,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  if (_aiNavRoute != null ||
+                                      _aiQuickReplies.isNotEmpty)
+                                    Padding(
+                                      padding: const EdgeInsets.only(bottom: 8),
+                                      child: SingleChildScrollView(
+                                        scrollDirection: Axis.horizontal,
+                                        child: Row(
+                                          children: [
+                                            if (_aiNavRoute != null)
+                                              Padding(
+                                                padding: const EdgeInsets.only(
+                                                    right: 8),
+                                                child: ActionChip(
+                                                  avatar: const Icon(
+                                                    Icons.open_in_new_rounded,
+                                                    size: 15,
+                                                    color: Colors.white,
+                                                  ),
+                                                  backgroundColor:
+                                                      AppColors.primary,
+                                                  label: Text(
+                                                    'Open ${_aiNavRoute!.replaceAll('/', '').toUpperCase()}',
+                                                    style: const TextStyle(
+                                                      color: Colors.white,
+                                                      fontSize: 11.5,
+                                                      fontWeight:
+                                                          FontWeight.w700,
+                                                    ),
+                                                  ),
+                                                  onPressed: () =>
+                                                      context.push(_aiNavRoute!),
+                                                ),
+                                              ),
+                                            for (final qr in _aiQuickReplies)
+                                              Padding(
+                                                padding: const EdgeInsets.only(
+                                                    right: 8),
+                                                child: ActionChip(
+                                                  backgroundColor:
+                                                      AppColors.secondarySurface,
+                                                  label: Text(
+                                                    qr['label']?.toString() ??
+                                                        '',
+                                                    style: TextStyle(
+                                                      color:
+                                                          AppColors.primaryDark,
+                                                      fontSize: 11.5,
+                                                      fontWeight:
+                                                          FontWeight.w700,
+                                                    ),
+                                                  ),
+                                                  onPressed: () =>
+                                                      _sendQuickMessage(
+                                                    qr['message']?.toString() ??
+                                                        qr['label']
+                                                            ?.toString() ??
+                                                        '',
+                                                  ),
+                                                ),
+                                              ),
+                                          ],
+                                        ),
+                                      ),
+                                    ),
+                                  if (_pendingAttachment != null) ...[
                                   Container(
                                     margin: const EdgeInsets.only(bottom: 8),
                                     padding: const EdgeInsets.symmetric(
@@ -1235,8 +1389,8 @@ class _AgentStatusBanner extends StatelessWidget {
               children: [
                 Text(
                   hasAdmin
-                      ? '$adminName joined the chat'
-                      : 'SafiPay Live Support Desk',
+                      ? '$adminName joined • Safi AI paused'
+                      : 'Safi AI • Intelligent Financial Support (24/7)',
                   style: TextStyle(
                     fontWeight: FontWeight.w800,
                     fontSize: 13.5,
@@ -1263,39 +1417,175 @@ class _AgentStatusBanner extends StatelessWidget {
 }
 
 class _EmptyChatWelcome extends StatelessWidget {
-  const _EmptyChatWelcome();
+  final ValueChanged<String>? onSelectPrompt;
+  const _EmptyChatWelcome({this.onSelectPrompt});
+
+  static const _categories = [
+    (
+      title: 'Cards & Visa',
+      subtitle: 'Manage your card and payments',
+      icon: Icons.credit_card_rounded,
+      prompt: 'I need help with my SafiPay Visa card',
+    ),
+    (
+      title: 'Wallets & Balance',
+      subtitle: 'Deposits, withdrawals and transfers',
+      icon: Icons.account_balance_wallet_outlined,
+      prompt: 'Explain my USD Card Wallet vs Crypto Vault and Load/Unload',
+    ),
+    (
+      title: 'Identity Verification',
+      subtitle: 'KYC and account verification',
+      icon: Icons.verified_user_outlined,
+      prompt: 'Check my KYC identity verification status',
+    ),
+    (
+      title: 'TopUp, eSIM & Gift Cards',
+      subtitle: 'Digital products and orders',
+      icon: Icons.phone_android_rounded,
+      prompt: 'I have a question about Safi TopUp, eSIM, or Gift Cards',
+    ),
+    (
+      title: 'Transactions & Payments',
+      subtitle: 'Track a payment or report an issue',
+      icon: Icons.receipt_long_rounded,
+      prompt: 'Check my recent transactions and payment status',
+    ),
+    (
+      title: 'Security & Account',
+      subtitle: 'Protect or recover your account',
+      icon: Icons.shield_outlined,
+      prompt: 'I need help with account security',
+    ),
+    (
+      title: 'Talk to a Human Agent',
+      subtitle: 'Connect with our support team',
+      icon: Icons.support_agent_rounded,
+      prompt: 'I want to talk to a human agent',
+    ),
+  ];
 
   @override
   Widget build(BuildContext context) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(24),
-        child: SafiClayContainer(
-          radius: 24,
-          padding: const EdgeInsets.all(22),
-          child: SingleChildScrollView(child: Column(
-            mainAxisSize: MainAxisSize.min,
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
+      children: [
+        SafiClayContainer(
+          radius: 22,
+          padding: const EdgeInsets.all(16),
+          child: Row(
             children: [
-              Icon(Icons.forum_outlined, size: 40, color: AppColors.primary),
-              SizedBox(height: 12),
-              Text(
-                AppLocalizations.tr('Direct Live Chat Ready'),
-                style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16),
+              Container(
+                width: 44,
+                height: 44,
+                decoration: BoxDecoration(
+                  color: AppColors.primary,
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: const Icon(
+                  Icons.smart_toy_rounded,
+                  color: Colors.white,
+                  size: 24,
+                ),
               ),
-              SizedBox(height: 6),
-              Text(
-                AppLocalizations.tr('Send your first message below. Our support admins receive an instant alert and their name appears right here once they join.'),
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: 12.5,
-                  color: AppColors.textSecondary,
-                  height: 1.45,
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        const Text(
+                          'Safi AI',
+                          style: TextStyle(
+                            fontWeight: FontWeight.w800,
+                            fontSize: 15.5,
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 8, vertical: 2),
+                          decoration: BoxDecoration(
+                            color: AppColors.successSoft,
+                            borderRadius: BorderRadius.circular(999),
+                          ),
+                          child: Text(
+                            '● AI Support · 24/7',
+                            style: TextStyle(
+                              fontSize: 10,
+                              fontWeight: FontWeight.w800,
+                              color: AppColors.success,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      "Hello! Welcome to SafiPay. I'm Safi AI, your intelligent financial support assistant. How can I help you today?",
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        color: AppColors.textSecondary,
+                        height: 1.4,
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ],
-          )),
+          ),
         ),
-      ),
+        const SizedBox(height: 12),
+        for (final cat in _categories) ...[
+          SafiClayContainer(
+            radius: 18,
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            onTap: () => onSelectPrompt?.call(cat.prompt),
+            child: Row(
+              children: [
+                Container(
+                  width: 38,
+                  height: 38,
+                  decoration: BoxDecoration(
+                    color: AppColors.secondarySurface,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Icon(cat.icon, color: AppColors.primaryDark, size: 20),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        cat.title,
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w800,
+                          fontSize: 13.5,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        cat.subtitle,
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          color: AppColors.textSecondary,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Icon(
+                  Icons.chevron_right_rounded,
+                  color: AppColors.textMuted,
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 8),
+        ],
+      ],
     );
   }
 }

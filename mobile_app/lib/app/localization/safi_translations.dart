@@ -203,8 +203,8 @@ const Map<String, SafiLangEntry> safiPhraseTranslations = {
   'Buy Crypto': SafiLangEntry(fa: 'خرید رمزارز', ps: 'کریپټو واخلئ'),
   'Buy USDC': SafiLangEntry(fa: 'خرید USDC', ps: 'USDC واخلئ'),
   'Instant Card Funding': SafiLangEntry(fa: 'شارژ آنی با کارت بانکی', ps: 'په کارت فوري پیسې اضافه کول'),
-  'Tatum Crypto Vault': SafiLangEntry(fa: 'خزانه رمزارز تیتوم', ps: 'د تیتوم کریپټو خزانه'),
-  'Purchase USDC or USDT with instant Tatum Treasury credit.': SafiLangEntry(
+  'SafiPay Crypto Vault': SafiLangEntry(fa: 'خزانه رمزارز صافی‌پی', ps: 'د صافی‌پی کریپټو خزانه'),
+  'Purchase USDC or USDT with instant SafiPay Treasury credit.': SafiLangEntry(
     fa: 'با اعتبار آنی خزانه تیتوم، USDC یا USDT خریداری کنید.',
     ps: 'د تیتوم فوري کریډیټ سره USDC یا USDT واخلئ.',
   ),
@@ -314,7 +314,7 @@ const Map<String, SafiLangEntry> safiPhraseTranslations = {
   'CARD FLOAT BALANCE': SafiLangEntry(fa: 'موجودی کارت', ps: 'د کارت بیلانس'),
   'CARDHOLDER FULL NAME': SafiLangEntry(fa: 'نام کامل دارنده کارت', ps: 'د کارت لرونکي بشپړ نوم'),
   'Cardholder Name (Latin)': SafiLangEntry(fa: 'نام دارنده کارت (لاتین)', ps: 'د کارت لرونکي نوم (لاتین)'),
-  'Cardholder Details (KTAP Latin Standard)': SafiLangEntry(fa: 'مشخصات دارنده کارت (استاندارد لاتین)', ps: 'د کارت لرونکي جزییات (لاتین معیار)'),
+  'Cardholder Details (Latin Standard)': SafiLangEntry(fa: 'مشخصات دارنده کارت (استاندارد لاتین)', ps: 'د کارت لرونکي جزییات (لاتین معیار)'),
   'Printed name must use Latin characters only (max 26 characters). Non-Latin scripts cannot be issued.': SafiLangEntry(
     fa: 'نام روی کارت باید فقط با حروف لاتین انگلیسی (حداکثر ۲۶ کاراکتر) وارد شود.',
     ps: 'په کارت لیکل شوی نوم باید یوازې په انګلیسي تورو (تر ۲۶ تورو پورې) وي.',
@@ -342,7 +342,7 @@ const Map<String, SafiLangEntry> safiPhraseTranslations = {
     ps: 'ستاسو د ویزا کارت تادیات او بیرته ستنیدونکي پیسې به دلته ښکاره شي.',
   ),
   'Direct Crypto Deposit to Card': SafiLangEntry(fa: 'واریز مستقیم رمزارز به کارت', ps: 'کارت ته مستقیم کریپټو زیرمه'),
-  'Crypto sent here loads directly onto this Visa card. It is separate from your Personal Crypto Vault (Tatum).': SafiLangEntry(
+  'Crypto sent here loads directly onto this Visa card. It is separate from your Personal Crypto Vault.': SafiLangEntry(
     fa: 'رمزارز ارسالی به این نشانی مستقیماً روی این کارت ویزا شارژ می‌شود و از خزانه شخصی شما جداست.',
     ps: 'دې پتې ته لیږل شوی کریپټو مستقیم په دې ویزا کارت کې جمع کیږي.',
   ),

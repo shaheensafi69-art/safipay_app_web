@@ -687,7 +687,7 @@ R2_ACCOUNT_ID=test-account
       ),
     );
     await tester.pump();
-    expect(find.text('Hamed Safi joined the chat'), findsOneWidget);
+    expect(find.textContaining('Hamed Safi joined'), findsOneWidget);
     expect(find.byIcon(Icons.history_rounded), findsOneWidget);
     await tester.tap(find.byIcon(Icons.history_rounded));
     await tester.pumpAndSettle();
@@ -904,12 +904,14 @@ R2_ACCOUNT_ID=test-account
     expect(find.text('ACTIVE NOW'), findsOneWidget);
     expect(find.text('iPhone 15 Pro • iOS 18.2'), findsOneWidget);
     expect(find.text('Log Out Device'), findsOneWidget);
+    expect(find.textContaining('Active Devices'), findsOneWidget);
+    expect(find.textContaining('Logged Out & History'), findsOneWidget);
     await tester.scrollUntilVisible(
-      find.text('Log Out From All Devices'),
+      find.text('Log Out Other Devices'),
       200,
       scrollable: find.byType(Scrollable).first,
     );
-    expect(find.text('Log Out From All Devices'), findsOneWidget);
+    expect(find.text('Log Out Other Devices'), findsOneWidget);
   });
 
   screenTest('SafiVisaCardWidget, CardsOverviewScreen & GetVirtualCardScreen render redesigned Clay UI', (tester) async {
@@ -1637,7 +1639,7 @@ TELEGRAM_ADMIN_CHAT_IDS=5195615040, 123456789
     expect(find.text('YOUR MONEY'), findsOneWidget);
     expect(find.text('Wallet Vault'), findsOneWidget);
     expect(find.text('Overview Dashboard'), findsOneWidget);
-    expect(find.text('Dedicated Tatum Vault'), findsOneWidget);
+    expect(find.text('Dedicated Crypto Vault'), findsOneWidget);
 
     for (final entry in <String, String>{
       '/cards': 'Virtual Visa Cards',
